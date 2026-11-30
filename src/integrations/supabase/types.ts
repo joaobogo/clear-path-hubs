@@ -417,6 +417,13 @@ export type Database = {
             referencedRelation: "applications"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "application_answer_history_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_source_attribution"
+            referencedColumns: ["application_id"]
+          },
         ]
       }
       application_answers: {
@@ -9402,6 +9409,9 @@ export type Database = {
           start_approved_at: string | null
           start_approved_by: string | null
           status: Database["public"]["Enums"]["position_status"]
+          structured_screening_enabled: boolean
+          structured_screening_enabled_at: string | null
+          structured_screening_preview_token: string | null
           submitted_at: string | null
           target_start_date: string | null
           test_run_id: string | null
@@ -9494,6 +9504,9 @@ export type Database = {
           start_approved_at?: string | null
           start_approved_by?: string | null
           status?: Database["public"]["Enums"]["position_status"]
+          structured_screening_enabled?: boolean
+          structured_screening_enabled_at?: string | null
+          structured_screening_preview_token?: string | null
           submitted_at?: string | null
           target_start_date?: string | null
           test_run_id?: string | null
@@ -9586,6 +9599,9 @@ export type Database = {
           start_approved_at?: string | null
           start_approved_by?: string | null
           status?: Database["public"]["Enums"]["position_status"]
+          structured_screening_enabled?: boolean
+          structured_screening_enabled_at?: string | null
+          structured_screening_preview_token?: string | null
           submitted_at?: string | null
           target_start_date?: string | null
           test_run_id?: string | null
@@ -11799,6 +11815,197 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      structured_screening_answers: {
+        Row: {
+          application_id: string
+          created_at: string
+          entered_by_user_id: string | null
+          id: string
+          position_id: string
+          question_key: string
+          source: string
+          source_note: string | null
+          status: string
+          updated_at: string
+          value: Json | null
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          entered_by_user_id?: string | null
+          id?: string
+          position_id: string
+          question_key: string
+          source?: string
+          source_note?: string | null
+          status?: string
+          updated_at?: string
+          value?: Json | null
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          entered_by_user_id?: string | null
+          id?: string
+          position_id?: string
+          question_key?: string
+          source?: string
+          source_note?: string | null
+          status?: string
+          updated_at?: string
+          value?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "structured_screening_answers_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_source_attribution"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pipeline_health"
+            referencedColumns: ["position_id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "admin_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "client_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_answers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "v_position_time_to_submission"
+            referencedColumns: ["position_id"]
+          },
+        ]
+      }
+      structured_screening_questions: {
+        Row: {
+          created_at: string
+          help: string | null
+          id: string
+          key: string
+          label: string
+          maps_to_requirement: string | null
+          options: Json | null
+          pass_rule: Json | null
+          position_id: string
+          required: boolean
+          section: string
+          short_label: string | null
+          show_when: Json | null
+          sort_order: number
+          staff_only: boolean
+          type: string
+          unit: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          help?: string | null
+          id?: string
+          key: string
+          label: string
+          maps_to_requirement?: string | null
+          options?: Json | null
+          pass_rule?: Json | null
+          position_id: string
+          required?: boolean
+          section: string
+          short_label?: string | null
+          show_when?: Json | null
+          sort_order?: number
+          staff_only?: boolean
+          type: string
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          help?: string | null
+          id?: string
+          key?: string
+          label?: string
+          maps_to_requirement?: string | null
+          options?: Json | null
+          pass_rule?: Json | null
+          position_id?: string
+          required?: boolean
+          section?: string
+          short_label?: string | null
+          show_when?: Json | null
+          sort_order?: number
+          staff_only?: boolean
+          type?: string
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "structured_screening_questions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pipeline_health"
+            referencedColumns: ["position_id"]
+          },
+          {
+            foreignKeyName: "structured_screening_questions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "admin_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_questions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "client_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_questions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "structured_screening_questions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "v_position_time_to_submission"
+            referencedColumns: ["position_id"]
+          },
+        ]
       }
       subscription_webhook_events: {
         Row: {
