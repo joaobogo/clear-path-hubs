@@ -78,3 +78,30 @@ describe("staffImportApplication", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 });
+
+describe("staffImportApplication with a staged CV", () => {
+  beforeEach(() => submit.mockReset());
+  it("reads the staged file into the form's input and removes it", async () => {
+    submit.mockResolvedValue({ ok: true, application_id: "app-1", match_id: null, reference: "APP001" });
+    const removed: string[][] = [];
+    const base = fakeAdmin({ candidate_profiles: [], applications: [], files: [], positions: [] }, []);
+    const admin = {
+      ...base,
+      storage: {
+        from: () => ({
+          download: async () => ({ data: new Blob([new Uint8Array([37, 80, 68, 70])]), error: null }),
+          remove: async (p: string[]) => {
+            removed.push(p);
+            return { error: null };
+          },
+        }),
+      },
+    };
+    const staged = { ...application, cv: { filename: "cv.pdf", mime: "application/pdf", staging_path: "staff-imports/x.pdf" } };
+    const out = await staffImportApplication({ application: staged, source_label: "Manatal (Adzuna)" }, "staff-1", { admin });
+    expect(out.ok).toBe(true);
+    const [sent] = submit.mock.calls[0] as [{ cv: { base64: string } }];
+    expect(sent.cv.base64).toBe("JVBERg==");
+    expect(removed).toEqual([["staff-imports/x.pdf"]]);
+  });
+});

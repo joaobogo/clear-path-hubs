@@ -43,6 +43,7 @@ export const STAFF_ACTION_OPS = [
   "approve_for_client",
   "set_eligibility_decision",
   "import_application",
+  "import_application_upload_url",
 ] as const;
 export type StaffActionOp = (typeof STAFF_ACTION_OPS)[number];
 
@@ -169,6 +170,10 @@ export async function runStaffAction(
         const m = await import("@/lib/scoring-review.functions");
         const data = m.setEligibilityDecisionValidate(req.input);
         return { ok: true, op, result: await m.setEligibilityDecisionHandler({ data, context }) };
+      }
+      case "import_application_upload_url": {
+        const m = await import("@/lib/applications/staff-import.server");
+        return { ok: true, op, result: await m.staffImportUploadUrl() };
       }
       case "import_application": {
         const m = await import("@/lib/applications/staff-import.server");

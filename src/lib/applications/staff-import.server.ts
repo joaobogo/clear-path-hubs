@@ -21,8 +21,34 @@ import { applySchema } from "@/lib/apply-schema";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Admin = any;
 
+/** Where a staff import's CV waits between upload and import. */
+export const STAFF_IMPORT_BUCKET = "cvs";
+export const STAFF_IMPORT_PREFIX = "staff-imports/";
+
+/**
+ * A one-time upload link for an import's CV, so the file travels as a file
+ * rather than inside the request. The import reads it back and removes it.
+ */
+export async function staffImportUploadUrl(deps: { admin?: Admin } = {}) {
+  const s: Admin =
+    deps.admin ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const path = `${STAFF_IMPORT_PREFIX}${crypto.randomUUID()}.pdf`;
+  const { data, error } = await s.storage.from(STAFF_IMPORT_BUCKET).createSignedUploadUrl(path);
+  if (error) throw new Error(`upload_url_failed: ${error.message}`);
+  return { path, signed_url: data.signedUrl as string, token: data.token as string };
+}
+
+const stagedApplication = applySchema.extend({
+  cv: z.object({
+    filename: z.string().min(1).max(255),
+    mime: z.string().min(1).max(160),
+    /** The upload link's path, instead of the file's bytes. */
+    staging_path: z.string().startsWith(STAFF_IMPORT_PREFIX).max(200),
+  }),
+});
+
 export const staffImportSchema = z.object({
-  application: applySchema,
+  application: z.union([applySchema, stagedApplication]),
   /** Where the person applied, for staff ("Manatal (Adzuna)"). */
   source_label: z.string().trim().min(2).max(120),
   /** Staff-only note on the match. */
@@ -37,10 +63,22 @@ export async function staffImportApplication(
   deps: { admin?: Admin } = {},
 ) {
   const input = staffImportSchema.parse(raw);
-  // Never an account, so never a sign-in email.
-  const application = { ...input.application, password: undefined };
   const s: Admin =
     deps.admin ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  // A staged CV is read back into the form's own shape (bytes as base64).
+  let stagingPath: string | null = null;
+  let cv = input.application.cv as { filename: string; mime: string; base64?: string; staging_path?: string };
+  if (cv.staging_path) {
+    stagingPath = cv.staging_path;
+    const { data: blob, error } = await s.storage.from(STAFF_IMPORT_BUCKET).download(stagingPath);
+    if (error || !blob) return { ok: false as const, code: "staged_cv_missing" };
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    cv = { filename: cv.filename, mime: cv.mime, base64: btoa(bin) };
+  }
+  // Never an account, so never a sign-in email. Re-validated as the form's input.
+  const application = applySchema.parse({ ...input.application, cv, password: undefined });
 
   const email = application.email.trim().toLowerCase();
   const { data: profiles } = await s.from("candidate_profiles").select("id").ilike("email", email);
@@ -58,6 +96,8 @@ export async function staffImportApplication(
 
   const { submitApplicationImpl } = await import("@/lib/apply.server");
   const result = await submitApplicationImpl(application, { notifyCandidate: false });
+  // The form stored its own copy; the staged one goes either way.
+  if (stagingPath) await s.storage.from(STAFF_IMPORT_BUCKET).remove([stagingPath]);
   if (!result.ok) return { ok: false as const, code: "submit_failed", result };
 
   const { data: app } = await s
