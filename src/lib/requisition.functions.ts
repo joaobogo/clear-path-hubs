@@ -204,6 +204,23 @@ export const checkRequisitionDuplicate = createServerFn({ method: "POST" })
     };
   });
 
+/** The places a role is offered in, in order, as one comparable string. */
+export function locationsSignature(
+  rows: ReadonlyArray<{
+    country_code?: unknown;
+    region?: unknown;
+    city?: unknown;
+    work_model?: unknown;
+    is_primary?: unknown;
+  }>,
+): string {
+  const t = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  const primaryIndex = Math.max(0, rows.findIndex((r) => r.is_primary === true));
+  return JSON.stringify(
+    rows.map((r, i) => [t(r.country_code), t(r.region), t(r.city), t(r.work_model), i === primaryIndex]),
+  );
+}
+
 export const saveRequisitionMetaValidate = (i: unknown) => requisitionMetaSchema.parse(i);
 
 export async function saveRequisitionMetaHandler({ data, context }: {
@@ -286,8 +303,14 @@ export async function saveRequisitionMetaHandler({ data, context }: {
     // --- locations: replace-by-diff, keeping stable ids where possible ---
     const { data: existing } = await s
       .from("position_locations")
-      .select("id")
-      .eq("position_id", data.position_id);
+      .select("id,country_code,region,city,work_model,is_primary,display_order")
+      .eq("position_id", data.position_id)
+      .order("display_order", { ascending: true });
+    // Whether the places themselves changed. The role's one-line location is
+    // rebuilt from them only then: it also names the role's public URL, so a
+    // save that leaves the places as they were (a pay or timezone edit) must
+    // leave the line, and the URL candidates were sent, exactly as it was.
+    const placesChanged = locationsSignature((existing ?? []) as AnyRow[]) !== locationsSignature(data.locations);
     const existingIds = new Set(((existing ?? []) as AnyRow[]).map((r) => r.id));
     const keptIds = new Set(data.locations.map((l) => l.id).filter((v): v is string => !!v));
     const toDelete = [...existingIds].filter((id) => !keptIds.has(id));
@@ -328,7 +351,7 @@ export async function saveRequisitionMetaHandler({ data, context }: {
 
     // Keep the legacy single-line location readable for the job board.
     const primary = data.locations.find((l) => l.is_primary) ?? data.locations[0];
-    if (primary) {
+    if (primary && placesChanged) {
       const label = dedupeLocationParts([primary.city, primary.region]).join(", ");
       const extra = data.locations.length > 1 ? ` +${data.locations.length - 1} more` : "";
       await s
