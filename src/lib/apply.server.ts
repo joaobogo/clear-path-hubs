@@ -28,9 +28,20 @@ function ref6(id: string): string {
   return id.replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
+export type SubmitApplicationOptions = {
+  /**
+   * False only for a staff import of someone who applied on another board
+   * (staff-import.server.ts): the candidate is not sent the application-received
+   * email, and the application records why. Every other step is unchanged.
+   */
+  notifyCandidate?: boolean;
+};
+
 export async function submitApplicationImpl(
   data: ApplyInput,
+  options: SubmitApplicationOptions = {},
 ): Promise<SubmitApplicationResult> {
+    const notifyCandidate = options.notifyCandidate !== false;
     const trace_id = crypto.randomUUID();
     // Set the moment the candidate's document is stored. Its presence in the
     // catch below is what separates "nothing reached us" from "we have their CV
@@ -725,7 +736,7 @@ export async function submitApplicationImpl(
           .select("user_id")
           .eq("id", candidateProfileId)
           .maybeSingle();
-        if (cp?.user_id) {
+        if (cp?.user_id && notifyCandidate) {
           await emitEventFromServer({
             event: "application_received",
             scope: `candidate:${appRow.id}`,
@@ -787,8 +798,10 @@ export async function submitApplicationImpl(
       }
 
       // Candidate confirmation — non-critical, but recorded on the application
-      // so staff can see and retry genuine delivery failures.
-      try {
+      // so staff can see and retry genuine delivery failures. A staff import
+      // sends none and leaves the fields empty: it is not a failed delivery,
+      // and the import's own audit record says why no email went.
+      if (notifyCandidate) try {
         const { sendApplicationConfirmationEmail } = await import("./application-confirmation-email.server");
         const result = await sendApplicationConfirmationEmail(supabaseAdmin, appRow.id);
         if (result.status !== "sent" && result.status !== "already_sent") {
