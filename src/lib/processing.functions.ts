@@ -23,12 +23,8 @@ import {
   scoreVoidedByUnreadableCv,
 } from "@/lib/scoring/published-score";
 import type { Json } from "@/integrations/supabase/types";
-import {
-  ENGINE_VERSION,
-  type RequirementInput,
-  type ScreeningAnswer,
-} from "@/lib/scoring-engine.server";
-import { executeScoring, assertPublishGate } from "@/lib/scoring-service.server";
+import type { RequirementInput, ScreeningAnswer } from "@/lib/scoring-engine.server";
+import { ENGINE_VERSION } from "@/lib/scoring/engine-version";
 import { ADMIN_REJECTION_REASONS } from "@/lib/client-decision-reasons";
 
 type State =
@@ -358,6 +354,7 @@ async function stepScore(
   // force: an explicit rescore must bypass the "already scored" short-circuit,
   // otherwise the service returns reused:true without recomputing and an engine
   // upgrade never lands (the drain loop then never converges).
+  const { executeScoring } = await import("@/lib/scoring-service.server");
   const outcome = await executeScoring(matchId, {
     trace_id,
     reason: "manual_step",
@@ -849,6 +846,7 @@ export async function applyReviewDecisionHandler({
 
     if (data.action === "approve_for_client") {
       // Canonical publish gate: identity + status + evidence + contradiction.
+      const { assertPublishGate } = await import("@/lib/scoring-service.server");
       const gate = await assertPublishGate(data.match_id, runIdForDecision);
       if (!gate.ok) {
         await writeAudit("score_approval_blocked", {
