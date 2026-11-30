@@ -540,8 +540,14 @@ export function positionToEditForm(p: AnyRow, screeningRows: AnyRow[] = []): Pos
     experience: firstText(ctx.experience, blueprintProfile.experience),
     education: firstText(ctx.education, blueprintProfile.education),
     timezone_requirements: firstText(ctx.timezone_requirements, blueprintGeography.timezone_requirements),
-    responsibilities: firstList(ctx.responsibilities, blueprint.responsibilities).join("\n") ||
-      asStr(ctx.responsibilities),
+    // The role's own wording first, whether stored as a list or as lines of
+    // text (the posting editor stores lines). The analysis's draft only fills
+    // a role that has none: reading it over stored lines replaced the public
+    // "What you will do" with the draft on the next save.
+    responsibilities:
+      firstList(ctx.responsibilities).join("\n") ||
+      asStr(ctx.responsibilities) ||
+      firstList(blueprint.responsibilities).join("\n"),
     additional_requirements: asStr(ctx.additional_requirements),
 
     currency: firstText(comp.currency, ctx.currency, blueprintComp.currency) || "USD",
