@@ -168,7 +168,12 @@ const saveInput = z.object({
       z.object({
         id: z.string().uuid().optional(),
         question: z.string().trim().min(3).max(500),
-        answer_type: z.enum(["text", "boolean", "number"]).default("text"),
+        // Every type the screening-questions tab can store: the editor sends
+        // a role's questions back as they were loaded, so a narrower list
+        // refused any save of a role with a long-text question.
+        answer_type: z
+          .enum(["text", "long_text", "number", "boolean", "single_choice", "multi_choice", "date", "file"])
+          .default("text"),
         required: z.boolean().default(false),
         dealbreaker: z.boolean().default(false),
         must_have: z.string().trim().max(160).default(""),
