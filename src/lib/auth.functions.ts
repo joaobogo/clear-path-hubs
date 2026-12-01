@@ -176,10 +176,26 @@ async function assertPlatformAdmin(supabase: any, userId: string): Promise<void>
   if (!rows || rows.length === 0) throw new Error("Forbidden: platform_admin required");
 }
 
+export const createUserByAdminValidate = (raw: unknown) => createUserInput.parse(raw);
+
 export const createUserByAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => createUserInput.parse(raw))
-  .handler(async ({ data, context }) => {
+  .inputValidator(createUserByAdminValidate)
+  .handler(createUserByAdminHandler);
+
+/**
+ * Creates the login directly: email already confirmed, a temporary password
+ * returned once to the admin, an active membership, an audit row. Sends no
+ * email and emits no notification — the admin passes the details on.
+ */
+export async function createUserByAdminHandler({
+  data,
+  context,
+}: {
+  data: ReturnType<typeof createUserByAdminValidate>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  context: { supabase: any; userId: string };
+}) {
     const { supabase, userId } = context;
     await assertPlatformAdmin(supabase, userId);
 
@@ -291,7 +307,7 @@ export const createUserByAdmin = createServerFn({ method: "POST" })
       temporary_password: tempPassword,
       // Returned once. Client copies then discards.
     };
-  });
+}
 
 // ─────────────────────────────────────────────────────────────
 // Admin creates a whole client workspace in one action.

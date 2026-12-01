@@ -45,7 +45,7 @@ import { roleContextOf } from "./scoring/evidence-sources";
 import { classifyScoreBand } from "@/config/scoring-bands";
 import type { Json } from "@/integrations/supabase/types";
 import { randomUUID } from "crypto";
-import { employmentIntervals } from "./cv/employment-dates";
+import { employmentHistorySource } from "./scoring/employment-history-gate";
 import { ensureUnscoredReviewTask } from "./cv/unscored-review.server";
 import { dealbreakerCondition } from "./scoring/eligibility";
 import {
@@ -576,7 +576,7 @@ export async function previewScoring(matchId: string): Promise<ScoringPreview> {
   const cvText: string = ctx.cvFile.extracted_text ?? "";
   if (cvText.length < 60) return { ok: false, match_id: matchId, reason: "cv_unparsed" };
   const scoringMode = ((ctx.position as Any).scoring_mode as string | null) ?? "standard";
-  if (scoringMode !== "relocation_volume" && employmentIntervals(cvText).length === 0) {
+  if (scoringMode !== "relocation_volume" && !employmentHistorySource(cvText, ctx.profile)) {
     return { ok: false, match_id: matchId, reason: "cv_employment_history_missing" };
   }
 
@@ -734,7 +734,8 @@ export async function executeScoring(
     const scoringMode = ((ctx.position as Any).scoring_mode as string | null) ?? "standard";
     // Relocation-first roles score from the screening answers, so a CV with
     // no dated jobs is still assessed (positions.scoring_mode).
-    if (scoringMode !== "relocation_volume" && employmentIntervals(cvText).length === 0) {
+    const employmentSource = employmentHistorySource(cvText, ctx.profile);
+    if (scoringMode !== "relocation_volume" && !employmentSource) {
       // No score run without dated roles, but the screening answers and the
       // recruiter's decisions still decide eligibility, and a dealbreaker
       // "yes" the CV gives no evidence for is still flagged for the
@@ -865,6 +866,10 @@ export async function executeScoring(
       const explanation = buildExplanation(raw, rec.applied_caps);
       const enrichedResult = {
         ...raw,
+        ...(employmentSource === "recruiter_verified_profile" ? {
+          employment_history_source: employmentSource,
+          employment_history_note: "employment dates: recruiter-verified profile",
+        } : {}),
         blueprint_version: SCORING_BLUEPRINT_VERSION,
         rubric_version_id: rubricVersionId,
         calibration_version: calibration.calibration_version,
