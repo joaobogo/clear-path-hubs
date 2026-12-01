@@ -44,6 +44,7 @@ export const STAFF_ACTION_OPS = [
   "set_eligibility_decision",
   "import_application",
   "import_application_upload_url",
+  "create_client_user",
 ] as const;
 export type StaffActionOp = (typeof STAFF_ACTION_OPS)[number];
 
@@ -170,6 +171,18 @@ export async function runStaffAction(
         const m = await import("@/lib/scoring-review.functions");
         const data = m.setEligibilityDecisionValidate(req.input);
         return { ok: true, op, result: await m.setEligibilityDecisionHandler({ data, context }) };
+      }
+      case "create_client_user": {
+        // A client login made directly, with no invitation email. Client
+        // roles only, and the same seat check the invite runs first.
+        const m = await import("@/lib/auth.functions");
+        const data = m.createUserByAdminValidate(req.input);
+        if (!data.role.startsWith("client_") || !data.organization_id) {
+          return { ok: false, op, status: 400, error: "client_role_and_organization_required" };
+        }
+        const { assertSeatAvailable } = await import("@/lib/client-team-seats.server");
+        await assertSeatAvailable(data.organization_id);
+        return { ok: true, op, result: await m.createUserByAdminHandler({ data, context }) };
       }
       case "import_application_upload_url": {
         const m = await import("@/lib/applications/staff-import.server");
