@@ -62,6 +62,7 @@ const L_PRICING = { to: "/pricing", label: "Pricing", desc: "The pilot and every
 const L_FLAT = { to: "/flat-fee-recruiting", label: "Flat-fee recruiting", desc: "What a flat fee covers." };
 const L_SUB = { to: "/subscription-recruiting", label: "Subscription recruiting", desc: "A recurring fee for hiring capacity." };
 const L_ALT = { to: "/recruitment-agency-alternative", label: "Recruitment agency alternative", desc: "When a flat fee replaces an agency." };
+const L_SAVINGS = { to: "/savings", label: "Savings calculator", desc: "Your own hiring plan against agency fees." };
 const L_COMPARE = { to: "/compare", label: "Compare hiring models", desc: "Every comparison in one place." };
 const L_FEES = { to: "/recruiter-fees", label: "How much do recruiters charge?", desc: "Fee models explained." };
 const L_HOSP = { to: "/industries/hospitality", label: "Hospitality recruiting", desc: "Hotels, restaurants and events." };
@@ -147,7 +148,7 @@ export const AGENCIES_PAGE: ComparePageContent = {
     { q: "Is the TaaSFlow fee refundable if I do not hire?", a: "TaaSFlow does not promise a hire or a refund. The pilot is a paid evaluation of one role, so read what it includes before you request it." },
     { q: "How fast would I see candidates?", a: `${FIRST_SHORTLIST_TIMING} ${TIMING_FINE_PRINT}` },
   ],
-  related: [L_COMPARE, L_FEES, L_ALT, L_FLAT, L_PRICING],
+  related: [L_COMPARE, L_FEES, L_ALT, L_FLAT, L_PRICING, L_SAVINGS],
 };
 
 /* ------------------------------------------------------------------ */

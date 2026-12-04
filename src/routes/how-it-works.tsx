@@ -14,7 +14,8 @@ import { EvidenceGraph } from "@/components/evidence/evidence-graph";
 import { LifecyclePreview } from "@/components/marketing/product-preview/lifecycle-preview";
 import { DecisionWorkspacePreview } from "@/components/marketing/product-preview/decision-workspace-preview";
 import { REPRESENTATIVE_CHAIN } from "@/lib/evidence/evidence-graph";
-import { INTAKE_STEPS, INTAKE_TOTAL_MINUTES } from "@/lib/express-intake-schema";
+import { SCORING_POINTS, STEP_DETAIL } from "@/content/how-it-works";
+import { RunFlow } from "@/components/marketing/run-flow/RunFlow";
 import { CHANNEL_AGENT_COUNT, CHANNEL_FAMILIES } from "@/config/channel-agents";
 import { PageConnections } from "@/components/marketing/page-connections";
 import { EditorialHero, PhotoBand } from "@/components/marketing/editorial-hero";
@@ -23,11 +24,10 @@ import bandHire from "@/assets/band-hire.jpg";
 import { CTA_MESSAGE, CTA_FULL_INTAKE, CTA_PRIMARY } from "@/config/cta";
 import {
   FIRST_SHORTLIST_BUSINESS_DAYS,
-  FIRST_SHORTLIST_TIMING,
   JOB_BOARD_NOTE,
   PROCESS_STEPS,
   PROCESS_STEP_COUNT,
-  SEATS_NOTE,
+  SHORTLIST_SIZE,
   TIMING_FINE_PRINT,
 } from "@/config/offer-facts";
 
@@ -41,26 +41,6 @@ export const Route = createFileRoute("/how-it-works")({
   component: HowItWorksPage,
 });
 
-/** What happens, and what the employer does, at each of the four steps. */
-const STEP_DETAIL: readonly { you: string; we: string }[] = [
-  {
-    you: `Complete the ${INTAKE_STEPS.length}-step intake, about ${INTAKE_TOTAL_MINUTES} minutes, or send a job description. Drafts are saved, so you can pause and resume.`,
-    we: "We read the brief and ask for what is missing. Nothing is sourced until the scope is confirmed.",
-  },
-  {
-    you: "Confirm the scoring rubric: must-haves, nice-to-haves and deal-breakers, with their weights.",
-    we: `We turn your intake into a role-specific rubric and a search plan. Your workspace opens with the role and the rubric. ${SEATS_NOTE}`,
-  },
-  {
-    you: "Nothing, unless we have a question. You can follow progress in the workspace.",
-    we: "Agents source candidates, parse each application and extract evidence, and apply the rubric. A recruiter reviews the results before anyone reaches your shortlist.",
-  },
-  {
-    you: "Review the ranked shortlist, then advance, hold or pass on each candidate with a reason. Run the interviews and make the hiring decision.",
-    we: `${FIRST_SHORTLIST_TIMING} Every score arrives with its evidence, in the workspace.`,
-  },
-];
-
 const PREPARE = [
   { title: "Role clarity", body: "Rough notes on responsibilities, must-haves and nice-to-haves. The intake structures them." },
   { title: "Compensation range", body: "An approved range for the role, shared with candidates at the right stage." },
@@ -68,14 +48,6 @@ const PREPARE = [
   { title: "Interview loop", body: "The stages, who owns each, and roughly how long each takes." },
   { title: "Screening questions", body: "A few role-specific questions. Optional: we can propose a set from the rubric." },
   { title: "Constraints", body: "Location model, visa policy and start-date flexibility. Anything that would disqualify late is better captured early." },
-];
-
-const SCORING_POINTS = [
-  "Roles are split into requirements, and each requirement gets its own verdict and evidence quote.",
-  "The 0 to 100 fit score is built from those verdicts, not the other way around.",
-  "Each score shows its coverage, any contradiction flags and the rubric version it ran on.",
-  "The same rubric is applied to every candidate on a role.",
-  "Scoring uses the material a candidate submits, such as their CV and application answers. No external data-enrichment source is connected today.",
 ];
 
 const CONTROLS = [
@@ -136,6 +108,20 @@ function HowItWorksPage() {
           {[["steps", "The process"], ["scoring", "Scoring & evidence"], ["workspace", "Your workspace"], ["responsibilities", "Who does what"]].map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</a>)}
         </nav>
       </PublicPage>
+
+      {/* ── The whole run, drawn once ──────────────────────────── */}
+      <PublicSection id="at-a-glance" className="scroll-mt-24 pb-4 pt-12 sm:pb-6 lg:pb-6">
+        <PublicPage>
+          <SectionHead
+            eyebrow="At a glance"
+            title="The whole run, at a glance."
+            lead={`From your brief to a signed top ${SHORTLIST_SIZE}, with what happens at each stage.`}
+          />
+          <div className="mt-8">
+            <RunFlow variant="full" mode="autoplay" idPrefix="hiw-runflow" />
+          </div>
+        </PublicPage>
+      </PublicSection>
 
       {/* ── The four steps ─────────────────────────────────────── */}
       <PublicSection id="steps" className="scroll-mt-24 py-12">

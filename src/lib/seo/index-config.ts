@@ -47,6 +47,7 @@ export const STATIC_PATHS = [
   "/recruiter-fees",
   "/how-it-works",
   "/pricing",
+  "/savings",
   "/about",
   "/enterprise",
   "/pilot",

@@ -1,8 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { marketingHead, faqScript, serviceScript } from "@/lib/marketing/head";
 import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
-import { AgencyComparator } from "@/components/marketing/agency-comparator";
+import {
+  AgencyComparator,
+  DEFAULTS as COMPARATOR_DEFAULTS,
+  type ComparatorValues,
+} from "@/components/marketing/agency-comparator";
+import { toSavingsSearch } from "@/lib/savings/params";
 import { EntitlementMatrix } from "@/components/marketing/entitlement-matrix";
 import { Check } from "lucide-react";
 import { RunButton, RunLinkButton } from "@/components/system/run-button";
@@ -91,6 +97,13 @@ type Billing = "once" | "monthly";
 function PricingPage() {
   const [stopId, setStopId] = useState<string>("growth");
   const [billing, setBilling] = useState<Billing>("monthly");
+  // The calculator's current values, so "Share these numbers" opens /savings on them.
+  const [compareValues, setCompareValues] = useState<ComparatorValues>({
+    positions: COMPARATOR_DEFAULTS.positions,
+    hires: COMPARATOR_DEFAULTS.hires,
+    salary: COMPARATOR_DEFAULTS.salary,
+    agencyPct: COMPARATOR_DEFAULTS.agencyPct,
+  });
 
   const stop = STOPS.find((s) => s.id === stopId) ?? STOPS[0];
   if (!stop) return null;
@@ -235,7 +248,17 @@ function PricingPage() {
       {/* Your own numbers against an agency: the difference, shown before the detail. */}
       <PublicSection id="compare-costs" className="scroll-mt-24">
         <PublicPage>
-          <AgencyComparator />
+          <AgencyComparator onValuesChange={setCompareValues} />
+          <p className="mt-6">
+            <Link
+              to="/savings"
+              search={toSavingsSearch(compareValues)}
+              className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+            >
+              Share these numbers
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </p>
         </PublicPage>
       </PublicSection>
 

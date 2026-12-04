@@ -7,6 +7,7 @@ import {
   CtaSection,
   Breadcrumbs,
 } from "@/components/marketing/site-shell";
+import { PROMISES } from "@/content/candidate-journey";
 
 const CANONICAL = canonicalUrl("/candidate-success");
 const TITLE = "Candidate Success — how our process works | TaaSFlow";
@@ -36,24 +37,6 @@ export const Route = createFileRoute("/candidate-success")({
  * structured entries. Until then, this page describes the transparent
  * process that leads to a good outcome.
  */
-
-const PROMISES = [
-  {
-    title: "You know where you stand",
-    body:
-      "Every application has a live status: submitted, in review, shortlisted, interview, decision. No silent rejections.",
-  },
-  {
-    title: "You see how you were reviewed",
-    body:
-      "On briefs you consent to, you can download the evidence behind your application review — requirement by requirement.",
-  },
-  {
-    title: "You keep control of your data",
-    body:
-      "Edit, pause, export or delete your profile at any time from your candidate dashboard.",
-  },
-];
 
 const JOURNEY = [
   {

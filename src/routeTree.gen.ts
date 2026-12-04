@@ -48,6 +48,7 @@ import { Route as RecruitmentAgencyAlternativeRouteImport } from './routes/recru
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SampleShortlistRouteImport } from './routes/sample-shortlist'
+import { Route as SavingsRouteImport } from './routes/savings'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SitemapRouteImport } from './routes/sitemap'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
@@ -415,6 +416,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SampleShortlistRoute = SampleShortlistRouteImport.update({
   id: '/sample-shortlist',
   path: '/sample-shortlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavingsRoute = SavingsRouteImport.update({
+  id: '/savings',
+  path: '/savings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SecurityRoute = SecurityRouteImport.update({
@@ -1418,6 +1424,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -1631,6 +1638,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -1836,6 +1844,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
@@ -2051,6 +2060,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
@@ -2264,6 +2274,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
@@ -2468,6 +2479,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
@@ -2683,6 +2695,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SampleShortlistRoute: typeof SampleShortlistRoute
+  SavingsRoute: typeof SavingsRoute
   SecurityRoute: typeof SecurityRoute
   SitemapRoute: typeof SitemapRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
@@ -3032,6 +3045,13 @@ declare module '@tanstack/react-router' {
       path: '/sample-shortlist'
       fullPath: '/sample-shortlist'
       preLoaderRoute: typeof SampleShortlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/savings': {
+      id: '/savings'
+      path: '/savings'
+      fullPath: '/savings'
+      preLoaderRoute: typeof SavingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/security': {
@@ -4631,6 +4651,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SampleShortlistRoute: SampleShortlistRoute,
+  SavingsRoute: SavingsRoute,
   SecurityRoute: SecurityRoute,
   SitemapRoute: SitemapRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,

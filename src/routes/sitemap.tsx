@@ -38,6 +38,7 @@ const GROUPS: Group[] = [
     links: [
       { label: "How it works", to: "/how-it-works" },
       { label: "Pricing", to: "/pricing" },
+      { label: "Savings calculator", to: "/savings" },
       { label: "Enterprise", to: "/enterprise" },
       { label: "Pilot", to: "/pilot" },
       { label: "Partnerships for staffing firms", to: "/partnerships/staffing" },
