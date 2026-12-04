@@ -14,6 +14,7 @@ import { ShareBar } from "@/components/marketing/savings/share-bar";
 import { BeyondInvoice } from "@/components/marketing/savings/beyond-invoice";
 import { SavingsReceipts } from "@/components/marketing/savings/savings-receipts";
 import { RunFlow } from "@/components/marketing/run-flow/RunFlow";
+import { WhoSwitcher } from "@/components/marketing/savings/who-switcher";
 import { brand } from "@/config/brand";
 import { CTA_HOW_IT_WORKS, CTA_MESSAGE, CTA_PRIMARY } from "@/config/cta";
 import { AGENCIES_PAGE } from "@/content/compare-pages";
@@ -24,6 +25,7 @@ import {
   preparedForLine,
   toSavingsSearch,
   type SavingsSearch,
+  type SavingsWho,
 } from "@/lib/savings/params";
 
 /**
@@ -90,6 +92,7 @@ function SavingsPage() {
     for: search.for,
     name: search.name,
   }));
+  const [who, setWho] = useState<SavingsWho>(() => search.who ?? "finance");
   const prepared = preparedForLine(labels);
 
   // The URL stays bare until the first change, then carries all four values.
@@ -128,6 +131,14 @@ function SavingsPage() {
       writeUrl({ ...toSavingsSearch(values), for: next.for, name: next.name });
     },
     [values, writeUrl],
+  );
+
+  const onWhoChange = useCallback(
+    (next: SavingsWho) => {
+      setWho(next);
+      writeUrl({ who: next });
+    },
+    [writeUrl],
   );
 
   const agencySection = AGENCIES_PAGE.sections.find((s) => s.bullets && /better choice/i.test(s.h2));
@@ -189,6 +200,8 @@ function SavingsPage() {
         <SavingsReceipts values={values} />
 
         <BeyondInvoice />
+
+        <WhoSwitcher value={who} onChange={onWhoChange} values={values} />
 
         <PublicSection id="how-the-work-runs" className="scroll-mt-24">
           <PublicPage>
