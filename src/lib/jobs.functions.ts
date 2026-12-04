@@ -95,6 +95,10 @@ export type PublicPositionSummary = {
   compensation_line: string;
 
   published_at: string | null;
+  /** Last change to the role row; the job sitemap's lastmod. */
+  updated_at: string | null;
+  /** The employer's closing date (YYYY-MM-DD) from the posting, or null. */
+  application_deadline: string | null;
   description_preview: string;
   openings: number;
   facts: { posted: string };
@@ -160,6 +164,8 @@ type PostingWording = {
   /** Set only for a confidential posting. */
   employer_label: string;
   response_times: string;
+  /** The posting's closing date (YYYY-MM-DD), empty when not set. */
+  application_deadline: string;
 };
 
 /**
@@ -183,7 +189,8 @@ async function readPostingWording(ids: string[]): Promise<Map<string, PostingWor
           "location_line:intake_context->posting->>location_line," +
           "employer_label:intake_context->posting->>employer_label," +
           "response_times:intake_context->posting->>response_times," +
-          "confidentiality:intake_context->posting->>confidentiality",
+          "confidentiality:intake_context->posting->>confidentiality," +
+          "application_deadline:intake_context->posting->>application_deadline",
       )
       .in("id", ids);
     for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
@@ -196,6 +203,8 @@ async function readPostingWording(ids: string[]): Promise<Map<string, PostingWor
           ? wordingText(row.employer_label)
           : "",
         response_times: wordingText(row.response_times),
+        application_deadline:
+          typeof row.application_deadline === "string" ? row.application_deadline.trim() : "",
       });
     }
   } catch {
@@ -210,7 +219,7 @@ export const listPublicPositions = createServerFn({ method: "GET" }).handler(
     let query = supabase
       .from("positions")
       .select(
-        "id,title,location,work_model,employment_type,seniority,description,requirements,preferred_requirements,compensation,compensation_visibility,published_at,openings",
+        "id,title,location,work_model,employment_type,seniority,description,requirements,preferred_requirements,compensation,compensation_visibility,published_at,updated_at,openings",
       )
       .eq("status", "active")
       .eq("visibility", "public");
@@ -231,7 +240,11 @@ export const listPublicPositions = createServerFn({ method: "GET" }).handler(
     const { data: locationRows } = await supabase
       .from("position_locations")
       .select("position_id,city,region,country,country_code,is_primary,display_order")
-      .in("position_id", (data ?? []).map((p) => p.id));
+      .in("position_id", (data ?? []).map((p) => p.id))
+      // Same order as the role page reads them, so a role with no primary
+      // location resolves to the same first location (and the same canonical
+      // slug) on the board, in the job sitemap and on the page itself.
+      .order("display_order", { ascending: true });
     const primaryLocationByPosition = new Map<string, { city?: string | null; country?: string | null; country_code?: string | null }>();
     for (const row of (locationRows ?? []) as { position_id: string; city?: string | null; country?: string | null; country_code?: string | null; is_primary?: boolean }[]) {
       const existing = primaryLocationByPosition.get(row.position_id);
@@ -292,6 +305,8 @@ export const listPublicPositions = createServerFn({ method: "GET" }).handler(
           compensation_line: comp.line,
 
           published_at: p.published_at,
+          updated_at: (p as { updated_at?: string | null }).updated_at ?? null,
+          application_deadline: own?.application_deadline || null,
           // Markdown marks and headings never reach a card: the preview is the
           // first real sentence of prose.
           description_preview: own?.headline || jobDescriptionSummary(desc, 220),

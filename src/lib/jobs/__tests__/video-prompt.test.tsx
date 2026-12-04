@@ -119,7 +119,8 @@ describe("where the prompt comes from and where it shows", () => {
     expect(jobs).toMatch(/video_prompt:\s*videoPrompt/);
     // The public job module reads intake_context only as single JSON paths
     // under posting: the role's own page wording, whether the posting is
-    // confidential, and this prompt. Nothing else of intake_context.
+    // confidential, its public closing date (already shown on the role page,
+    // read for the job sitemap), and this prompt. Nothing else of intake_context.
     const mentions = jobs.match(/intake_context[^\s,)"`]*/g) ?? [];
     expect(mentions).toEqual([
       "intake_context->posting->>headline",
@@ -128,6 +129,7 @@ describe("where the prompt comes from and where it shows", () => {
       "intake_context->posting->>employer_label",
       "intake_context->posting->>response_times",
       "intake_context->posting->>confidentiality",
+      "intake_context->posting->>application_deadline",
       "intake_context->posting->>video_prompt",
     ]);
   });

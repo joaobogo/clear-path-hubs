@@ -38,6 +38,16 @@ export function buildJobSlug(pos: {
   return parts.join("-");
 }
 
+/**
+ * True when `value` is exactly one uuid. A role or application URL whose id
+ * is not one cannot name a record, so its route answers 404 before any
+ * server function sees it (their validators would otherwise throw, and a
+ * thrown validator renders as a 500).
+ */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
 export function isBareUuid(param: string): boolean {
   return UUID_RE.test(param) && param.replace(UUID_RE, "").replace(/[-\s]/g, "") === "";
 }

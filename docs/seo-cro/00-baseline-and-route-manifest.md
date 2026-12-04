@@ -48,7 +48,7 @@ These need Supabase environment variables that are not present in a plain checko
 
 | Rule | Where |
 | --- | --- |
-| Sitemap is an index (`/sitemap.xml`) pointing at `/sitemap-pages.xml`, `/sitemap-industries.xml`, `/sitemap-blog.xml`. `lastmod` only when a real date exists; no `changefreq` or `priority`. | `src/lib/seo/index-config.ts` |
+| Sitemap is an index (`/sitemap.xml`) pointing at `/sitemap-pages.xml`, `/sitemap-industries.xml`, `/sitemap-blog.xml` and `/sitemap-jobs.xml` (open roles, read from the job board's list at request time; 503 with `Retry-After` if the read fails). `lastmod` only when a real date exists; no `changefreq` or `priority`. | `src/lib/seo/index-config.ts`, `src/lib/seo/jobs-sitemap.ts` |
 | Static sitemap paths (33) are the `STATIC_PATHS` array; 11 `/resources/<slug>` guides are appended. | `index-config.ts` |
 | Static paths that emit `noindex` and stay out of the sitemap: `/status`, `/changelog`, `/candidate-success`, `/knowledge-base`, `/talent-marketplace`, `/global-talent`, `/pitch`, `/sitemap`, `/intake`, `/sample-shortlist`. | `NOINDEX_STATIC_PATHS`, `src/lib/seo/indexability.ts` |
 | Indexable industries: `hospitality`, `healthcare` (page and briefing). Every other industry page and briefing is `noindex, follow` and not in the sitemap. | `INDEXABLE_INDUSTRY_SLUGS` |
@@ -94,7 +94,7 @@ These need Supabase environment variables that are not present in a plain checko
 | `/blog/<slug>` (57 indexable of 83 rows) | Blog post | Yes | Yes | self | None |
 | `/blog/<slug>` (26 listed in `blog-noindex.ts`) | Blog post | No: `noindex, follow` "pending review" | No | self | None |
 | `/jobs` | Job board index | Yes | Yes | self | None |
-| `/jobs/<id>` | Role page with `JobPosting` JSON-LD | Open role: no robots tag (indexable). Closed role: `noindex, follow`. Unavailable: `noindex`. | No: the sitemap lists `/jobs` only, not role pages | `/jobs/<title-location-id>` (301 from bare id) | None to view |
+| `/jobs/<id>` | Role page with `JobPosting` JSON-LD (open roles only) | Open role: no robots tag (indexable). Closed, paused or past its closing date: `noindex, follow`, no `JobPosting`. Unavailable: `noindex`. An id with no uuid: 404. | Open roles only, in `/sitemap-jobs.xml` (same gate as the board, minus roles past their closing date) | `/jobs/<title-location-id>` (301 from bare id) | None to view |
 
 ### 4.2 Utility and funnel pages (all out of the sitemap)
 
@@ -140,14 +140,19 @@ Source of truth: `LEGACY_REDIRECTS` in `src/config/legacy-redirects.ts`. Query s
 | `/industries/tech`, `/ecommerce`, `/telecom` (and briefing paths) | `technology`, `e-commerce`, `telecommunications` | 301 | `src/lib/marketing/industry-slug-aliases.ts` |
 | `/resources/recruiting-as-a-service` | `/recruiting-as-a-service` | 301 | `src/routes/resources.$slug.tsx` |
 | `/jobs/<uuid>` | `/jobs/<title-location-uuid>` | 301 | `src/routes/jobs.$id.index.tsx` |
+| `/fr`, `/de`, `/da`, `/pt`, `/es`, `/ar`, `/nl`, `/it`, `/ko`, `/ja` and everything under them | The English page with the prefix stripped, after every table above; a path that is not a page goes to its closest live parent, else `/` | 301 (308 non-GET), one hop | `src/lib/seo/language-redirects.ts` via `src/start.ts` |
+| Any page path with a trailing slash (not `/api/`, `/lovable/`, `/_`, `/assets/`, `/.well-known/`, `/mcp`) | The same path without it | 301 (was the router's 307) | `src/lib/seo/request-redirects.ts` |
+| `/industries/non-profit/briefing` | `/industries/nonprofit/briefing` | 301 | `src/lib/seo/request-redirects.ts` |
 | `/blog?page=1` and out-of-range pages | `/blog` or the last page | 301 | `src/routes/blog.index.tsx` |
 | 47 retired blog slugs (five templated posts per industry, plus `saas-workforce-outlook-2026`) | One guide per industry, for example `accounting-hiring-guide-2026` | 301 | `src/content/blog-redirects.ts`, resolved in `src/routes/blog.$slug.tsx` |
 
 Rule for all redirect tables: do not delete an entry; old links and indexed URLs keep working only while the 301 stays.
 
+All request-level rules (host, trailing slash, case, every table above, language folders) are composed by `resolveRequestRedirect` in `src/lib/seo/request-redirects.ts` and sent as one 301, so a URL that matches several rules (`www.` + `/trust`, `/Blog/<retired-slug>`, `/es/blog/<retired-slug>`) never chains. The route-level redirects remain for client-side navigation. `src/lib/seo/__tests__/request-redirects.test.ts` asserts that no target is itself a redirect source.
+
 ## 6. Open points
 
-- Contradiction in code comments: `src/lib/seo/index-config.ts` says per-role job pages carry `noindex`, but `src/routes/jobs.$id.index.tsx` only sets `noindex` for closed or unavailable roles. Open role pages are indexable and absent from the sitemap. Owner to decide which is intended.
+- Resolved (December 2026): indexing open role pages is intended. The `index-config.ts` comment now says so, open roles are listed in `/sitemap-jobs.xml`, and closed, paused or past-deadline roles are `noindex, follow` without `JobPosting`.
 - The 13 consolidation candidates in `docs/seo/blog-inventory.md` are not redirected; only the 26 noindex decisions are applied in code.
 - `docs/seo/canonical-policy.md` is dated 2026-07-24 and does not mention the 2026 September-October redirects or the sitemap index. Treat this document as the newer record.
 - Production revision, CDN cache state and Search Console state are Unknown. Owner to confirm.

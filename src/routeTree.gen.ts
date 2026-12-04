@@ -53,6 +53,7 @@ import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SitemapRouteImport } from './routes/sitemap'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
 import { Route as SitemapIndustriesDotxmlRouteImport } from './routes/sitemap-industries[.]xml'
+import { Route as SitemapJobsDotxmlRouteImport } from './routes/sitemap-jobs[.]xml'
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolutionsRouteImport } from './routes/solutions'
@@ -441,6 +442,11 @@ const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
 const SitemapIndustriesDotxmlRoute = SitemapIndustriesDotxmlRouteImport.update({
   id: '/sitemap-industries.xml',
   path: '/sitemap-industries.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapJobsDotxmlRoute = SitemapJobsDotxmlRouteImport.update({
+  id: '/sitemap-jobs.xml',
+  path: '/sitemap-jobs.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
@@ -1429,6 +1435,7 @@ export interface FileRoutesByFullPath {
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -1643,6 +1650,7 @@ export interface FileRoutesByTo {
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -1849,6 +1857,7 @@ export interface FileRoutesById {
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -2065,6 +2074,7 @@ export interface FileRouteTypes {
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2279,6 +2289,7 @@ export interface FileRouteTypes {
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2484,6 +2495,7 @@ export interface FileRouteTypes {
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2700,6 +2712,7 @@ export interface RootRouteChildren {
   SitemapRoute: typeof SitemapRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
   SitemapIndustriesDotxmlRoute: typeof SitemapIndustriesDotxmlRoute
+  SitemapJobsDotxmlRoute: typeof SitemapJobsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolutionsRoute: typeof SolutionsRoute
@@ -3080,6 +3093,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap-industries.xml'
       fullPath: '/sitemap-industries.xml'
       preLoaderRoute: typeof SitemapIndustriesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-jobs.xml': {
+      id: '/sitemap-jobs.xml'
+      path: '/sitemap-jobs.xml'
+      fullPath: '/sitemap-jobs.xml'
+      preLoaderRoute: typeof SitemapJobsDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-pages.xml': {
@@ -4656,6 +4676,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapRoute: SitemapRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
   SitemapIndustriesDotxmlRoute: SitemapIndustriesDotxmlRoute,
+  SitemapJobsDotxmlRoute: SitemapJobsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolutionsRoute: SolutionsRoute,
