@@ -27,6 +27,8 @@ import {
 } from "@/config/public-navigation";
 import { cn } from "@/lib/utils";
 import { DirectContactLine } from "@/components/marketing/direct-contact";
+import { BookCallButton } from "@/components/marketing/book-call-button";
+import { BOOKING_ENABLED } from "@/config/booking";
 
 const NAV_LINKS = PRIMARY_ITEMS.filter(
   (i): i is Extract<(typeof PRIMARY_ITEMS)[number], { kind: "link" }> => i.kind === "link",
@@ -90,6 +92,8 @@ export function SiteHeader() {
   }, [pathname]);
 
   const candidateMode = isCandidateJourneyPath(pathname);
+  // Booking is for employers: never in the candidate journey.
+  const showBooking = BOOKING_ENABLED && !candidateMode;
   // On the pilot checkout the page's own form is the one primary action, so
   // the site button becomes the quiet alternative.
   const onPilot = pathname === "/pilot" || pathname.startsWith("/pilot/");
@@ -133,14 +137,29 @@ export function SiteHeader() {
               </span>
             </Link>
           ) : null}
+          {/* "Book a call" is wider than "Contact" and the row has no room for
+              both: the column stops growing at 1440px (--max 1248px) and
+              Contact alone is what fits from 1350px. So with booking on,
+              employers see Contact at 1350-1439px and Book a call in its
+              place from 1440px. /contact (with the booking embed) stays one
+              click away in the footer and the menu. */}
           <Link
             to="/contact"
-            className={cn(linkClass, "hidden min-[1350px]:inline-flex")}
+            className={cn(
+              linkClass,
+              "hidden min-[1350px]:inline-flex",
+              showBooking && "min-[1440px]:hidden",
+            )}
             activeProps={{ className: activeClass, "aria-current": "page" }}
             inactiveProps={{ className: inactiveClass }}
           >
             Contact
           </Link>
+          {showBooking ? (
+            <BookCallButton source="header" className={cn(linkClass, inactiveClass, "hidden min-[1440px]:inline-flex")}>
+              Book a call
+            </BookCallButton>
+          ) : null}
           <ProductionLink to={signIn.to} className={cn(linkClass, inactiveClass, "hidden lg:inline-flex")}>
             {signIn.label}
           </ProductionLink>
@@ -218,6 +237,11 @@ export function SiteHeader() {
                   <RunLinkButton to={MESSAGE_CTA.to} variant="ghost" className="w-full">
                     {MESSAGE_CTA.label}
                   </RunLinkButton>
+                ) : null}
+                {showBooking ? (
+                  <BookCallButton source="header_menu" variant="ghost" className="w-full">
+                    Book a call
+                  </BookCallButton>
                 ) : null}
                 <ProductionLink
                   to={signIn.to}
