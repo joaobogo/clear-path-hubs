@@ -23,7 +23,8 @@ import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
  * goes here (https://calendar.google.com/calendar/appointments/schedules/...).
  * Empty means booking is off.
  */
-export const DEFAULT_BOOKING_URL = "";
+export const DEFAULT_BOOKING_URL =
+  "https://calendar.google.com/calendar/appointments/schedules/AcZssZ0eYYjFjoC3Kw8lL1IVsjG7bOkjTtdPs0jffb9OjmpiO-v9ft4QBIimuzeUI-XCPzv7rDDCuNIA";
 
 const GOOGLE_APPOINTMENTS_URL = /^https:\/\/calendar\.google\.com\/calendar\/appointments\//i;
 
