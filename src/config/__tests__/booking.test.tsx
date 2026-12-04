@@ -1,6 +1,6 @@
 /**
- * "Book a call" stays invisible until the owner's Google Calendar booking link
- * is set, and only a calendar.google.com appointments URL is ever accepted.
+ * "Book a call" opens the owner's Google Calendar booking page; only a
+ * calendar.google.com appointments URL is ever accepted.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
@@ -29,15 +29,20 @@ afterEach(() => {
 });
 
 describe("booking config", () => {
-  it("with no link, booking is off and every booking element renders nothing", async () => {
+  it("with no link set anywhere, booking resolves to off", () => {
+    expect(resolveBookingUrl(undefined, "")).toBeNull();
+    expect(resolveBookingUrl("", "")).toBeNull();
+    expect(bookingEmbedUrl(resolveBookingUrl(undefined, ""))).toBeNull();
+  });
+
+  it("the configured TaaSFlow intro call link turns booking on by default", async () => {
     const { config, html } = await loadWith(undefined);
-    expect(config.DEFAULT_BOOKING_URL).toBe("");
-    expect(config.BOOKING_ENABLED).toBe(false);
-    expect(config.BOOKING_URL).toBeNull();
-    expect(config.BOOKING_EMBED_URL).toBeNull();
-    expect(html.button).toBe("");
-    expect(html.embed).toBe("");
-    expect(html.section).toBe("");
+    expect(isGoogleBookingUrl(config.DEFAULT_BOOKING_URL)).toBe(true);
+    expect(config.BOOKING_ENABLED).toBe(true);
+    expect(config.BOOKING_URL).toBe(config.DEFAULT_BOOKING_URL);
+    expect(new URL(config.BOOKING_EMBED_URL!).searchParams.get("gv")).toBe("true");
+    expect(html.button).toContain("Book a call");
+    expect(html.section).toContain('id="book-a-call"');
   });
 
   it("a Google Calendar appointments link turns booking on", async () => {
@@ -74,11 +79,10 @@ describe("booking config", () => {
     expect(isGoogleBookingUrl(VALID)).toBe(true);
     expect(bookingEmbedUrl(null)).toBeNull();
 
+    // A bad env value is ignored: the configured default link is used instead.
     const { config, html } = await loadWith("https://calendly.com/taasflow/intro");
-    expect(config.BOOKING_ENABLED).toBe(false);
-    expect(config.BOOKING_URL).toBeNull();
-    expect(html.button).toBe("");
-    expect(html.section).toBe("");
+    expect(config.BOOKING_URL).toBe(config.DEFAULT_BOOKING_URL);
+    expect(html.button).not.toContain("calendly");
   });
 
   it("keeps the legacy redirect exports", async () => {
