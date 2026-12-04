@@ -4,6 +4,7 @@
 //
 // Server-only: consumed by createServerFn handlers via the authenticated
 // supabase client (RLS applies as the caller).
+import { availabilityText, workAuthorizationText } from "@/lib/profile-display";
 import { APP_LOCALE } from "@/lib/format/datetime";
 import { clientDealbreakerWarnings, CLIENT_PUBLICATION_EXCEPTION_SELECT, type DealbreakerWarning } from "@/lib/client/dealbreaker-publication";
 import { formatMoneyMajor } from "@/lib/money";
@@ -613,20 +614,7 @@ function normLanguages(raw: unknown): ClientCandidateDTO["languages"] {
     .filter((l): l is { name: string; level: string | null } => Boolean(l?.name));
 }
 
-function normWorkAuth(raw: unknown): string | null {
-  if (!raw) return null;
-  if (typeof raw === "string") {
-    const clean = raw.trim();
-    if (/TAASFLOW_DEMO_SEED/i.test(clean)) return null;
-    return clean || null;
-  }
-  const r = raw as AnyRow;
-  const notes = normStr(r?.notes);
-  if (notes && /TAASFLOW_DEMO_SEED/i.test(notes)) {
-    return normStr(r?.required ?? r?.summary ?? r?.value) ?? null;
-  }
-  return notes || normStr(r?.required ?? r?.summary ?? r?.value) || null;
-}
+const normWorkAuth = workAuthorizationText;
 
 
 /**
@@ -983,12 +971,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
   // the delivery decision already happened upstream.
   const displayName = fullName;
 
-  const availability = (() => {
-    const av = cp.availability;
-    if (!av) return null;
-    if (typeof av === "string") return av;
-    return av.status ?? av.value ?? null;
-  })();
+  const availability = availabilityText(cp.availability);
 
   const runStrengths = run?.strengths ?? run?.result?.strengths;
   const runConcerns = run?.concerns ?? run?.result?.concerns;
