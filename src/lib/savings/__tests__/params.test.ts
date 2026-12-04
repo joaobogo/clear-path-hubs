@@ -72,6 +72,16 @@ describe("parseSavingsSearch", () => {
     expect(() => parseSavingsSearch(undefined as unknown as Record<string, unknown>)).not.toThrow();
   });
 
+  it("overrides an unreadable raw value rather than leaving it out", () => {
+    // TanStack Router spreads the raw query under the validated search, so a
+    // key that is merely absent would let the raw string through.
+    const raw = { pos: "abc", for: "<b>x</b>", utm_source: "mail" };
+    const merged = { ...raw, ...parseSavingsSearch(raw) };
+    expect(merged.pos).toBeUndefined();
+    expect(merged.for).toBe("x");
+    expect(merged.utm_source).toBe("mail");
+  });
+
   it("reads a personalised link", () => {
     expect(
       parseSavingsSearch({ for: "Acme", name: "Sarah", pos: "5", hires: "8", salary: "120000", fee: "25", who: "finance" }),

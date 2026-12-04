@@ -75,9 +75,20 @@ export function sanitizeLabel(raw: unknown, max: number): string | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-/** The validated search object. Unknown keys are dropped; nothing throws. */
+/** The validated search object for the four values, two labels and the tab; nothing throws. */
 export function parseSavingsSearch(raw: Record<string, unknown>): SavingsSearch {
-  const out: SavingsSearch = {};
+  // Every key is present, undefined when invalid: the router spreads the raw
+  // query under the validated one, so a key left out would let "?pos=abc"
+  // through as the string "abc".
+  const out: SavingsSearch = {
+    pos: undefined,
+    hires: undefined,
+    salary: undefined,
+    fee: undefined,
+    for: undefined,
+    name: undefined,
+    who: undefined,
+  };
   const src = raw ?? {};
   const pos = clampSnap(src.pos, RANGES.positions);
   const hires = clampSnap(src.hires, RANGES.hires);
