@@ -37,7 +37,7 @@ export const CTA_FULL_INTAKE = {
   to: "/intake",
 } as const;
 
-/** Secondary action. Opens the contact form. TaaSFlow has no public calendar or booking flow. */
+/** Secondary action. Opens the contact form. "Book a call" (Google Calendar) is separate: see config/booking.ts. */
 export const CTA_MESSAGE = {
   label: "Send us a message",
   to: "/contact",

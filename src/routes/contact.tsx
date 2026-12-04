@@ -12,6 +12,8 @@ import { RESPONSE_TIME_SENTENCE } from "@/config/offer-facts";
 import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
 import { DirectContactCard, DirectContactLine, EmailText } from "@/components/marketing/direct-contact";
 import { directContactMailto } from "@/config/direct-contact";
+import { BookingSection } from "@/components/marketing/booking-embed";
+import { BOOKING_ENABLED } from "@/config/booking";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -147,6 +149,15 @@ function ContactPage() {
           />
         </PublicPage>
       </PublicSection>
+
+      {/* Book a call: the Google Calendar booking page, only once a link is set. */}
+      {BOOKING_ENABLED ? (
+        <PublicSection className="py-6 sm:py-8 lg:py-8">
+          <PublicPage>
+            <BookingSection />
+          </PublicPage>
+        </PublicSection>
+      ) : null}
 
       {/* Intent selector */}
       <PublicSection className="pb-4">

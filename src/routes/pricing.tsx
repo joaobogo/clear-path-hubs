@@ -7,6 +7,8 @@ import { EntitlementMatrix } from "@/components/marketing/entitlement-matrix";
 import { Check } from "lucide-react";
 import { RunButton, RunLinkButton } from "@/components/system/run-button";
 import { PhotoBand } from "@/components/marketing/editorial-hero";
+import { BookCallButton } from "@/components/marketing/book-call-button";
+import { BOOKING_ENABLED } from "@/config/booking";
 import pricingTeam from "@/assets/page-pricing-hero.jpg";
 import { PRICING_GUARANTEES } from "@/content/pricing";
 import {
@@ -221,6 +223,12 @@ function PricingPage() {
               <li key={g}>{g}</li>
             ))}
           </ul>
+          {BOOKING_ENABLED ? (
+            <p className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-sm text-[color:var(--slate)]">
+              Prefer to talk it through first?
+              <BookCallButton source="pricing" />
+            </p>
+          ) : null}
         </PublicPage>
       </PublicSection>
 

@@ -6,6 +6,7 @@ import { usePrefersReducedMotion } from "@/lib/motion/use-motion";
 import { ConvergenceField } from "@/components/signature/convergence-field";
 import { EvidenceStrip, type EvidenceState } from "@/components/signature/evidence-strip";
 import { RoleInput } from "@/components/system/role-input";
+import { BookCallButton } from "@/components/marketing/book-call-button";
 import { offer } from "@/config/offer";
 import { ROLE_SUGGESTIONS } from "@/config/role-suggestions";
 import {
@@ -127,6 +128,7 @@ export function RunHero({ role, onRun }: { role?: string; onRun?: (role: string)
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link to="/how-it-works" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--blue-600)]">How a role runs <ArrowUpRight className="size-4" aria-hidden /></Link>
+              <BookCallButton source="home_hero" />
               {!reduced ? <div className="flex items-center gap-1" aria-label="Line animation">
                 <RunButton variant="ghost" size="sm" className="size-11 min-h-11 border-0 p-0" aria-label={paused ? "Play line animation" : "Pause line animation"} title={paused ? "Play line animation" : "Pause line animation"} onClick={() => setPaused((value) => !value)}>{paused ? <Play className="size-4" /> : <Pause className="size-4" />}</RunButton>
                 <RunButton variant="ghost" size="sm" className="size-11 min-h-11 border-0 p-0" aria-label="Replay line animation" title="Replay line animation" onClick={() => { setPaused(false); setReplay((value) => value + 1); }}><RotateCcw className="size-4" /></RunButton>
