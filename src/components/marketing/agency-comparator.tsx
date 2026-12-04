@@ -194,7 +194,7 @@ export function AgencyComparator({
             aria-live="polite"
             aria-atomic="true"
           >
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-white/90">
               Estimated cost comparison for this plan
             </span>
 
@@ -226,30 +226,30 @@ export function AgencyComparator({
                 <p className="mt-3 max-w-md text-sm text-white/90 sm:text-base">
                   {result.explanation}
                 </p>
-                <p className="mt-2 max-w-md text-xs text-white/75">
+                <p className="mt-2 max-w-md text-xs text-white/90">
                   A negative result is possible: when agency fees are low or hires are few,
                   the agency can be the cheaper option.
                 </p>
                 <div className="mt-8 grid grid-cols-1 gap-6 border-t border-white/20 pt-6 sm:grid-cols-2 sm:gap-10">
                   <div className="min-w-0">
-                    <span className="block text-[10px] uppercase tracking-[0.18em] text-white/80">
+                    <span className="block text-[10px] uppercase tracking-[0.18em] text-white/90">
                       Agency fees
                     </span>
                     <p className="mt-2 break-words font-[family-name:var(--brand-font-display)] text-2xl tabular-nums sm:text-3xl">
                       {formatUsdExact(result.agencyTotalUsd)}
                     </p>
-                    <p className="mt-1 text-xs text-white/75">
+                    <p className="mt-1 text-xs text-white/90">
                       {plural(result.hires, "hire", "hires")} × {formatUsdExact(salary)} × {agencyPct}%
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-[10px] uppercase tracking-[0.18em] text-white/80">
+                    <span className="block text-[10px] uppercase tracking-[0.18em] text-white/90">
                       TaaSFlow · {result.packageLabel}
                     </span>
                     <p className="mt-2 break-words font-[family-name:var(--brand-font-display)] text-2xl tabular-nums sm:text-3xl">
                       {formatUsdExact(result.taasTotalUsd / result.months)}
                     </p>
-                    <p className="mt-1 text-xs text-white/75">a month, billed monthly</p>
+                    <p className="mt-1 text-xs text-white/90">a month, billed monthly</p>
                   </div>
                 </div>
               </div>

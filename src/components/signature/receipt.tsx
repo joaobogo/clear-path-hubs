@@ -31,15 +31,17 @@ function ReceiptRow({ line: l, fresh }: { line: ReceiptLine; fresh: boolean }) {
   // Captured once at mount: a row that existed before keeps no animation class.
   const [isNew] = useState(fresh);
   return (
-    <div className={cn("text-[15px]", isNew && "receipt-feed")}>
-      <div className="flex items-baseline gap-2">
-        <dt className="min-w-0 text-[color:var(--ink)]">{l.label}</dt>
+    // dl > div > dt, dd only: the dotted leader lives inside the dt and the
+    // note is a second dd, so the list stays a valid description list.
+    <div className={cn("flex flex-wrap items-baseline gap-x-2 text-[15px]", isNew && "receipt-feed")}>
+      <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-[color:var(--ink)]">
+        <span className="min-w-0">{l.label}</span>
         <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
-        <dd className={cn("num shrink-0 font-medium", l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]")}>
-          {money(l.amount)}
-        </dd>
-      </div>
-      {l.note ? <p className="text-[13px] text-[color:var(--faint)]">{l.note}</p> : null}
+      </dt>
+      <dd className={cn("num shrink-0 font-medium", l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]")}>
+        {money(l.amount)}
+      </dd>
+      {l.note ? <dd className="basis-full text-[13px] text-[color:var(--faint)]">{l.note}</dd> : null}
     </div>
   );
 }
@@ -92,8 +94,10 @@ export function Receipt({
           <dl className="mt-4 flex flex-col gap-2 border-t border-[color:var(--rule)] pt-4">
             {details.map((d) => (
               <div key={d.label} className="flex items-baseline gap-2 text-[15px]">
-                <dt className="min-w-0 text-[color:var(--slate)]">{d.label}</dt>
-                <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
+                <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-[color:var(--slate)]">
+                  <span className="min-w-0">{d.label}</span>
+                  <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
+                </dt>
                 <dd className="shrink-0 text-right text-[color:var(--ink)]">{d.value}</dd>
               </div>
             ))}
