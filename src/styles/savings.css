@@ -1,10 +1,14 @@
 /* ============================================================
  * /savings — screen details and print
  * ============================================================
- * Print: one or two A4 pages. A header with logo, date and "prepared
- * for"; the values as text, the result, receipts, bars, cards and the
- * RunFlow final frame. Site chrome, sliders, the share bar and
- * screen-only sections are removed.
+ * Print: two A4 pages. A header with logo, date and "prepared for"; the
+ * values as text, the result, receipts, bars, the three cards and the
+ * RunFlow final frame. Site chrome, sliders, buttons, the share bar, the
+ * "who are you" tabs and the screen-only sections are removed.
+ *
+ * The page keeps no side margin so media queries still see the A4 width
+ * (the two-column receipt layout), and the content is scaled down with
+ * zoom instead, which lays it out as on a laptop screen at 66%.
  * ============================================================ */
 
 .savings-print-header {
@@ -12,7 +16,12 @@
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 10mm 0;
+  }
   .site-run:has(.savings-page) > :not(main),
+  .savings-page #who-gets-what,
   body:has(.savings-page) [aria-label="Cookie and tracking preferences"],
   body:has(.savings-page) [data-sonner-toaster],
   .savings-page [data-print-hide],
@@ -20,14 +29,14 @@
     display: none !important;
   }
   .savings-page {
-    width: 180mm;
-    margin: 0 auto;
+    zoom: 0.66;
+    padding: 0 20mm;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
   .savings-page section {
     padding-top: 0 !important;
-    padding-bottom: 6mm !important;
+    padding-bottom: 3mm !important;
   }
   .savings-page section > div {
     padding-left: 0 !important;
@@ -49,6 +58,11 @@
     color: var(--ink);
     font-weight: 600;
   }
+  .savings-page h1,
+  .savings-page h2,
+  .savings-page h3 {
+    break-after: avoid;
+  }
   .savings-page .savings-card,
   .savings-page figure,
   .savings-page .paper {
@@ -69,10 +83,102 @@
     margin: 0 !important;
     overflow: visible !important;
     clip: auto !important;
+    clip-path: none !important;
     white-space: nowrap !important;
   }
   .savings-page [data-savings-reveal] {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  /* RunFlow: the final frame, across the page. */
+  .savings-page .rf-track {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+  }
+  .savings-page .rf-cell {
+    padding-right: 12px;
+  }
+  .savings-page .rf-cell:last-child {
+    padding-right: 0;
+  }
+  .savings-page .rf-conn {
+    left: -12px;
+    top: 50%;
+    width: 12px;
+    height: 2px;
+  }
+  .savings-page .rf-loop {
+    display: grid !important;
+  }
+  .savings-page .rf-loop + p {
+    display: none !important;
+  }
+
+  /* The calculator: values beside the result, as on a laptop. */
+  .savings-page #calculator .lg\:grid-cols-12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .savings-page #calculator .lg\:col-span-5 {
+    grid-column: span 5 / span 5;
+    order: 1;
+  }
+  .savings-page #calculator .lg\:col-span-7 {
+    grid-column: span 7 / span 7;
+    order: 2;
+  }
+  .savings-page #beyond-the-invoice {
+    break-inside: avoid;
+  }
+
+  .savings-page .savings-result-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: end;
+    gap: 40px;
+    margin-top: 16px;
+  }
+  .savings-page section .border-t.pt-12 {
+    padding-top: 12px;
+  }
+
+  /* RunFlow on paper: the counts stay, the channel lists go (the cards are narrow). */
+  .savings-page .rf-card ul,
+  .savings-page .rf-card [data-rf-key="named"] {
+    display: none !important;
+  }
+
+  /* Headings sized for paper rather than a screen. */
+  .savings-page h1 {
+    font-size: 44px !important;
+  }
+  .savings-page h2 {
+    font-size: 28px !important;
+    max-width: none !important;
+  }
+  .savings-page section .border-t.pt-12 > p:first-of-type {
+    margin-top: 6px;
+  }
+  .savings-page .savings-result-grid,
+  .savings-page #how-the-work-runs .mt-8 {
+    margin-top: 12px;
+  }
+  /* Receipts on paper: the same lines, set closer together. */
+  .savings-page .paper > div {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+  .savings-page .paper dl {
+    gap: 4px;
+    margin-top: 12px;
+  }
+  /* No stage is "playing" on paper, and candidate names are not cut short. */
+  .savings-page .rf-card[data-active] {
+    border-color: var(--rule);
+    box-shadow: none;
+  }
+  .savings-page .rf-card .truncate {
+    white-space: normal;
+    overflow: visible;
   }
 }

@@ -169,7 +169,7 @@ export function AgencyComparator({
             />
           </div>
 
-          <div className="rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4 text-sm text-[color:var(--brand-navy)]/85">
+          <div className="rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4 text-sm text-[color:var(--brand-navy)]/85" data-print-hide="">
             <p className="font-semibold text-[color:var(--brand-navy)]">How it is worked out</p>
             <p className="mt-1 leading-relaxed">
               {result.status === "invalid"
@@ -255,7 +255,7 @@ export function AgencyComparator({
               </div>
             )}
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <div className="mt-8 grid gap-3 sm:grid-cols-2" data-print-hide="">
               <Link
                 to={quoteOnly ? CTA_ENTERPRISE.to : CTA_PRIMARY.to}
                 className="inline-flex min-h-12 items-center justify-between gap-3 rounded-md bg-white px-5 py-3 text-sm font-semibold text-[color:var(--brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"

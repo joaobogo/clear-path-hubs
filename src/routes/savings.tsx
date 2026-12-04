@@ -27,6 +27,7 @@ import {
   type SavingsSearch,
   type SavingsWho,
 } from "@/lib/savings/params";
+import { useSectionReveal } from "@/lib/savings/use-section-reveal";
 
 /**
  * /savings — the cost calculator as a page a buyer can be sent.
@@ -94,6 +95,8 @@ function SavingsPage() {
   }));
   const [who, setWho] = useState<SavingsWho>(() => search.who ?? "finance");
   const prepared = preparedForLine(labels);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  useSectionReveal(pageRef);
 
   // The URL stays bare until the first change, then carries all four values.
   const timer = useRef<number | undefined>(undefined);
@@ -145,7 +148,7 @@ function SavingsPage() {
 
   return (
     <SiteShell hideClosingBand>
-      <div className="savings-page">
+      <div className="savings-page" ref={pageRef}>
         {/* Print only: whose numbers these are, and when they were printed. */}
         <div className="savings-print-header hidden" aria-hidden>
           <img src={brand.logos.primary} alt="" width={116} height={28} />
@@ -163,7 +166,7 @@ function SavingsPage() {
           <PublicPage>
             {prepared ? (
               <p
-                className="mb-4 inline-flex max-w-full items-center rounded-full border border-[color:var(--rule-2)] px-3 py-1 text-sm font-medium text-[color:var(--ink)]"
+                className="savings-screen-only mb-4 inline-flex max-w-full items-center rounded-full border border-[color:var(--rule-2)] px-3 py-1 text-sm font-medium text-[color:var(--ink)]"
                 data-clarity-mask="true"
                 data-hj-suppress=""
               >
@@ -174,7 +177,7 @@ function SavingsPage() {
             <h1 className="display mt-2 text-[40px] text-[color:var(--ink)] sm:text-[52px] lg:text-[60px]">
               See what you keep.
             </h1>
-            <p className="mt-4 max-w-[640px] text-lg leading-[1.45] text-[color:var(--slate)] sm:text-[19px]">
+            <p className="savings-screen-only mt-4 max-w-[640px] text-lg leading-[1.45] text-[color:var(--slate)] sm:text-[19px]">
               Move the sliders to your hiring plan. The comparison uses our published prices and the
               agency fee you set.
             </p>

@@ -37,7 +37,7 @@ export function SavingsReceipts({ values }: { values: ComparatorValues }) {
               : result.explanation}
           </p>
 
-          <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end lg:gap-16">
+          <div className="savings-result-grid mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end lg:gap-16">
             <div className="min-w-0">
               {priced ? (
                 kept > 0 ? (
