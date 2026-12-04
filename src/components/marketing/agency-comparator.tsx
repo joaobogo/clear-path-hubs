@@ -21,7 +21,6 @@ import { MAX_POSITIONS, formatUsdExact, packageForPositions } from "@/config/pri
 import { CTA_PRIMARY, CTA_MESSAGE, CTA_ENTERPRISE } from "@/config/cta";
 import {
   COMPARISON_DEFAULTS,
-  DEFAULT_LABEL,
   compareCosts,
   describeDifference,
   type ComparisonInput,
@@ -125,8 +124,8 @@ export function AgencyComparator({
               Compare agency fees with a monthly package.
             </Heading>
             <p className="max-w-sm text-sm text-[color:var(--brand-navy)]/80 sm:text-base">
-              Drag the sliders to match your plan. {DEFAULT_LABEL} applies to every starting
-              value. {privacyNote}
+              Drag the sliders to match your plan. Every starting value is an editable
+              example, not an industry fact. {privacyNote}
             </p>
           </header>
 
