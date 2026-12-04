@@ -304,9 +304,13 @@ export async function addBlockingNote(
   const payload = await loadNextAction(admin, input.matchId);
   if (!payload) throw new Error("match_not_found");
 
+  const noteId = crypto.randomUUID();
   const note = await admin
     .from("candidate_notes")
     .insert({
+      id: noteId,
+      revision_group_id: noteId,
+      revision_number: 1,
       candidate_match_id: input.matchId,
       organization_id: payload.organization_id,
       author_user_id: input.actorUserId,

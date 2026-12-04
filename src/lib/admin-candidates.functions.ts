@@ -477,9 +477,15 @@ export const addCandidateNote = createServerFn({ method: "POST" })
       .eq("id", data.match_id)
       .maybeSingle();
     if (!m) throw new Error("not_found");
+    // revision_group_id is required (no database default): a first note is its
+    // own revision group, exactly as addStructuredNote writes it.
+    const noteId = crypto.randomUUID();
     const { data: row, error } = await s
       .from("candidate_notes")
       .insert({
+        id: noteId,
+        revision_group_id: noteId,
+        revision_number: 1,
         candidate_match_id: data.match_id,
         organization_id: m.organization_id,
         body: data.body,
