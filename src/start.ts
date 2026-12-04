@@ -1,14 +1,13 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
-import { legacyRedirectTarget } from "@/config/legacy-redirects";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import {
   NON_PRODUCTION_ROBOTS,
   htmlCacheControlFor,
   isIndexableHost,
-  legacyBookingRedirectFor,
 } from "@/lib/seo/edge-policy";
+import { lowerCasePathFor, resolveRequestRedirect } from "@/lib/seo/request-redirects";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Lovable email/webhook routes authenticate themselves — never intercept them.
@@ -30,63 +29,39 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
 });
 
 /**
+ * Every permanent redirect the site issues at the request level, in ONE hop.
+ *
  * TF-006: one canonical host. `taasflow.com` (apex) is the canonical origin
  * used by robots.txt, the sitemap, canonical tags and og:url, so any `www.`
  * host permanently redirects to it instead of serving a duplicate copy.
- * Path, query and hash are preserved; non-GET methods get 308 so the method
- * and body survive the redirect.
+ *
+ * Path rules, all composed by `src/lib/seo/request-redirects.ts`:
+ *   - retired booking URLs (/book, /book-call, /book-a-call, /schedule, /demo)
+ *     → /contact (`src/lib/seo/edge-policy.ts`);
+ *   - merged pages (/platform, /system, /employer-onboarding, /trust,
+ *     /journey) → the page and section that now carries their content
+ *     (`src/config/legacy-redirects.ts`);
+ *   - retired blog slugs, legacy industry slugs, moved guides, /pilot/intake;
+ *   - one canonical CASE for a path (see `canonicalPathFor` below);
+ *   - dead language folders (/fr, /de, /da, /pt, /es, /ar, /nl, /it, /ko,
+ *     /ja): the prefix is stripped, the tables above applied, and a target
+ *     that is not a page walks up to its closest live parent
+ *     (`src/lib/seo/language-redirects.ts`).
+ *
+ * These used to be four middlewares plus route-level redirects, so a URL that
+ * matched two rules (`www.` + /trust, /Blog/<retired-slug>) took two or three
+ * hops. Now the final address is computed first and sent once. Path, query
+ * and hash are preserved; non-GET methods get 308 so the method and body
+ * survive the redirect. The route-level redirects stay for client-side
+ * navigation.
  */
-const canonicalHostMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const url = new URL(request.url);
-  const host = url.hostname.toLowerCase();
-  if (host.startsWith("www.") && host.endsWith("taasflow.com")) {
-    url.hostname = host.slice(4);
-    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-    return new Response(null, {
-      status,
-      headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
-    });
-  }
-  return next();
-});
-
-/**
- * Retired booking URLs (/book, /book-call, /book-a-call, /schedule, /demo) 301
- * to /contact. See `src/lib/seo/edge-policy.ts`.
- */
-const legacyBookingMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const url = new URL(request.url);
-  const target = legacyBookingRedirectFor(url.pathname);
-  if (target) {
-    url.pathname = target;
-    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-    return new Response(null, {
-      status,
-      headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
-    });
-  }
-  return next();
-});
-
-/**
- * Merged pages (/platform, /system, /employer-onboarding, /trust, /journey)
- * 301 to the page and section that now carries their content. The table lives
- * in `src/config/legacy-redirects.ts`; the query string is kept.
- */
-const legacyPageMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const url = new URL(request.url);
-  const target = legacyRedirectTarget(url.pathname);
-  if (target) {
-    const [path, hash] = target.split("#");
-    url.pathname = path!;
-    url.hash = hash ? `#${hash}` : "";
-    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-    return new Response(null, {
-      status,
-      headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
-    });
-  }
-  return next();
+const redirectMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const hop = await resolveRequestRedirect(request.url, request.method);
+  if (!hop) return next();
+  return new Response(null, {
+    status: hop.status,
+    headers: { location: hop.location, "cache-control": "public, max-age=3600" },
+  });
 });
 
 /**
@@ -111,32 +86,12 @@ const legacyPageMiddleware = createMiddleware().server(async ({ next, request })
  * Everything else in this app is lowercase by construction: blog, industries
  * and resources slugs are generated lowercase, and Postgres renders uuids
  * lowercase, so an uppercase variant of those is a hand-typed URL rather than
- * one we ever emitted.
+ * one we ever emitted. The rule itself lives in `request-redirects.ts` so the
+ * redirect middleware above applies it in the same hop as every other rule.
  */
-const CASE_SENSITIVE_PREFIXES = ["/share/", "/apply/", "/lovable/", "/api/", "/assets/", "/_"];
-
 export function canonicalPathFor(pathname: string): string | null {
-  const lower = pathname.toLowerCase();
-  if (lower === pathname) return null;
-  if (CASE_SENSITIVE_PREFIXES.some((p) => lower.startsWith(p))) return null;
-  // A file extension means a static asset, and those are case-sensitive.
-  if (/\.[a-z0-9]{2,5}$/i.test(pathname)) return null;
-  return lower;
+  return lowerCasePathFor(pathname);
 }
-
-const canonicalPathMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const url = new URL(request.url);
-  const canonical = canonicalPathFor(url.pathname);
-  if (canonical) {
-    url.pathname = canonical;
-    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
-    return new Response(null, {
-      status,
-      headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
-    });
-  }
-  return next();
-});
 
 /**
  * Clickjacking defence. /admin and /client carry one-click controls, so no
@@ -204,10 +159,7 @@ const securityHeadersMiddleware = createMiddleware().server(async ({ next, reque
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
   requestMiddleware: [
-    canonicalHostMiddleware,
-    legacyBookingMiddleware,
-    legacyPageMiddleware,
-    canonicalPathMiddleware,
+    redirectMiddleware,
     securityHeadersMiddleware,
     errorMiddleware,
   ],

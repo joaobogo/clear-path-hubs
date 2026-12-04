@@ -13,11 +13,13 @@ import {
   type GuideBlock,
   type ResourceGuide,
 } from "@/content/resources";
+import { MOVED_RESOURCE_GUIDES } from "@/lib/seo/request-redirects";
 
-/** Guides that moved to a top-level page. The old URL redirects permanently. */
-const MOVED_GUIDES: Record<string, string> = {
-  "recruiting-as-a-service": "/recruiting-as-a-service",
-};
+/**
+ * Guides that moved to a top-level page. The old URL redirects permanently;
+ * the table is shared with the request-level redirect in `src/start.ts`.
+ */
+const MOVED_GUIDES = MOVED_RESOURCE_GUIDES;
 
 export const Route = createFileRoute("/resources/$slug")({
   beforeLoad: ({ params }) => {
