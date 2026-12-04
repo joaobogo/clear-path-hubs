@@ -53,6 +53,41 @@
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+/* RunFlow (/how-it-works, /savings): entrances, one per cue kind. */
+@keyframes rf-rise {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes rf-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes rf-light {
+  from { opacity: 0.25; }
+  to   { opacity: 1; }
+}
+@keyframes rf-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes rf-draw-down {
+  from { clip-path: inset(0 0 100% 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes rf-grow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes rf-stamp {
+  from { opacity: 0; transform: scale(1.08); }
+  to   { opacity: 1; transform: scale(1); }
+}
+/* The RunFlow clock: changes nothing, only measures time. */
+@keyframes rf-clock {
+  from { opacity: 0; }
+  to   { opacity: 0; }
+}
+
 @keyframes taas-shimmer {
   0%   { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -161,6 +196,49 @@
 }
 @media (min-width: 768px) {
   [data-savings-reveal="pending"] { transform: translate3d(0, 12px, 0); }
+}
+
+/*
+ * RunFlow. Unarmed (server render, no JS, reduced motion, print) it is the
+ * final frame. Armed, each [data-rf] element runs its entrance at --rf-at on
+ * one clock that the player pauses, seeks and steps. No entrance is longer
+ * than the slower token; the 12s clock is set inline from the timeline.
+ */
+.rf-clock {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.run-flow.is-armed .rf-clock {
+  animation-name: rf-clock;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.run-flow.is-armed [data-rf] {
+  animation-duration: var(--taas-motion-slower);
+  animation-timing-function: var(--taas-ease-emphasized);
+  animation-fill-mode: both;
+  animation-delay: var(--rf-at, 0ms);
+}
+.run-flow.is-armed [data-rf="rise"]  { animation-name: rf-rise; }
+.run-flow.is-armed [data-rf="fade"]  { animation-name: rf-fade; animation-duration: var(--taas-motion-slow); }
+.run-flow.is-armed [data-rf="light"] { animation-name: rf-light; animation-duration: var(--taas-motion-slow); }
+.run-flow.is-armed [data-rf="draw"]  { animation-name: rf-draw; }
+.run-flow.is-armed [data-rf="grow"]  { animation-name: rf-grow; animation-timing-function: var(--taas-ease-out-soft); }
+.run-flow.is-armed [data-rf="stamp"] { animation-name: rf-stamp; animation-duration: var(--taas-motion-slow); }
+.run-flow .rf-grow { transform-origin: left center; }
+
+/* Connectors: down the column on phones and tablets, across from 1024px. */
+.run-flow .rf-conn { left: 24px; top: -12px; width: 2px; height: 12px; }
+.run-flow.is-armed .rf-conn[data-rf="draw"] { animation-name: rf-draw-down; }
+@media (min-width: 1024px) {
+  .run-flow .rf-conn { left: -12px; top: 50%; width: 12px; height: 2px; }
+  .run-flow.is-armed .rf-conn[data-rf="draw"] { animation-name: rf-draw; }
+}
+
+@media print {
+  .run-flow [data-rf], .run-flow .rf-clock { animation: none !important; }
 }
 
 /* Requirement highlight — one-shot ring, decays. */

@@ -13,8 +13,9 @@ import {
 import { ShareBar } from "@/components/marketing/savings/share-bar";
 import { BeyondInvoice } from "@/components/marketing/savings/beyond-invoice";
 import { SavingsReceipts } from "@/components/marketing/savings/savings-receipts";
+import { RunFlow } from "@/components/marketing/run-flow/RunFlow";
 import { brand } from "@/config/brand";
-import { CTA_MESSAGE, CTA_PRIMARY } from "@/config/cta";
+import { CTA_HOW_IT_WORKS, CTA_MESSAGE, CTA_PRIMARY } from "@/config/cta";
 import { AGENCIES_PAGE } from "@/content/compare-pages";
 import {
   hasSavingsParams,
@@ -188,6 +189,29 @@ function SavingsPage() {
         <SavingsReceipts values={values} />
 
         <BeyondInvoice />
+
+        <PublicSection id="how-the-work-runs" className="scroll-mt-24">
+          <PublicPage>
+            <div className="border-t border-[color:var(--rule)] pt-12">
+              <h2 className="max-w-[20ch] text-[32px] leading-[1.08] text-[color:var(--ink)] sm:text-[40px] sm:leading-[1.04]">
+                What the package pays for.
+              </h2>
+              <p className="mt-4 max-w-[640px] text-[17px] leading-relaxed text-[color:var(--slate)]">
+                One role from your brief to your decision, and who does the work at each stage.
+              </p>
+              <div className="mt-8">
+                <RunFlow variant="compact" mode="autoplay" idPrefix="savings-runflow" />
+              </div>
+              <Link
+                to={CTA_HOW_IT_WORKS.to}
+                className="savings-screen-only mt-6 inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+              >
+                {CTA_HOW_IT_WORKS.label}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          </PublicPage>
+        </PublicSection>
 
         {agencySection ? (
           <PublicSection id="agency-better" className="savings-screen-only">
