@@ -31,7 +31,9 @@ export { BASE_URL, SITEMAP_URL };
 // - /admin/*, /client/*, /me/*, /boardroom, /checkout: behind the
 //   authenticated route gate, `noindex` on the whole subtree.
 // - /brand-center, /dev/*: internal tooling, `noindex` + disallowed.
-// - /jobs/$id and /jobs/$id/apply: per-role pages carry `noindex`.
+// - /jobs/$id of a closed, paused or unavailable role (`noindex` on the page),
+//   and every /jobs/$id/apply form. OPEN role pages are indexable and are
+//   listed in /sitemap-jobs.xml (see DYNAMIC_SITEMAP_CHILDREN below).
 // - /apply/*, /intake/confirmation, /share/$token: post-submission / tokenised.
 // - /auth, /pilot/intake, /industries/non-profit, legacy short industry slugs:
 //   redirects, so only the destination is listed.
@@ -191,8 +193,30 @@ export function buildChildSitemapXml(group: SitemapGroup): string {
   return buildUrlsetXml(collectSitemapEntriesByGroup(group));
 }
 
-/** The /sitemap.xml index that points at the child sitemaps. */
-export function buildSitemapXml(): string {
+/**
+ * Child sitemaps whose URLs come from the database at request time, so they
+ * are not part of the synchronous `collectSitemapEntries`. The route that
+ * serves each one owns its own query (see `src/lib/seo/jobs-sitemap.ts`).
+ */
+export const DYNAMIC_SITEMAP_CHILDREN: ReadonlyArray<{ path: string }> = [
+  { path: "/sitemap-jobs.xml" },
+];
+
+/**
+ * The /sitemap.xml index that points at the child sitemaps. `dynamicLastmod`
+ * carries the newest real date of a dynamic child, keyed by its path, when
+ * the caller could read one; without it the child is listed with no lastmod.
+ */
+export function buildSitemapXml(dynamicLastmod: Readonly<Record<string, string | undefined>> = {}): string {
+  const dynamic = DYNAMIC_SITEMAP_CHILDREN.map((c) => {
+    const last = toLastmod(dynamicLastmod[c.path]);
+    return [
+      "  <sitemap>",
+      `    <loc>${BASE_URL}${c.path}</loc>`,
+      ...(last ? [`    <lastmod>${last}</lastmod>`] : []),
+      "  </sitemap>",
+    ].join("\n");
+  });
   const items = SITEMAP_CHILDREN.map((c) => {
     const dates = collectSitemapEntriesByGroup(c.group)
       .map((e) => e.lastmod)
@@ -210,6 +234,7 @@ export function buildSitemapXml(): string {
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     ...items,
+    ...dynamic,
     `</sitemapindex>`,
   ].join("\n");
 }
