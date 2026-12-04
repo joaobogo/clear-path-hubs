@@ -63,6 +63,7 @@ Storytelling (up to `story` 600ms) is limited to:
 - `/how-it-works-deep` StepRail.
 - `/pitch` and `/boardroom` slide advance.
 - Industry hero cinematic loops (opt-in via `industry-motion.css`).
+- RunFlow (`src/components/marketing/run-flow/`) on `/how-it-works` and `/savings`: one role from brief to decision, played once when scrolled into view. Entrances are the `rf-*` keyframes in `motion.css`, none longer than `slower`; a 12s clock, set inline from `run-flow-timeline.ts`, lets the player pause, seek and step them as one. It pauses offscreen and in a hidden tab, has Pause/Play, Prev/Next and Replay, and under reduced motion or print it is the static final frame with no transport controls.
 
 No storytelling motion inside authenticated product surfaces.
 
@@ -80,7 +81,7 @@ Global override in `src/styles/motion.css`:
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
-  [data-reveal] { opacity: 1 !important; transform: none !important; }
+  [data-reveal], [data-savings-reveal] { opacity: 1 !important; transform: none !important; }
 }
 ```
 

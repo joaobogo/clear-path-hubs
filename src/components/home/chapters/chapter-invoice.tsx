@@ -80,9 +80,15 @@ export function ChapterInvoice({ lastUpdated }: { lastUpdated: string }) {
               {roles} {roles === 1 ? "hire" : "hires"} × {formatUsdExact(salary)} × {pct}% = {formatUsdExact(agencyTotal)} at an agency.
               {pkg ? ` The ${pkg.capacityLabel.toLowerCase()} package is ${pkg.totalDisplay}, once.` : ""} Your own figures replace these the moment you move a slider.
             </p>
-            <RunLinkButton to="/pricing" variant="ghost" className="mt-6">
-              See every package
-            </RunLinkButton>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <RunLinkButton to="/pricing" variant="ghost">
+                See every package
+              </RunLinkButton>
+              {/* No values carried: this chapter compares one-off packages, /savings a 12-month subscription. */}
+              <RunLinkButton to="/savings" variant="ghost">
+                See your savings
+              </RunLinkButton>
+            </div>
           </div>
         </div>
 

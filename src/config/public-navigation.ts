@@ -137,6 +137,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
     label: "Buying",
     links: [
       { to: "/pricing", label: "Pricing" },
+      { to: "/savings", label: "Savings calculator" },
       { to: CTA_PRIMARY.to, label: CTA_PRIMARY.label },
       { to: "/enterprise", label: "Enterprise" },
       { to: "/compare", label: "Compare" },

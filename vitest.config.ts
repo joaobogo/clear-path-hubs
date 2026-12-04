@@ -10,9 +10,9 @@ export default defineConfig({
     },
   },
   test: {
-    // Playwright specs under tests/e2e are run by playwright.config.ts, not vitest.
+    // Playwright specs under tests/e2e and tests/e2e-marketing are run by Playwright, not vitest.
     include: ["tests/**/*.{test,spec}.{ts,tsx}", "src/**/*.{test,spec}.{ts,tsx}"],
-    exclude: ["tests/e2e/**", "node_modules/**", "dist/**", ".output/**"],
+    exclude: ["tests/e2e/**", "tests/e2e-marketing/**", "node_modules/**", "dist/**", ".output/**"],
     setupFiles: ["tests/setup-workspace-timezone.ts"],
     // Some guards spawn a Node process and compete with the rest of the suite,
     // taking longer than the 5s default. They passed alone and failed in the

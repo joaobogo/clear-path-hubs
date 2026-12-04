@@ -129,7 +129,19 @@ export function buildJobPostingJsonLd(pos: JobPostingSource, canonicalUrl: strin
     jsonLd.employmentType = EMPLOYMENT_TYPE[pos.employment_type];
   }
   if (places.length > 0) jsonLd.jobLocation = places.length === 1 ? places[0] : places;
-  if (remote) jsonLd.jobLocationType = "TELECOMMUTE";
+  if (remote) {
+    jsonLd.jobLocationType = "TELECOMMUTE";
+    // Google needs to know where a remote applicant may live. The role's own
+    // countries say that; with none on record nothing is invented, and the
+    // posting reads as open to applicants anywhere.
+    const countries = [
+      ...new Set(pos.locations.map((l) => (l.country ?? "").trim()).filter((c) => c.length > 0)),
+    ];
+    if (countries.length > 0) {
+      const req = countries.map((name) => ({ "@type": "Country", name }));
+      jsonLd.applicantLocationRequirements = req.length === 1 ? req[0] : req;
+    }
+  }
   if (pos.openings > 1) jsonLd.totalJobOpenings = pos.openings;
 
   return jsonLd;

@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { initializeTrackers, trackEvent, trackPageView } from "@/lib/tracking/pixels";
+import {
+  initializeTrackers,
+  redactPageLocation,
+  trackEvent,
+  trackPageView,
+} from "@/lib/tracking/pixels";
 import {
   hasCachedTrackingPolicy,
   onConsentChange,
@@ -125,7 +130,9 @@ export function TrackingRouteObserver() {
       const base = {
         page_path: pathname,
         page_title: document.title,
-        page_location: new URL(href, window.location.origin).href,
+        // /savings links carry calculator values and a prospect's name in the
+        // query string; analytics gets the bare path (REDACT_QUERY_PATHS).
+        page_location: redactPageLocation(new URL(href, window.location.origin).href),
         role_type: roleType(pathname),
         referrer: previous ?? document.referrer ?? "",
       };

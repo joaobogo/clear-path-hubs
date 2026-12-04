@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getPublicPosition } from "@/lib/jobs.functions";
-import { extractJobUuid } from "@/lib/marketing/job-slug";
+import { extractJobUuid, isUuid } from "@/lib/marketing/job-slug";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { submitApplication } from "@/lib/apply.functions";
 import { resolveWorkArrangement } from "@/lib/jobs/public-facts";
@@ -101,6 +101,8 @@ export const Route = createFileRoute("/jobs/$id/apply")({
   loader: async ({ context, params }) => {
 
     const uuid = extractJobUuid(params.id);
+    // No uuid in the URL means no role: 404, not a validator error (500).
+    if (!isUuid(uuid)) throw notFound();
     const data = await context.queryClient.ensureQueryData({
       queryKey: ["public-position", uuid],
       queryFn: () => getPublicPosition({ data: { id: uuid } }),

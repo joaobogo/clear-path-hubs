@@ -48,10 +48,12 @@ import { Route as RecruitmentAgencyAlternativeRouteImport } from './routes/recru
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SampleShortlistRouteImport } from './routes/sample-shortlist'
+import { Route as SavingsRouteImport } from './routes/savings'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SitemapRouteImport } from './routes/sitemap'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
 import { Route as SitemapIndustriesDotxmlRouteImport } from './routes/sitemap-industries[.]xml'
+import { Route as SitemapJobsDotxmlRouteImport } from './routes/sitemap-jobs[.]xml'
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolutionsRouteImport } from './routes/solutions'
@@ -417,6 +419,11 @@ const SampleShortlistRoute = SampleShortlistRouteImport.update({
   path: '/sample-shortlist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavingsRoute = SavingsRouteImport.update({
+  id: '/savings',
+  path: '/savings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SecurityRoute = SecurityRouteImport.update({
   id: '/security',
   path: '/security',
@@ -435,6 +442,11 @@ const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
 const SitemapIndustriesDotxmlRoute = SitemapIndustriesDotxmlRouteImport.update({
   id: '/sitemap-industries.xml',
   path: '/sitemap-industries.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapJobsDotxmlRoute = SitemapJobsDotxmlRouteImport.update({
+  id: '/sitemap-jobs.xml',
+  path: '/sitemap-jobs.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
@@ -1418,10 +1430,12 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -1631,10 +1645,12 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -1836,10 +1852,12 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sample-shortlist': typeof SampleShortlistRoute
+  '/savings': typeof SavingsRoute
   '/security': typeof SecurityRoute
   '/sitemap': typeof SitemapRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-industries.xml': typeof SitemapIndustriesDotxmlRoute
+  '/sitemap-jobs.xml': typeof SitemapJobsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
@@ -2051,10 +2069,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2264,10 +2284,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2468,10 +2490,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/robots.txt'
     | '/sample-shortlist'
+    | '/savings'
     | '/security'
     | '/sitemap'
     | '/sitemap-blog.xml'
     | '/sitemap-industries.xml'
+    | '/sitemap-jobs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
@@ -2683,10 +2707,12 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SampleShortlistRoute: typeof SampleShortlistRoute
+  SavingsRoute: typeof SavingsRoute
   SecurityRoute: typeof SecurityRoute
   SitemapRoute: typeof SitemapRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
   SitemapIndustriesDotxmlRoute: typeof SitemapIndustriesDotxmlRoute
+  SitemapJobsDotxmlRoute: typeof SitemapJobsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolutionsRoute: typeof SolutionsRoute
@@ -3034,6 +3060,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SampleShortlistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/savings': {
+      id: '/savings'
+      path: '/savings'
+      fullPath: '/savings'
+      preLoaderRoute: typeof SavingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/security': {
       id: '/security'
       path: '/security'
@@ -3060,6 +3093,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap-industries.xml'
       fullPath: '/sitemap-industries.xml'
       preLoaderRoute: typeof SitemapIndustriesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-jobs.xml': {
+      id: '/sitemap-jobs.xml'
+      path: '/sitemap-jobs.xml'
+      fullPath: '/sitemap-jobs.xml'
+      preLoaderRoute: typeof SitemapJobsDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-pages.xml': {
@@ -4631,10 +4671,12 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SampleShortlistRoute: SampleShortlistRoute,
+  SavingsRoute: SavingsRoute,
   SecurityRoute: SecurityRoute,
   SitemapRoute: SitemapRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
   SitemapIndustriesDotxmlRoute: SitemapIndustriesDotxmlRoute,
+  SitemapJobsDotxmlRoute: SitemapJobsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolutionsRoute: SolutionsRoute,
