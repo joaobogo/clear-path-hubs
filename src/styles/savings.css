@@ -1,0 +1,61 @@
+/* ============================================================
+ * /savings — screen details and print
+ * ============================================================
+ * Print: one or two A4 pages. A header with logo, date and "prepared
+ * for"; the values as text, the result, receipts, bars, cards and the
+ * RunFlow final frame. Site chrome, sliders, the share bar and
+ * screen-only sections are removed.
+ * ============================================================ */
+
+.savings-print-header {
+  display: none;
+}
+
+@media print {
+  .site-run:has(.savings-page) > :not(main),
+  body:has(.savings-page) [aria-label="Cookie and tracking preferences"],
+  body:has(.savings-page) [data-sonner-toaster],
+  .savings-page [data-print-hide],
+  .savings-page .savings-screen-only {
+    display: none !important;
+  }
+  .savings-page {
+    width: 180mm;
+    margin: 0 auto;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .savings-page section {
+    padding-top: 0 !important;
+    padding-bottom: 6mm !important;
+  }
+  .savings-page section > div {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    max-width: none !important;
+  }
+  .savings-page .savings-print-header {
+    display: flex !important;
+    align-items: center;
+    gap: 6mm;
+    padding-bottom: 4mm;
+    margin-bottom: 4mm;
+    border-bottom: 1px solid var(--rule);
+    font-size: 12px;
+    color: var(--slate);
+  }
+  .savings-page .savings-print-header .savings-print-for {
+    margin-left: auto;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .savings-page .savings-card,
+  .savings-page figure,
+  .savings-page .paper {
+    break-inside: avoid;
+  }
+  .savings-page .paper {
+    box-shadow: none;
+    outline: 1px solid var(--rule);
+  }
+}

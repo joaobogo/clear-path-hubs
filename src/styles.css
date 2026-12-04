@@ -11,6 +11,7 @@
 @import "./styles/client-mobile.css";
 @import "./styles/run-transition.css";
 @import "./styles/run.css";
+@import "./styles/savings.css";
 
 @custom-variant dark (&:is(.dark *));
 

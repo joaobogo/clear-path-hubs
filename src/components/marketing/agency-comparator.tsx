@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
@@ -24,17 +24,18 @@ import {
   DEFAULT_LABEL,
   compareCosts,
   describeDifference,
+  type ComparisonInput,
 } from "@/lib/pricing-comparison";
 
 /** Slider ranges. Wide enough for any real plan, coarse enough to drag to. */
-const RANGES = {
+export const RANGES = {
   positions: { min: 1, max: MAX_POSITIONS, step: 1 },
   hires: { min: 1, max: 100, step: 1 },
   salary: { min: 20_000, max: 300_000, step: 5_000 },
   agencyPct: { min: 5, max: 40, step: 1 },
 } as const;
 
-const DEFAULTS = {
+export const DEFAULTS = {
   positions: COMPARISON_DEFAULTS.positions,
   hires: Math.max(COMPARISON_DEFAULTS.hires, 10),
   months: COMPARISON_DEFAULTS.months,
@@ -44,17 +45,69 @@ const DEFAULTS = {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function AgencyComparator() {
-  const [positions, setPositions] = useState<number>(DEFAULTS.positions);
-  const [hires, setHires] = useState<number>(DEFAULTS.hires);
+/** The four values a visitor sets. Months stay at the default. */
+export type ComparatorValues = {
+  positions: number;
+  hires: number;
+  salary: number;
+  agencyPct: number;
+};
+
+export const DEFAULT_PRIVACY_NOTE = "Nothing you set is saved or sent.";
+
+/**
+ * The one mapping from slider values to the pricing maths, so /pricing,
+ * /savings and the savings receipts can never compute two different totals.
+ */
+export function comparatorInput(values: ComparatorValues): ComparisonInput {
+  return {
+    mode: "recurring",
+    hires: values.hires,
+    positions: values.positions,
+    agencyFeePct: values.agencyPct,
+    salaryUsd: values.salary,
+    months: DEFAULTS.months,
+  };
+}
+
+export function AgencyComparator({
+  initial,
+  onValuesChange,
+  privacyNote = DEFAULT_PRIVACY_NOTE,
+  headingLevel = 3,
+}: {
+  /** Starting values (a shared /savings link). Read once, in the state initialisers. */
+  initial?: Partial<ComparatorValues>;
+  /** Called after a visitor moves a slider, never on first render. */
+  onValuesChange?: (values: ComparatorValues) => void;
+  privacyNote?: string;
+  /** 2 where the calculator is the first section under the page's h1. */
+  headingLevel?: 2 | 3;
+} = {}) {
+  const [positions, setPositions] = useState<number>(() => initial?.positions ?? DEFAULTS.positions);
+  const [hires, setHires] = useState<number>(() => initial?.hires ?? DEFAULTS.hires);
   const months = DEFAULTS.months;
-  const [salary, setSalary] = useState<number>(DEFAULTS.salary);
-  const [agencyPct, setAgencyPct] = useState<number>(DEFAULTS.agencyPct);
+  const [salary, setSalary] = useState<number>(() => initial?.salary ?? DEFAULTS.salary);
+  const [agencyPct, setAgencyPct] = useState<number>(() => initial?.agencyPct ?? DEFAULTS.agencyPct);
   const ids = useId();
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const ResultHeading = headingLevel === 2 ? "h3" : "h4";
+
+  // Report moves only: the first render is the starting value, not a change.
+  const reported = useRef(false);
+  const onChangeRef = useRef(onValuesChange);
+  onChangeRef.current = onValuesChange;
+  useEffect(() => {
+    if (!reported.current) {
+      reported.current = true;
+      return;
+    }
+    onChangeRef.current?.({ positions, hires, salary, agencyPct });
+  }, [positions, hires, salary, agencyPct]);
 
   const result = useMemo(
-    () => compareCosts({ mode: "recurring", hires, positions, agencyFeePct: agencyPct, salaryUsd: salary, months }),
-    [hires, positions, agencyPct, salary, months],
+    () => compareCosts(comparatorInput({ positions, hires, salary, agencyPct })),
+    [hires, positions, agencyPct, salary],
   );
   const pkg = packageForPositions(positions);
   const quoteOnly = result.status === "quote-only";
@@ -68,12 +121,12 @@ export function AgencyComparator() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[color:var(--brand-navy)]/80">
               Cost calculator
             </p>
-            <h3 className="font-[family-name:var(--brand-font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--brand-navy)] sm:text-4xl">
+            <Heading className="font-[family-name:var(--brand-font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--brand-navy)] sm:text-4xl">
               Compare agency fees with a monthly package.
-            </h3>
+            </Heading>
             <p className="max-w-sm text-sm text-[color:var(--brand-navy)]/80 sm:text-base">
               Drag the sliders to match your plan. {DEFAULT_LABEL} applies to every starting
-              value. Nothing you set is saved or sent.
+              value. {privacyNote}
             </p>
           </header>
 
@@ -158,18 +211,18 @@ export function AgencyComparator() {
               </div>
             ) : result.status === "quote-only" ? (
               <div className="mt-6">
-                <h4 className="font-[family-name:var(--brand-font-display)] text-4xl leading-tight sm:text-5xl">
+                <ResultHeading className="font-[family-name:var(--brand-font-display)] text-4xl leading-tight sm:text-5xl">
                   Scoped with your account team
-                </h4>
+                </ResultHeading>
                 <p className="mt-3 max-w-md text-sm text-white/90 sm:text-base">
                   {result.explanation}
                 </p>
               </div>
             ) : (
               <div className="mt-6">
-                <h4 className="break-words font-[family-name:var(--brand-font-display)] text-4xl leading-tight tabular-nums sm:text-5xl">
+                <ResultHeading className="break-words font-[family-name:var(--brand-font-display)] text-4xl leading-tight tabular-nums sm:text-5xl">
                   {describeDifference(result.differenceUsd)}
-                </h4>
+                </ResultHeading>
                 <p className="mt-3 max-w-md text-sm text-white/90 sm:text-base">
                   {result.explanation}
                 </p>
@@ -271,6 +324,7 @@ function SliderField({
       </div>
       <Slider
         id={id}
+        data-print-hide=""
         className="mt-3 [&_[role=slider]]:h-6 [&_[role=slider]]:w-6 [&_[role=slider]]:border-[color:var(--brand-navy)] [&_[role=slider]]:bg-white [&_[data-orientation=horizontal]>span]:bg-[color:var(--blue-600)] [&>span]:h-2 [&>span]:bg-[color:var(--brand-navy)]/15"
         min={range.min}
         max={range.max}
@@ -281,7 +335,7 @@ function SliderField({
         aria-valuetext={display}
         aria-describedby={`${id}-hint`}
       />
-      <div className="mt-1.5 flex justify-between text-[11px] text-[color:var(--brand-navy)]/60">
+      <div data-print-hide="" className="mt-1.5 flex justify-between text-[11px] text-[color:var(--brand-navy)]/60">
         <span>{formatBound(range.min, display)}</span>
         <span>{formatBound(range.max, display)}</span>
       </div>

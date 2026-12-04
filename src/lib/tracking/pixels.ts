@@ -44,6 +44,41 @@ export function isWorkspacePath(pathname: string): boolean {
   return WORKSPACE_PATH_PREFIXES.some((p) => l === `/${p}` || l.startsWith(`/${p}/`));
 }
 
+/**
+ * Public pages whose query string can carry what a visitor typed or a
+ * prospect's name: /savings links carry calculator values and an optional
+ * "prepared for" company and contact. Analytics gets the bare path only, so
+ * none of that reaches GA4 or any other tag through page_location.
+ */
+export const REDACT_QUERY_PATHS = ["/savings"] as const;
+
+export function isRedactedQueryPath(pathname: string): boolean {
+  const l = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  return (REDACT_QUERY_PATHS as readonly string[]).includes(l);
+}
+
+/** page_location for analytics: the full URL, or origin + path on a redacted path. */
+export function redactPageLocation(href: string): string {
+  try {
+    const u = new URL(href);
+    if (!isRedactedQueryPath(u.pathname)) return u.href;
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return href;
+  }
+}
+
+/** On a redacted path, every event's page_location is the bare URL, and GA4 is told so. */
+function redactLocationForCurrentPage(payload: Record<string, unknown>): Record<string, unknown> {
+  if (typeof window === "undefined") return payload;
+  if (!isRedactedQueryPath(window.location.pathname)) return payload;
+  const bare = redactPageLocation(window.location.href);
+  window.gtag?.("set", { page_location: bare });
+  const out: Record<string, unknown> = { ...payload, page_location: bare };
+  if (typeof out.page_referrer === "string") out.page_referrer = redactPageLocation(out.page_referrer);
+  return out;
+}
+
 /** The same test, as source, for the inline snippet that runs before React. */
 const WORKSPACE_TEST_JS = `[${WORKSPACE_PATH_PREFIXES.map((p) => JSON.stringify(`/${p}`)).join(
   ",",
@@ -557,7 +592,8 @@ export function clearTrackedEvents() {
   logListeners.forEach((l) => l());
 }
 
-function send(name: string, payload: Record<string, unknown>) {
+function send(name: string, rawPayload: Record<string, unknown>) {
+  const payload = redactLocationForCurrentPage(rawPayload);
   // Each provider gets its own event name and property shape — see
   // src/lib/tracking/conversion-map.ts for the canonical mapping table.
   const mapped = resolveConversion(name, payload);
@@ -599,7 +635,7 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
   // GA4 accepts events pre-consent because it runs cookieless in that state.
   // Storage-writing tags below stay behind their own category gate.
   safe(() => {
-    const payload = clean(params);
+    const payload = redactLocationForCurrentPage(clean(params));
     const key = `${name}|${String(payload.page_path ?? payload.cta ?? "")}`;
     const now = Date.now();
     const last = recent.get(key);
