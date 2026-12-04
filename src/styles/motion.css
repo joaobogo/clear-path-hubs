@@ -47,6 +47,12 @@
   50%      { opacity: 0.55; }
 }
 
+/* A receipt line arriving, like paper from a printer (/savings receipts). */
+@keyframes taas-feed {
+  from { opacity: 0; transform: translate3d(0, -4px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
 @keyframes taas-shimmer {
   0%   { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -125,6 +131,38 @@
   animation: taas-shimmer 1.4s linear infinite;
 }
 
+/* /savings: a receipt line added after first render. */
+.receipt-feed {
+  animation: taas-feed var(--taas-motion-base) var(--taas-ease-standard) both;
+}
+
+/* /savings: odometer digits roll; cost bars grow from the left. */
+.odometer-reel {
+  transition: transform var(--taas-motion-slower) var(--taas-ease-out-soft);
+}
+.cost-bar {
+  transform-origin: left center;
+  transition: transform var(--taas-motion-slower) var(--taas-ease-out-soft);
+}
+
+/*
+ * Section reveal (/savings). The hidden state is only ever set by script on
+ * an element that is below the fold, so server-rendered content is never
+ * invisible. 6px rise on phones, 12px from 768px.
+ */
+[data-savings-reveal="pending"] {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+[data-savings-reveal] {
+  transition:
+    opacity var(--taas-motion-slow) var(--taas-ease-standard),
+    transform var(--taas-motion-slow) var(--taas-ease-standard);
+}
+@media (min-width: 768px) {
+  [data-savings-reveal="pending"] { transform: translate3d(0, 12px, 0); }
+}
+
 /* Requirement highlight — one-shot ring, decays. */
 @utility motion-highlight {
   animation: taas-reveal-in var(--taas-motion-base) var(--taas-ease-standard) both;
@@ -148,7 +186,7 @@
     scroll-behavior: auto !important;
   }
   /* Ensure revealed content is always visible. */
-  [data-reveal] { opacity: 1 !important; transform: none !important; }
+  [data-reveal], [data-savings-reveal] { opacity: 1 !important; transform: none !important; }
 }
 
 /*

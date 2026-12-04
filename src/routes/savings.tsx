@@ -12,6 +12,7 @@ import {
 } from "@/components/marketing/agency-comparator";
 import { ShareBar } from "@/components/marketing/savings/share-bar";
 import { BeyondInvoice } from "@/components/marketing/savings/beyond-invoice";
+import { SavingsReceipts } from "@/components/marketing/savings/savings-receipts";
 import { brand } from "@/config/brand";
 import { CTA_MESSAGE, CTA_PRIMARY } from "@/config/cta";
 import { AGENCIES_PAGE } from "@/content/compare-pages";
@@ -183,6 +184,8 @@ function SavingsPage() {
             </div>
           </PublicPage>
         </PublicSection>
+
+        <SavingsReceipts values={values} />
 
         <BeyondInvoice />
 

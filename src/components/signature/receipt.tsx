@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatUsdExact } from "@/config/pricing-core";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,23 @@ function torn(teeth: number, depth: number): string {
 const money = (n: number) =>
   n === 0 ? "$0.00" : `${formatUsdExact(n)}.00`;
 
+function ReceiptRow({ line: l, fresh }: { line: ReceiptLine; fresh: boolean }) {
+  // Captured once at mount: a row that existed before keeps no animation class.
+  const [isNew] = useState(fresh);
+  return (
+    <div className={cn("text-[15px]", isNew && "receipt-feed")}>
+      <div className="flex items-baseline gap-2">
+        <dt className="min-w-0 text-[color:var(--ink)]">{l.label}</dt>
+        <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
+        <dd className={cn("num shrink-0 font-medium", l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]")}>
+          {money(l.amount)}
+        </dd>
+      </div>
+      {l.note ? <p className="text-[13px] text-[color:var(--faint)]">{l.note}</p> : null}
+    </div>
+  );
+}
+
 export function Receipt({
   title,
   subtitle,
@@ -35,6 +52,7 @@ export function Receipt({
   total,
   footer,
   tilt = 0,
+  feed = false,
   className,
 }: {
   title: string;
@@ -45,8 +63,18 @@ export function Receipt({
   footer?: ReactNode;
   /** Degrees. Paper may lie a little askew; nothing else on the site may. */
   tilt?: number;
+  /**
+   * Lines added after first render slide in like paper from a printer
+   * (`taas-feed`, motion.css). Lines present on first render never animate,
+   * so a server-rendered receipt is never hidden.
+   */
+  feed?: boolean;
   className?: string;
 }) {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+  }, []);
   return (
     <div
       className={cn("paper w-full max-w-[420px] bg-white", className)}
@@ -57,16 +85,7 @@ export function Receipt({
         {subtitle ? <p className="mt-1 text-sm text-[color:var(--slate)]">{subtitle}</p> : null}
         <dl className="mt-5 flex flex-col gap-2.5">
           {lines.map((l, i) => (
-            <div key={`${l.label}-${i}`} className="text-[15px]">
-              <div className="flex items-baseline gap-2">
-                <dt className="min-w-0 text-[color:var(--ink)]">{l.label}</dt>
-                <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
-                <dd className={cn("num shrink-0 font-medium", l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]")}>
-                  {money(l.amount)}
-                </dd>
-              </div>
-              {l.note ? <p className="text-[13px] text-[color:var(--faint)]">{l.note}</p> : null}
-            </div>
+            <ReceiptRow key={`${l.label}-${i}`} line={l} fresh={feed && mounted.current} />
           ))}
         </dl>
         {details && details.length > 0 ? (
