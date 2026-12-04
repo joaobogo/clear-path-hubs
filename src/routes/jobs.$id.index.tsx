@@ -8,7 +8,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { getPositionClosure, getPublicPosition, listPublicPositions } from "@/lib/jobs.functions";
 import { buildJobPostingJsonLd } from "@/lib/marketing/job-posting-schema";
 import { PUBLIC_FIELD_NAMES, publicHeading } from "@/lib/positions/field-registry";
-import { buildJobSlug, extractJobUuid } from "@/lib/marketing/job-slug";
+import { buildJobSlug, extractJobUuid, isUuid } from "@/lib/marketing/job-slug";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SiteShell } from "@/components/marketing/site-shell";
@@ -48,6 +48,8 @@ export const Route = createFileRoute("/jobs/$id/")({
     // lookup always uses the trailing UUID; a bare-UUID visit 301s
     // to the canonical slugged URL for SEO consolidation.
     const uuid = extractJobUuid(params.id);
+    // No uuid in the URL means no role: 404, not a validator error (500).
+    if (!isUuid(uuid)) throw notFound();
     const data = await context.queryClient.ensureQueryData({
       queryKey: ["public-position", uuid],
       queryFn: () => getPublicPosition({ data: { id: uuid } }),
@@ -107,9 +109,15 @@ export const Route = createFileRoute("/jobs/$id/")({
     const desc = pos.headline || jobDescriptionSummary(pos.description, 155);
     const canonical = `https://taasflow.com/jobs/${buildJobSlug(pos)}`;
     const image = pos.organization_logo_url;
+    // A paused role, or one past its closing date, keeps a readable page but
+    // takes no applications: it stays out of the index and advertises no
+    // JobPosting (Google treats an open posting that cannot be applied to as
+    // a policy violation). Only open roles are in /sitemap-jobs.xml.
+    const open = pos.accepting_applications !== false;
     return {
       meta: [
         { title },
+        ...(open ? [] : [{ name: "robots", content: "noindex, follow" }]),
         { name: "description", content: desc },
         { property: "og:title", content: title },
         { property: "og:description", content: desc },
@@ -128,7 +136,7 @@ export const Route = createFileRoute("/jobs/$id/")({
       ],
       links: [{ rel: "canonical", href: canonical }],
       scripts:
-        pos.syndicate === false
+        pos.syndicate === false || !open
           ? []
           : [
               {

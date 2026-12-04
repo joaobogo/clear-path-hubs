@@ -4,6 +4,7 @@ import { FormShell } from "@/components/marketing/form-shell";
 import { useEffect, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getApplicationReceipt } from "@/lib/apply.functions";
+import { isUuid } from "@/lib/marketing/job-slug";
 import { Button } from "@/components/ui/button";
 import { CandidateStatePanel } from "@/components/candidate/candidate-state-panel";
 import { SUPPORT_EMAIL } from "@/lib/candidate/candidate-transparency";
@@ -21,6 +22,8 @@ export const Route = createFileRoute("/apply/received/$applicationId")({
     again: search.again === true || search.again === "true" || search.again === "1",
   }),
   loader: async ({ context, params }) => {
+    // Not a uuid means no application: 404, not a validator error (500).
+    if (!isUuid(params.applicationId)) throw notFound();
     const data = await context.queryClient.ensureQueryData({
       queryKey: ["application-receipt", params.applicationId],
       queryFn: () => getApplicationReceipt({ data: { id: params.applicationId } }),
