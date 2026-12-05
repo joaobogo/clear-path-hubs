@@ -65,13 +65,31 @@ describe("public navigation", () => {
       "Legal",
     ]);
     const hrefs = allNavHrefs();
-    for (const gone of ["/status", "/changelog", "/candidate-success", "/knowledge-base", "/journey", "/sitemap", "/platform", "/system", "/employer-onboarding", "/trust"]) {
+    for (const gone of [
+      "/status",
+      "/changelog",
+      "/candidate-success",
+      "/knowledge-base",
+      "/journey",
+      "/sitemap",
+      "/platform",
+      "/system",
+      "/employer-onboarding",
+      "/trust",
+    ]) {
       expect(hrefs).not.toContain(gone);
     }
     const labels = FOOTER_GROUPS.flatMap((g) => g.links.map((l) => l.label));
     for (const r of RETIRED) expect(labels).not.toContain(r);
-    for (const l of ["For HR teams", "For founders", "Compare", "Security"]) expect(labels).toContain(l);
-    for (const gone of ["Trust pack", "Trust Center", "Employer onboarding", "Platform", "Intelligence"]) {
+    for (const l of ["For HR teams", "For founders", "Compare", "Security"])
+      expect(labels).toContain(l);
+    for (const gone of [
+      "Trust pack",
+      "Trust Center",
+      "Employer onboarding",
+      "Platform",
+      "Intelligence",
+    ]) {
       expect(labels).not.toContain(gone);
     }
   });

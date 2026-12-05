@@ -14,15 +14,12 @@ import {
   isCandidateJourneyPath,
 } from "@/config/public-navigation";
 
-
 /* ---------------------------------------------------------------- Nav data
  * Legacy re-export retained for older imports. The single source of truth is
  * `@/config/public-navigation`; do not add links here.
  */
 
 export const PRIMARY_NAV = CONFIG_PRIMARY_NAV;
-
-
 
 /* ---------------------------------------------------------------- Skip link */
 
@@ -81,17 +78,14 @@ export function SiteShell({
   );
 }
 
-
 /* ---------------------------------------------------------------- Layout helpers */
 
-export function PublicPage({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <div className={cn("mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8", className)}>{children}</div>;
+export function PublicPage({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function PublicSection({
@@ -112,16 +106,14 @@ export function PublicSection({
   );
 }
 
-
 /* ---------------------------------------------------------------- Breadcrumbs */
 
-export function Breadcrumbs({
-  items,
-}: {
-  items: { label: string; to?: string }[];
-}) {
+export function Breadcrumbs({ items }: { items: { label: string; to?: string }[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mx-auto w-full max-w-[1200px] px-4 pt-6 text-sm text-[color:var(--brand-navy)]/80 sm:px-6 lg:px-8">
+    <nav
+      aria-label="Breadcrumb"
+      className="mx-auto w-full max-w-[1200px] px-4 pt-6 text-sm text-[color:var(--brand-navy)]/80 sm:px-6 lg:px-8"
+    >
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, i) => {
           const last = i === items.length - 1;
@@ -129,11 +121,17 @@ export function Breadcrumbs({
             <li key={i} className="flex items-center gap-1.5">
               {i > 0 && <ChevronRight className="h-3.5 w-3.5" aria-hidden />}
               {item.to && !last ? (
-                <Link to={item.to} className="inline-flex min-h-11 items-center hover:text-[color:var(--brand-navy)]">
+                <Link
+                  to={item.to}
+                  className="inline-flex min-h-11 items-center hover:text-[color:var(--brand-navy)]"
+                >
                   {item.label}
                 </Link>
               ) : (
-                <span aria-current={last ? "page" : undefined} className={last ? "text-[color:var(--brand-navy)]" : undefined}>
+                <span
+                  aria-current={last ? "page" : undefined}
+                  className={last ? "text-[color:var(--brand-navy)]" : undefined}
+                >
                   {item.label}
                 </span>
               )}
@@ -166,11 +164,17 @@ export function CtaSection({
     <PublicSection>
       <PublicPage>
         <div className="border-t border-[color:var(--rule)] pt-12 text-left">
-          {eyebrow && <p className="text-[13px] font-medium text-[color:var(--faint)] [font-stretch:88%]">{eyebrow}</p>}
+          {eyebrow && (
+            <p className="text-[13px] font-medium text-[color:var(--faint)] [font-stretch:88%]">
+              {eyebrow}
+            </p>
+          )}
           <h2 className="mt-2 max-w-3xl text-[32px] leading-[1.08] text-[color:var(--ink)] sm:text-[44px] sm:leading-[1.04]">
             {title}
           </h2>
-          {description && <p className="mt-4 max-w-2xl text-lg text-[color:var(--slate)]">{description}</p>}
+          {description && (
+            <p className="mt-4 max-w-2xl text-lg text-[color:var(--slate)]">{description}</p>
+          )}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <RunLinkButton to={primary.to}>{primary.label}</RunLinkButton>
             <RunLinkButton to={secondary.to} variant="ghost">
@@ -194,7 +198,6 @@ export function CtaSection({
   );
 }
 
-
 /* ---------------------------------------------------------------- Loading */
 
 export function PublicLoading({ label = "Loading" }: { label?: string }) {
@@ -214,7 +217,9 @@ export function PublicNotFound() {
       <PublicSection>
         <PublicPage>
           <div className="mx-auto max-w-xl text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/80">Error 404</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/80">
+              Error 404
+            </p>
             <h1 className="mt-3 font-[family-name:var(--brand-font-display)] text-5xl font-semibold tracking-tight text-[color:var(--brand-navy)] sm:text-6xl">
               Page not found
             </h1>
@@ -249,22 +254,21 @@ export function PublicNotFound() {
   );
 }
 
-export function PublicErrorState({
-  onRetry,
-}: {
-  onRetry?: () => void;
-}) {
+export function PublicErrorState({ onRetry }: { onRetry?: () => void }) {
   return (
     <SiteShell>
       <PublicSection>
         <PublicPage>
           <div className="mx-auto max-w-xl text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-danger)]">Something went wrong</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-danger)]">
+              Something went wrong
+            </p>
             <h1 className="mt-3 font-[family-name:var(--brand-font-display)] text-4xl font-semibold tracking-tight text-[color:var(--brand-navy)] sm:text-5xl">
               This page didn't load
             </h1>
             <p className="mt-4 text-base text-[color:var(--brand-navy)]/80">
-              A temporary issue prevented this page from loading. You can try again or head back home.
+              A temporary issue prevented this page from loading. You can try again or head back
+              home.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               {onRetry && (

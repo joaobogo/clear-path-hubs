@@ -11,13 +11,7 @@
  */
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  ChevronDown,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Lock, ShieldCheck, Sparkles } from "lucide-react";
 
 import {
   PublicPage,
@@ -65,10 +59,7 @@ const REP_LABEL = "Representative data";
 function StatusChip({ status }: { status: (typeof AGENT_STATUSES)[number] }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--brand-navy)]/12 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[color:var(--brand-navy)]/80">
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[color:var(--brand-ocean-text)]"
-        aria-hidden
-      />
+      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--brand-ocean-text)]" aria-hidden />
       {status}
     </span>
   );
@@ -104,9 +95,7 @@ function AgentCard({ agent }: { agent: RosterEntry }) {
   return (
     <li className="run-card flex min-w-0 flex-col p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">
-          {agent.role}
-        </h3>
+        <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">{agent.role}</h3>
         <span
           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] ${
             agent.kind === "agent"
@@ -126,7 +115,13 @@ function AgentCard({ agent }: { agent: RosterEntry }) {
         <DetailList label="Outputs" items={agent.outputs} />
         <div className="min-w-0">
           <dt className="text-xs font-semibold text-[color:var(--slate)]">Approval required</dt>
-          <dd className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-[color:var(--ink)]"><Lock className="mt-0.5 size-4 shrink-0 text-[color:var(--brand-success)]" aria-hidden /><span>{agent.approval}</span></dd>
+          <dd className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-[color:var(--ink)]">
+            <Lock
+              className="mt-0.5 size-4 shrink-0 text-[color:var(--brand-success)]"
+              aria-hidden
+            />
+            <span>{agent.approval}</span>
+          </dd>
         </div>
       </dl>
 
@@ -150,18 +145,20 @@ function AgentCard({ agent }: { agent: RosterEntry }) {
       </details>
 
       <details className="mt-4 border-t border-border pt-3">
-        <summary className="min-h-11 cursor-pointer text-xs font-semibold text-muted-foreground">View representative activity</summary>
-      <div className="mt-2 rounded-lg border border-dashed border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-paper)] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/70">
-            {REP_LABEL}
-          </span>
-          <StatusChip status={agent.representative.status} />
+        <summary className="min-h-11 cursor-pointer text-xs font-semibold text-muted-foreground">
+          View representative activity
+        </summary>
+        <div className="mt-2 rounded-lg border border-dashed border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-paper)] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/70">
+              {REP_LABEL}
+            </span>
+            <StatusChip status={agent.representative.status} />
+          </div>
+          <p className="mt-1.5 text-xs leading-snug text-[color:var(--brand-navy)]/80">
+            {agent.representative.activity}
+          </p>
         </div>
-        <p className="mt-1.5 text-xs leading-snug text-[color:var(--brand-navy)]/80">
-          {agent.representative.activity}
-        </p>
-      </div>
       </details>
     </li>
   );
@@ -201,8 +198,8 @@ function AgentsPage() {
               Every agent in the system.
             </h2>
             <p className="mt-3 text-[color:var(--brand-navy)]/80">
-              Operating state describes how each agent is configured — not a live
-              reading. Activity examples are labelled {REP_LABEL.toLowerCase()}.
+              Operating state describes how each agent is configured — not a live reading. Activity
+              examples are labelled {REP_LABEL.toLowerCase()}.
             </p>
           </div>
 
@@ -232,8 +229,8 @@ function AgentsPage() {
               What each agent hands to the next.
             </h2>
             <p className="mt-3 text-[color:var(--brand-navy)]/80">
-              Agents do not talk in prose. Each one passes a structured record
-              forward, and the Governance Agent records the handoff.
+              Agents do not talk in prose. Each one passes a structured record forward, and the
+              Governance Agent records the handoff.
             </p>
           </div>
 
@@ -268,9 +265,8 @@ function AgentsPage() {
           </ol>
 
           <p className="mt-4 max-w-3xl text-sm text-[color:var(--brand-navy)]/75">
-            Approval gates sit between the blueprint and sourcing, and between
-            scoring and release. Work stops at those gates until a person clears
-            it.
+            Approval gates sit between the blueprint and sourcing, and between scoring and release.
+            Work stops at those gates until a person clears it.
           </p>
         </PublicPage>
       </PublicSection>
@@ -326,10 +322,7 @@ function AgentsPage() {
               "Escalation path to a TaaSFlow recruiter inside the workspace",
               OVERSIGHT_LANGUAGE.governance,
             ].map((c) => (
-              <p
-                key={c}
-                className="min-w-0 text-sm leading-snug text-[color:var(--brand-navy)]/85"
-              >
+              <p key={c} className="min-w-0 text-sm leading-snug text-[color:var(--brand-navy)]/85">
                 {c}
               </p>
             ))}
@@ -380,8 +373,8 @@ function AgentsPage() {
               Every run is on the record.
             </h2>
             <p className="mt-3 text-[color:var(--brand-navy)]/80">
-              This is the activity rail from the workspace: actor, action, time,
-              status and result — including the runs that are waiting on a person.
+              This is the activity rail from the workspace: actor, action, time, status and result —
+              including the runs that are waiting on a person.
             </p>
           </div>
 
