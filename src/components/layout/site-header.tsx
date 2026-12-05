@@ -1,7 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import * as NavigationMenu from "@radix-ui/react-navigation-menu";
 import { useServerFn } from "@tanstack/react-start";
-import { Briefcase, ChevronRight, Menu } from "lucide-react";
+import { Briefcase, ChevronDown, ChevronRight, Menu } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionContext } from "@/lib/auth.functions";
 import { landingPathForRole } from "@/lib/roles";
@@ -29,10 +31,49 @@ import { cn } from "@/lib/utils";
 import { DirectContactLine } from "@/components/marketing/direct-contact";
 import { BookCallButton } from "@/components/marketing/book-call-button";
 import { BOOKING_ENABLED } from "@/config/booking";
+import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
+import { toPublicSlug } from "@/lib/marketing/industry-slug-aliases";
 
 const NAV_LINKS = PRIMARY_ITEMS.filter(
   (i): i is Extract<(typeof PRIMARY_ITEMS)[number], { kind: "link" }> => i.kind === "link",
 );
+
+/** The Industries mega-menu: every sector page, in its catalogue group. */
+const INDUSTRY_GROUPS: { label: string; links: { slug: string; name: string }[] }[] = (() => {
+  const groups = new Map<string, { slug: string; name: string }[]>();
+  for (const e of INDUSTRY_ENTRIES) {
+    const key = e.category ?? "More sectors";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push({ slug: toPublicSlug(e.slug), name: e.name });
+  }
+  return [...groups].map(([label, links]) => ({ label, links }));
+})();
+
+/**
+ * The header steps out of the way while reading: it hides on scroll down and
+ * comes back on any scroll up (creative direction, "Sticky elements"). It
+ * never hides near the top, while a menu is open, or while focus is inside it.
+ */
+function useAutoHide(pinned: boolean) {
+  const { scrollY } = useScroll();
+  const [hidden, setHidden] = useState(false);
+  const last = useRef(0);
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const delta = y - last.current;
+    if (pinned || y < 120) {
+      last.current = y;
+      setHidden(false);
+      return;
+    }
+    if (Math.abs(delta) < 6) return;
+    last.current = y;
+    setHidden(delta > 0);
+  });
+  useEffect(() => {
+    if (pinned) setHidden(false);
+  }, [pinned]);
+  return hidden;
+}
 
 /** Signed-in visitors see "Open workspace" where "Sign in" would be. */
 function useSessionCta() {
@@ -99,55 +140,98 @@ export function SiteHeader() {
   const onPilot = pathname === "/pilot" || pathname.startsWith("/pilot/");
   const primary = candidateMode ? CANDIDATE_PRIMARY_CTA : onPilot ? MESSAGE_CTA : PRIMARY_CTA;
   const sessionCta = useSessionCta();
-  const signIn = sessionCta ?? SECONDARY_CTAS.find((c) => c.to === "/login") ?? { to: "/login", label: "Sign in" };
+  const signIn = sessionCta ??
+    SECONDARY_CTAS.find((c) => c.to === "/login") ?? { to: "/login", label: "Sign in" };
+
+  const [menu, setMenu] = useState("");
+  const [focusInside, setFocusInside] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const reduceMotion = useReducedMotion();
+  const hidden = useAutoHide(open || menu !== "" || focusInside);
 
   return (
-    <header className="day sticky top-0 z-40 w-full border-b border-[color:var(--rule)]">
-      <div className="mx-auto flex h-[72px] w-full max-w-[calc(var(--max)+2*var(--margin))] items-center gap-3 px-[var(--margin)] sm:gap-6">
+    <motion.header
+      ref={headerRef}
+      className="day sticky top-0 z-40 w-full border-b border-[color:var(--rule)] bg-white"
+      animate={{ y: hidden ? "-100%" : "0%" }}
+      transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+      onFocusCapture={() => setFocusInside(true)}
+      onBlurCapture={(e) => {
+        if (!headerRef.current?.contains(e.relatedTarget as Node | null)) setFocusInside(false);
+      }}
+    >
+      <div className="relative mx-auto flex h-[72px] w-full max-w-[calc(var(--max)+2*var(--margin))] items-center gap-3 px-[var(--margin)] sm:gap-6">
         <BrandMark />
 
-        <nav aria-label="Primary" className="ml-auto hidden items-center gap-6 lg:flex">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to}
-              className={linkClass}
-              activeProps={{ className: activeClass, "aria-current": "page" }}
-              inactiveProps={{ className: inactiveClass }}
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+        {/* Zone one: the product. Industries opens every sector page. */}
+        <NavigationMenu.Root
+          value={menu}
+          onValueChange={setMenu}
+          aria-label="Primary"
+          className="static hidden lg:ml-4 lg:block xl:ml-8"
+        >
+          <NavigationMenu.List className="flex items-center gap-5 xl:gap-6">
+            {NAV_LINKS.map((l) =>
+              l.to === "/industries" ? (
+                <NavigationMenu.Item key={l.to} value="industries">
+                  <NavigationMenu.Trigger
+                    className={cn(
+                      linkClass,
+                      "group gap-1",
+                      pathname.startsWith("/industries") ? activeClass : inactiveClass,
+                    )}
+                  >
+                    {l.label}
+                    <ChevronDown
+                      className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                      aria-hidden
+                    />
+                  </NavigationMenu.Trigger>
+                  <NavigationMenu.Content className="w-full">
+                    <IndustriesPanel />
+                  </NavigationMenu.Content>
+                </NavigationMenu.Item>
+              ) : (
+                <NavigationMenu.Item key={l.to}>
+                  <NavigationMenu.Link asChild>
+                    <Link
+                      to={l.to}
+                      className={linkClass}
+                      activeProps={{ className: activeClass, "aria-current": "page" }}
+                      inactiveProps={{ className: inactiveClass }}
+                    >
+                      {l.label}
+                    </Link>
+                  </NavigationMenu.Link>
+                </NavigationMenu.Item>
+              ),
+            )}
+          </NavigationMenu.List>
+          <div className="absolute inset-x-0 top-full">
+            <NavigationMenu.Viewport className="mx-auto w-full max-w-[calc(var(--max)+2*var(--margin))] px-[var(--margin)] data-[state=closed]:hidden" />
+          </div>
+        </NavigationMenu.Root>
 
-        <div className="ml-auto flex items-center gap-3 sm:gap-4 lg:ml-6">
+        {/* Zone two: quiet links, then the one solid button. */}
+        <div className="ml-auto flex items-center gap-3 sm:gap-4 lg:gap-5">
           {!candidateMode ? (
             <Link
               to={CANDIDATE_HEADER_LINK.to}
-              className="hidden min-h-11 items-center gap-2 rounded-full border border-[color:var(--rule-2)] px-3 hover:border-[color:var(--blue-600)]/40 lg:inline-flex"
+              className={cn(linkClass, inactiveClass, "hidden gap-1.5 xl:inline-flex")}
             >
               <Briefcase className="h-4 w-4 shrink-0 text-[color:var(--blue-600)]" aria-hidden />
-              {/* The visible prefix gave way to the Contact link (1 Nov 2026): both
-                  together pushed the primary button off-screen at 1280-1350px.
-                  Contact shows from 1350px, where the row fits its column.
-                  Screen readers still hear the prefix. */}
               <span className="sr-only">For candidates:</span>
-              <span className="whitespace-nowrap text-[15px] font-medium text-[color:var(--ink)]">
-                {CANDIDATE_HEADER_LINK.label}
-              </span>
+              {CANDIDATE_HEADER_LINK.label}
             </Link>
           ) : null}
-          {/* "Book a call" is wider than "Contact" and the row has no room for
-              both: the column stops growing at 1440px (--max 1248px) and
-              Contact alone is what fits from 1350px. So with booking on,
-              employers see Contact at 1350-1439px and Book a call in its
-              place from 1440px. /contact (with the booking embed) stays one
-              click away in the footer and the menu. */}
+          {/* Book a call where the row has room for it (from 1440px); below
+              that, Contact, which holds the same calendar. Both stay in the
+              phone menu and the footer. */}
           <Link
             to="/contact"
             className={cn(
               linkClass,
-              "hidden min-[1350px]:inline-flex",
+              "hidden min-[1360px]:inline-flex",
               showBooking && "min-[1440px]:hidden",
             )}
             activeProps={{ className: activeClass, "aria-current": "page" }}
@@ -156,11 +240,17 @@ export function SiteHeader() {
             Contact
           </Link>
           {showBooking ? (
-            <BookCallButton source="header" className={cn(linkClass, inactiveClass, "hidden min-[1440px]:inline-flex")}>
+            <BookCallButton
+              source="header"
+              className={cn(linkClass, inactiveClass, "hidden min-[1440px]:inline-flex")}
+            >
               Book a call
             </BookCallButton>
           ) : null}
-          <ProductionLink to={signIn.to} className={cn(linkClass, inactiveClass, "hidden lg:inline-flex")}>
+          <ProductionLink
+            to={signIn.to}
+            className={cn(linkClass, inactiveClass, "hidden lg:inline-flex")}
+          >
             {signIn.label}
           </ProductionLink>
           <RunLinkButton
@@ -184,7 +274,9 @@ export function SiteHeader() {
             </SheetTrigger>
             <SheetContent side="right" className="day flex w-full max-w-sm flex-col p-0">
               <SheetHeader className="border-b border-[color:var(--rule)] px-5 py-4 text-left">
-                <SheetTitle className="text-base font-semibold text-[color:var(--ink)]">Menu</SheetTitle>
+                <SheetTitle className="text-base font-semibold text-[color:var(--ink)]">
+                  Menu
+                </SheetTitle>
                 <SheetDescription className="sr-only">Primary site navigation</SheetDescription>
               </SheetHeader>
               <nav aria-label="Primary" className="flex flex-1 flex-col overflow-y-auto px-3 py-4">
@@ -201,7 +293,10 @@ export function SiteHeader() {
                     to={CANDIDATE_HEADER_LINK.to}
                     className="mb-4 flex items-center gap-3 rounded-[var(--r-1)] border border-[color:var(--blue-600)]/25 bg-[color:var(--blue-50)] px-3 py-3"
                   >
-                    <Briefcase className="h-5 w-5 shrink-0 text-[color:var(--blue-600)]" aria-hidden />
+                    <Briefcase
+                      className="h-5 w-5 shrink-0 text-[color:var(--blue-600)]"
+                      aria-hidden
+                    />
                     <span className="flex-1">
                       <span className="block text-base font-semibold text-[color:var(--ink)]">
                         {CANDIDATE_HEADER_LINK.label}
@@ -210,7 +305,10 @@ export function SiteHeader() {
                         {CANDIDATE_HEADER_LINK.description}
                       </span>
                     </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--blue-600)]" aria-hidden />
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[color:var(--blue-600)]"
+                      aria-hidden
+                    />
                   </Link>
                 )}
                 {NAV_LINKS.map((l) => (
@@ -218,15 +316,18 @@ export function SiteHeader() {
                     key={l.to}
                     to={l.to}
                     className="flex min-h-12 items-center rounded-[var(--r-1)] px-3 text-lg hover:bg-[color:var(--blue-50)]"
-                    activeProps={{ className: "text-[color:var(--blue-600)] underline underline-offset-[6px] decoration-2", "aria-current": "page" }}
+                    activeProps={{
+                      className:
+                        "text-[color:var(--blue-600)] underline underline-offset-[6px] decoration-2",
+                      "aria-current": "page",
+                    }}
                     inactiveProps={{ className: inactiveClass }}
                   >
                     {l.label}
                   </Link>
                 ))}
                 <p className="px-3 pb-2 pt-4 text-sm text-[color:var(--slate)]">
-                  Talk to us directly:{" "}
-                  <DirectContactLine />
+                  Talk to us directly: <DirectContactLine />
                 </p>
               </nav>
               <div className="space-y-2 border-t border-[color:var(--rule)] p-4">
@@ -267,6 +368,64 @@ export function SiteHeader() {
           </Link>
         </div>
       ) : null}
-    </header>
+    </motion.header>
+  );
+}
+
+/** Sectors shown per group; the rest are one click away on the hub. */
+const MENU_PER_GROUP = 5;
+
+/** Every sector group across the header's width, five to a row; every link is a real page. */
+function IndustriesPanel() {
+  return (
+    <div className="mt-px rounded-b-[12px] border border-t-0 border-[color:var(--rule)] bg-white p-6 shadow-[var(--shadow-card)] xl:p-8">
+      <div className="grid grid-cols-5 gap-x-8 gap-y-6">
+        {INDUSTRY_GROUPS.map((g) => (
+          <div key={g.label} className="min-w-0">
+            <p className="text-[13px] font-semibold text-[color:var(--slate)] [font-stretch:100%]">
+              {g.label}
+            </p>
+            <ul className="mt-2 space-y-0.5">
+              {g.links.slice(0, MENU_PER_GROUP).map((l) => (
+                <li key={l.slug}>
+                  <NavigationMenu.Link asChild>
+                    <Link
+                      to="/industries/$slug"
+                      params={{ slug: l.slug }}
+                      className="inline-flex min-h-8 items-center text-[14px] leading-tight text-[color:var(--ink)] [font-stretch:100%] hover:text-[color:var(--blue-600)] hover:underline hover:underline-offset-4"
+                    >
+                      {l.name}
+                    </Link>
+                  </NavigationMenu.Link>
+                </li>
+              ))}
+              {g.links.length > MENU_PER_GROUP ? (
+                <li>
+                  <NavigationMenu.Link asChild>
+                    <Link
+                      to="/industries"
+                      className="inline-flex min-h-8 items-center text-[14px] font-medium text-[color:var(--blue-600)] [font-stretch:100%] underline-offset-4 hover:underline"
+                    >
+                      {g.links.length - MENU_PER_GROUP} more
+                    </Link>
+                  </NavigationMenu.Link>
+                </li>
+              ) : null}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 border-t border-[color:var(--rule)] pt-4">
+        <NavigationMenu.Link asChild>
+          <Link
+            to="/industries"
+            className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-[color:var(--blue-600)] underline-offset-4 hover:underline"
+          >
+            All industries
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </NavigationMenu.Link>
+      </div>
+    </div>
   );
 }

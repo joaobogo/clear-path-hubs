@@ -472,7 +472,7 @@ function IndustryCard({ tile }: { tile: Tile }) {
     <Link
       to="/industries/$slug"
       params={{ slug: tile.publicSlug }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-[color:var(--brand-navy)]/10 bg-[color:var(--taas-surface-card)] transition-colors hover:border-[color:var(--brand-ocean)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)]"
+      className="run-card group relative flex h-full flex-col overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)]"
       aria-label={`${tile.name} — ${tile.familyLabel}`}
     >
       {image ? (

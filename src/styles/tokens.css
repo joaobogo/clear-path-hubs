@@ -61,6 +61,11 @@
   --margin: clamp(20px, 6.7vw, 96px);
   /* The one shadow on the site: paper (the receipt). */
   --shadow-paper: 0 1px 0 rgba(15, 23, 42, 0.04), 0 18px 40px -18px rgba(15, 23, 42, 0.28);
+  /* One card style (website upgrade, Dec 2026): 12px radius, the
+     creative direction's barely-there shadow, -2px lift on hover. */
+  --r-card: 12px;
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 260 / 0.06), 0 8px 24px oklch(0.2 0.02 260 / 0.04);
+  --shadow-card-hover: 0 1px 2px oklch(0.2 0.02 260 / 0.08), 0 12px 32px oklch(0.2 0.02 260 / 0.08);
   --font-run: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -144,10 +149,47 @@
 .paper {
   box-shadow: var(--shadow-paper);
 }
+@layer components {
+/* The card: every public card reads this one class. A card that is a link
+   (or holds one) lifts 2px on hover and on keyboard focus. */
+.run-card {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+a.run-card:hover,
+a.run-card:focus-visible,
+.run-card:has(a:hover),
+.run-card:has(a:focus-visible) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--rule-2);
+}
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Lenis smooth scrolling (its own recommended base rules). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
 }

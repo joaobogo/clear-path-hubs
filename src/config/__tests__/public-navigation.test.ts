@@ -45,7 +45,7 @@ describe("public navigation", () => {
     expect(allNavHrefs()).toContain(CANDIDATE_HEADER_LINK.to);
   });
 
-  it("has five header links and no dropdowns", () => {
+  it("has five header links; Industries also opens the sector menu", () => {
     expect(PRIMARY_ITEMS.map((i) => i.label)).toEqual([
       "How a role runs",
       "Pricing",

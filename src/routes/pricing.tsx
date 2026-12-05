@@ -177,7 +177,7 @@ function PricingPage() {
                 <li
                   key={p.id}
                   className={
-                    "flex flex-col rounded-[var(--r-3)] border bg-[color:var(--background)] p-6 sm:p-7 " +
+                    "run-card flex flex-col p-6 sm:p-7 " +
                     (popular ? "border-[color:var(--blue-600)] ring-1 ring-[color:var(--blue-600)]" : "border-[color:var(--rule-2)]")
                   }
                 >

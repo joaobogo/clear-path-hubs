@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ClosingBand } from "@/components/layout/closing-band";
 import { RunLinkButton } from "@/components/system/run-button";
+import { SmoothScroll } from "@/components/system/smooth-scroll";
 import { CTA_MESSAGE, CTA_PRIMARY } from "@/config/cta";
 import { cn } from "@/lib/utils";
 import {
@@ -68,6 +69,7 @@ export function SiteShell({
   return (
     <div className="site-run day flex min-h-dvh flex-col">
       <SkipNav />
+      <SmoothScroll />
       <SiteHeader />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}

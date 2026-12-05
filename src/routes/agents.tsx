@@ -102,7 +102,7 @@ function DetailList({ label, items }: { label: string; items: readonly string[] 
 
 function AgentCard({ agent }: { agent: RosterEntry }) {
   return (
-    <li className="flex min-w-0 flex-col rounded-[var(--r-3)] border border-[color:var(--rule-2)] bg-[color:var(--white)] p-5 sm:p-6">
+    <li className="run-card flex min-w-0 flex-col p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">
           {agent.role}
