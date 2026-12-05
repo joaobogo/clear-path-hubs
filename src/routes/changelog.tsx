@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Rss, ExternalLink, ArrowRight } from "lucide-react";
 
 import { noindexMarketingHead } from "@/lib/marketing/noindex-head";
+import { useRevealOnView } from "@/lib/motion/use-motion";
 import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
 import { AgentRunsPreview } from "@/components/marketing/product-preview/agent-runs-preview";
 import { IntelligencePreview } from "@/components/marketing/product-preview/intelligence-preview";
@@ -20,6 +21,23 @@ import {
   type ProductArea,
 } from "@/config/changelog";
 
+/**
+ * The releases as a dated timeline: a rule runs down the left with a dot per
+ * release, and the rule draws as the releases arrive on first view.
+ */
+function ReleaseTimeline({ children }: { children: React.ReactNode }) {
+  const { ref, state } = useRevealOnView<HTMLDivElement>({ threshold: 0.05, settleMs: 2000 });
+  return (
+    <div ref={ref} data-run-reveal={state} className="relative flex flex-col gap-14">
+      <span
+        aria-hidden
+        className="timeline-rule absolute bottom-2 left-[5px] top-3 w-px bg-[color:var(--brand-navy)]/15"
+      />
+      {children}
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/changelog")({
   head: () =>
     noindexMarketingHead(undefined, "/changelog", {
@@ -34,10 +52,12 @@ export const Route = createFileRoute("/changelog")({
 
 const CATEGORY_TONE: Record<ChangelogCategory, string> = {
   New: "border-success/25 bg-success/[0.08] text-success",
-  Improved: "border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-navy)]/[0.06] text-[color:var(--brand-navy)]",
+  Improved:
+    "border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-navy)]/[0.06] text-[color:var(--brand-navy)]",
   Fixed: "border-info/25 bg-info/[0.07] text-info",
   Security: "border-warning/35 bg-warning/[0.12] text-warning-foreground",
-  Integration: "border-[color:var(--brand-ocean-text)]/25 bg-[color:var(--brand-ocean-text)]/[0.07] text-[color:var(--brand-ocean-text)]",
+  Integration:
+    "border-[color:var(--brand-ocean-text)]/25 bg-[color:var(--brand-ocean-text)]/[0.07] text-[color:var(--brand-ocean-text)]",
   Developer: "border-border bg-muted text-muted-foreground",
 };
 
@@ -106,8 +126,12 @@ function EntryCard({ entry }: { entry: ChangelogEntry }) {
         <span className="text-xs text-[color:var(--brand-navy)]/70">{entry.area}</span>
       </div>
 
-      <h3 className="mt-3 text-base font-semibold text-[color:var(--brand-navy)]">{entry.summary}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-[color:var(--brand-navy)]/80">{entry.impact}</p>
+      <h3 className="mt-3 text-base font-semibold text-[color:var(--brand-navy)]">
+        {entry.summary}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-[color:var(--brand-navy)]/80">
+        {entry.impact}
+      </p>
 
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
         <div>
@@ -156,7 +180,8 @@ function ChangelogPage() {
       CHANGELOG_RELEASES.map((release) => ({
         ...release,
         entries: release.entries.filter(
-          (e) => (category === "all" || e.category === category) && (area === "all" || e.area === area),
+          (e) =>
+            (category === "all" || e.category === category) && (area === "all" || e.area === area),
         ),
       })).filter((release) => release.entries.length > 0),
     [category, area],
@@ -175,8 +200,8 @@ function ChangelogPage() {
             What shipped in the TaaSFlow platform
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-[color:var(--brand-navy)]/80">
-            Every entry below is live in the product. We publish verified changes only — no roadmap items and
-            no reconstructed history.
+            Every entry below is live in the product. We publish verified changes only — no roadmap
+            items and no reconstructed history.
           </p>
           <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[color:var(--brand-navy)]/70">
             <span className="inline-flex items-center gap-1.5">
@@ -197,7 +222,12 @@ function ChangelogPage() {
       <PublicSection className="py-0">
         <PublicPage>
           <div className="flex flex-col gap-3 rounded-xl border border-[color:var(--brand-navy)]/10 bg-[color:var(--brand-navy)]/[0.02] p-4 sm:p-5">
-            <FilterRow label="Category" options={categories} value={category} onChange={setCategory} />
+            <FilterRow
+              label="Category"
+              options={categories}
+              value={category}
+              onChange={setCategory}
+            />
             <FilterRow label="Product area" options={areas} value={area} onChange={setArea} />
           </div>
           <p className="mt-3 text-sm text-[color:var(--brand-navy)]/70" aria-live="polite">
@@ -213,9 +243,19 @@ function ChangelogPage() {
               No changes match that combination. Clear a filter to see the full release.
             </p>
           ) : (
-            <div className="flex flex-col gap-14">
-              {releases.map((release) => (
-                <section key={release.version} aria-labelledby={`release-${release.version}`}>
+            <ReleaseTimeline>
+              {releases.map((release, releaseIndex) => (
+                <section
+                  key={release.version}
+                  aria-labelledby={`release-${release.version}`}
+                  style={{ ["--line-i" as string]: releaseIndex }}
+                  className="reveal-item relative pl-8 sm:pl-10"
+                >
+                  {/* A dot on the timeline for each dated release. */}
+                  <span
+                    aria-hidden
+                    className="absolute left-0 top-2 size-[11px] rounded-full border-2 border-[color:var(--blue-600)] bg-[color:var(--brand-paper)]"
+                  />
                   <div className="border-b border-[color:var(--brand-navy)]/10 pb-5">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <h2
@@ -243,7 +283,7 @@ function ChangelogPage() {
                   </div>
                 </section>
               ))}
-            </div>
+            </ReleaseTimeline>
           )}
         </PublicPage>
       </PublicSection>

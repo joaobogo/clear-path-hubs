@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate, stripSearchParams } from "@tanstack
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { ArrowRight, Search, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
 import { marketingHead } from "@/lib/marketing/head";
 import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
@@ -87,6 +88,7 @@ function IndustriesIndex() {
     return ALL_FAMILIES.includes(f) ? f : "all";
   }, [search.family]);
 
+  const reduceMotion = useReducedMotion();
   const filtered = useMemo(() => {
     const needle = inputQ.trim().toLowerCase();
     return TILES.filter((t) => {
@@ -306,9 +308,15 @@ function IndustriesIndex() {
           ) : (
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((t) => (
-                <li key={t.slug}>
+                <motion.li
+                  key={t.slug}
+                  // Cards glide into their new places when a family is picked.
+                  layout={reduceMotion ? false : "position"}
+                  initial={false}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                >
                   <IndustryCard tile={t} />
-                </li>
+                </motion.li>
               ))}
             </ul>
           )}
@@ -437,18 +445,30 @@ function FamilyChip({
   label: string;
   count: number;
 }) {
+  const reduceMotion = useReducedMotion();
   return (
     <button
       type="button"
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold sm:min-h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)] ${
+      className={`relative isolate inline-flex min-h-11 items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold sm:min-h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)] ${
         active
-          ? "border-[color:var(--brand-navy)] bg-[color:var(--blue-600)] text-[color:var(--brand-on-dark)]"
+          ? "border-[color:var(--brand-navy)] text-[color:var(--brand-on-dark)]"
           : "border-[color:var(--brand-navy)]/15 bg-[color:var(--taas-surface-card)] text-[color:var(--brand-navy)]/80 hover:border-[color:var(--brand-navy)]/40 hover:text-[color:var(--brand-navy)]"
       }`}
     >
+      {/* The blue pill slides from the old chip to the new one. */}
+      {active ? (
+        <motion.span
+          aria-hidden
+          layoutId="industry-family-pill"
+          transition={
+            reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }
+          }
+          className="absolute inset-0 -z-10 rounded-full bg-[color:var(--blue-600)]"
+        />
+      ) : null}
       <span>{label}</span>
       <span
         className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] ${

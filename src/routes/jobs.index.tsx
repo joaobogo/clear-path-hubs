@@ -1,5 +1,8 @@
 import { createFileRoute, Link, stripSearchParams, useNavigate } from "@tanstack/react-router";
-import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
+import {
+  makeRouteErrorComponent,
+  makeRouteNotFoundComponent,
+} from "@/components/workspace/route-states";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
@@ -18,7 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { X } from "lucide-react";
+import { Banknote, MapPin, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { buildJobSlug } from "@/lib/marketing/job-slug";
 
@@ -64,46 +68,47 @@ export const Route = createFileRoute("/jobs/")({
     ],
   },
   head: ({ loaderData }) => {
-    const roles: PublicPositionSummary[] = (loaderData as PublicPositionSummary[] | undefined) ?? [];
-    return ({
-    meta: [
-      { title: "Open roles | TaaSFlow job board" },
-      {
-        name: "description",
-        content:
-          "Browse roles open through TaaSFlow. Every application gets a structured screening against what the role asks for — apply in minutes, no account needed.",
-      },
-      { property: "og:title", content: "Open roles | TaaSFlow job board" },
-      {
-        property: "og:description",
-        content: "Roles currently open on the TaaSFlow job board. Apply in minutes.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://taasflow.com/jobs" },
-      { name: "twitter:card", content: "summary" },
-    ],
-    links: [{ rel: "canonical", href: "https://taasflow.com/jobs" }],
-    // ItemList of the roles actually listed on this page. Each entry points at
-    // the role page, which carries the full JobPosting node — no duplicated,
-    // possibly stale copy of the posting itself here.
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "ItemList",
-          name: "Open roles at TaaSFlow",
-          numberOfItems: roles.length,
-          itemListElement: roles.slice(0, 50).map((p, i) => ({
-            "@type": "ListItem",
-            position: i + 1,
-            name: p.title,
-            url: `https://taasflow.com/jobs/${buildJobSlug(p)}`,
-          })),
-        }),
-      },
-    ],
-  });
+    const roles: PublicPositionSummary[] =
+      (loaderData as PublicPositionSummary[] | undefined) ?? [];
+    return {
+      meta: [
+        { title: "Open roles | TaaSFlow job board" },
+        {
+          name: "description",
+          content:
+            "Browse roles open through TaaSFlow. Every application gets a structured screening against what the role asks for — apply in minutes, no account needed.",
+        },
+        { property: "og:title", content: "Open roles | TaaSFlow job board" },
+        {
+          property: "og:description",
+          content: "Roles currently open on the TaaSFlow job board. Apply in minutes.",
+        },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: "https://taasflow.com/jobs" },
+        { name: "twitter:card", content: "summary" },
+      ],
+      links: [{ rel: "canonical", href: "https://taasflow.com/jobs" }],
+      // ItemList of the roles actually listed on this page. Each entry points at
+      // the role page, which carries the full JobPosting node — no duplicated,
+      // possibly stale copy of the posting itself here.
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: "Open roles at TaaSFlow",
+            numberOfItems: roles.length,
+            itemListElement: roles.slice(0, 50).map((p, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: p.title,
+              url: `https://taasflow.com/jobs/${buildJobSlug(p)}`,
+            })),
+          }),
+        },
+      ],
+    };
   },
   loader: async ({ context }) => context.queryClient.ensureQueryData(positionsQuery),
   component: JobsPage,
@@ -201,11 +206,12 @@ function JobsPage() {
     const t = setTimeout(() => {
       setParam({ q: qText, location: locationText, page: 1 });
     }, 250);
-    return () => { clearTimeout(t); };
+    return () => {
+      clearTimeout(t);
+    };
     // setParam is stable enough for this effect: it only closes over navigate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qText, locationText, search.q, search.location]);
-
 
   const seniorityOptions = useMemo(() => {
     const s = new Set<string>();
@@ -213,6 +219,7 @@ function JobsPage() {
     return Array.from(s).sort();
   }, [positions]);
 
+  const reduceMotion = useReducedMotion();
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const loc = location.trim().toLowerCase();
@@ -231,21 +238,41 @@ function JobsPage() {
 
   // Reset paging on filter change
   const activeChips: ChipProps[] = [];
-  if (q.trim()) activeChips.push({ label: `“${q.trim()}”`, onClear: () => { setParam({ q: "", page: 1 }); } });
+  if (q.trim())
+    activeChips.push({
+      label: `“${q.trim()}”`,
+      onClear: () => {
+        setParam({ q: "", page: 1 });
+      },
+    });
   if (location.trim())
-    activeChips.push({ label: `Location: ${location.trim()}`, onClear: () => { setParam({ location: "", page: 1 }); } });
+    activeChips.push({
+      label: `Location: ${location.trim()}`,
+      onClear: () => {
+        setParam({ location: "", page: 1 });
+      },
+    });
   if (workModel !== "any")
     activeChips.push({
       label: `Work: ${labelWorkModel(workModel) ?? workModel}`,
-      onClear: () => { setParam({ work: "any", page: 1 }); },
+      onClear: () => {
+        setParam({ work: "any", page: 1 });
+      },
     });
   if (employment !== "any")
     activeChips.push({
       label: `Type: ${labelEmployment(employment) ?? employment}`,
-      onClear: () => { setParam({ type: "any", page: 1 }); },
+      onClear: () => {
+        setParam({ type: "any", page: 1 });
+      },
     });
   if (seniority !== "any")
-    activeChips.push({ label: `Level: ${seniority}`, onClear: () => { setParam({ level: "any", page: 1 }); } });
+    activeChips.push({
+      label: `Level: ${seniority}`,
+      onClear: () => {
+        setParam({ level: "any", page: 1 });
+      },
+    });
 
   const clearAll = () =>
     setParam({ q: "", location: "", work: "any", type: "any", level: "any", page: 1 });
@@ -265,7 +292,8 @@ function JobsPage() {
               : `${positions.length} live ${positions.length === 1 ? "role" : "roles"} open through TaaSFlow. Apply in minutes — no account needed.`}
           </p>
           <p className="mt-2 text-sm text-muted-foreground italic">
-            Only active + public roles with a complete description and at least one requirement appear on the board.
+            Only active + public roles with a complete description and at least one requirement
+            appear on the board.
           </p>
           <p className="mt-2 text-sm">
             Already applied?{" "}
@@ -273,7 +301,6 @@ function JobsPage() {
               Check your application status
             </Link>
           </p>
-
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
@@ -282,20 +309,28 @@ function JobsPage() {
               aria-label="Search roles"
               placeholder="Search roles, skills, companies…"
               value={qText}
-              onChange={(e) => { setQText(e.target.value); }}
+              onChange={(e) => {
+                setQText(e.target.value);
+              }}
             />
           </div>
           <Input
             aria-label="Location"
             placeholder="Location (city, country, remote)"
             value={locationText}
-            onChange={(e) => { setLocationText(e.target.value); }}
+            onChange={(e) => {
+              setLocationText(e.target.value);
+            }}
           />
 
-          <Label htmlFor="work-model-select" className="sr-only">Work model</Label>
+          <Label htmlFor="work-model-select" className="sr-only">
+            Work model
+          </Label>
           <Select
             value={workModel}
-            onValueChange={(v) => { setParam({ work: v, page: 1 }); }}
+            onValueChange={(v) => {
+              setParam({ work: v, page: 1 });
+            }}
           >
             <SelectTrigger id="work-model-select" aria-label="Work model">
               <SelectValue placeholder="Work model">
@@ -304,23 +339,32 @@ function JobsPage() {
             </SelectTrigger>
             <SelectContent>
               {WORK_MODEL_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Label htmlFor="employment-type-select" className="sr-only">Employment type</Label>
+          <Label htmlFor="employment-type-select" className="sr-only">
+            Employment type
+          </Label>
           <Select
             value={employment}
-            onValueChange={(v) => { setParam({ type: v, page: 1 }); }}
+            onValueChange={(v) => {
+              setParam({ type: v, page: 1 });
+            }}
           >
             <SelectTrigger id="employment-type-select" aria-label="Employment type">
               <SelectValue placeholder="Employment type">
-                {EMPLOYMENT_OPTIONS.find((o) => o.value === employment)?.label ?? "Any employment type"}
+                {EMPLOYMENT_OPTIONS.find((o) => o.value === employment)?.label ??
+                  "Any employment type"}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {EMPLOYMENT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -330,7 +374,9 @@ function JobsPage() {
           <div className="mb-4 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => { setParam({ level: "any", page: 1 }); }}
+              onClick={() => {
+                setParam({ level: "any", page: 1 });
+              }}
               className={`inline-flex min-h-11 items-center text-xs px-3 py-1 rounded-full border sm:min-h-8 ${
                 seniority === "any" ? "bg-primary text-primary-foreground" : "bg-background"
               }`}
@@ -381,8 +427,8 @@ function JobsPage() {
                 <>
                   <h2 className="text-lg font-semibold">No open roles right now</h2>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    No open roles right now — join the talent network to be first
-                    in line when the next role goes live.
+                    No open roles right now — join the talent network to be first in line when the
+                    next role goes live.
                   </p>
                   <Link
                     to="/candidate-join"
@@ -410,7 +456,13 @@ function JobsPage() {
           <>
             <ul className="space-y-3">
               {pageItems.map((p) => (
-                <li key={p.id}>
+                <motion.li
+                  key={p.id}
+                  // Cards slide to their new place when a filter changes.
+                  layout={reduceMotion ? false : "position"}
+                  initial={false}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                >
                   <Link
                     to="/jobs/$id"
                     params={{ id: buildJobSlug(p) }}
@@ -437,18 +489,29 @@ function JobsPage() {
                         {p.seniority && <Badge variant="outline">{p.seniority}</Badge>}
                       </div>
                     </div>
-                    <div className="mt-2 text-sm text-muted-foreground">
-                      {[p.location, p.compensation_display].filter(Boolean).join(" · ")}
-                    </div>
+                    {p.location || p.compensation_display ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-sm text-muted-foreground">
+                        {p.location ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5">
+                            <MapPin className="h-3.5 w-3.5" aria-hidden />
+                            {p.location}
+                          </span>
+                        ) : null}
+                        {p.compensation_display ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5">
+                            <Banknote className="h-3.5 w-3.5" aria-hidden />
+                            {p.compensation_display}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {/* Summary is clamped to 2 lines with a CSS ellipsis — the
                         full description lives on the job detail page. */}
                     <p className="mt-3 overflow-hidden text-ellipsis text-sm text-foreground/80 line-clamp-2">
                       {p.description_preview}
                     </p>
                     {p.facts.posted && (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Posted {p.facts.posted}
-                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground">Posted {p.facts.posted}</p>
                     )}
                     <div className="mt-4">
                       <span className="inline-flex items-center rounded-md bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground">
@@ -456,7 +519,7 @@ function JobsPage() {
                       </span>
                     </div>
                   </Link>
-                </li>
+                </motion.li>
               ))}
             </ul>
 
