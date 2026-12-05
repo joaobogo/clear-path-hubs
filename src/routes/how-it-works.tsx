@@ -343,6 +343,10 @@ function HowItWorksPage() {
             <Link to="/agents" className="font-semibold underline underline-offset-4">
               agents behind each step
             </Link>
+            . For how this model compares with agencies, RPO and in-house hiring, read the{" "}
+            <Link to="/talent-as-a-service" className="font-semibold underline underline-offset-4">
+              guide to talent as a service
+            </Link>
             .
           </p>
         </PublicPage>
@@ -386,6 +390,17 @@ function HowItWorksPage() {
             </ul>
             <EvidenceReviewPanel />
           </div>
+          <p className="mt-6 max-w-3xl text-sm text-[color:var(--brand-navy)]/80">
+            Want to score your own interviews the same way? Use the{" "}
+            <Link
+              to="/blog/$slug"
+              params={{ slug: "interview-scorecard-template" }}
+              className="font-semibold underline underline-offset-4"
+            >
+              free interview scorecard builder
+            </Link>
+            .
+          </p>
           <div className="mt-10">
             <EvidenceGraph
               nodes={REPRESENTATIVE_CHAIN.nodes}

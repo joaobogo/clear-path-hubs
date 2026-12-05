@@ -127,6 +127,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
     label: "Product",
     links: [
       { to: "/how-it-works", label: "How a role runs" },
+      { to: "/talent-as-a-service", label: "Talent as a service" },
       { to: "/agents", label: "Agents" },
       { to: "/industries", label: "Industries" },
       { to: "/integrations", label: "Integrations" },
@@ -154,6 +155,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
       { to: "/about", label: "About" },
       { to: "/solutions", label: "Who we are for" },
       { to: "/resources", label: "Resources" },
+      { to: "/blog/interview-scorecard-template", label: "Interview scorecard template" },
       { to: "/blog", label: "Blog" },
       { to: "/faq", label: "FAQ" },
     ],

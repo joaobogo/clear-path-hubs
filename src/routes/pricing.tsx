@@ -405,6 +405,13 @@ function PricingPage() {
             >
               compare recruiting models
             </Link>
+            , or read how{" "}
+            <Link
+              to="/talent-as-a-service"
+              className="font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+            >
+              talent as a service is priced
+            </Link>
             .
           </p>
         </PublicPage>

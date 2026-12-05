@@ -114,12 +114,20 @@ export function ProductTour() {
               Together.
             </h2>
           </div>
-          <Link
-            to="/pricing"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-[color:var(--blue-600)]"
-          >
-            One package. See pricing <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          <div className="flex shrink-0 flex-col gap-x-6 sm:items-end">
+            <Link
+              to="/pricing"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--blue-600)]"
+            >
+              One package. See pricing <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <Link
+              to="/talent-as-a-service"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[color:var(--slate)] underline-offset-4 hover:text-[color:var(--blue-600)] hover:underline"
+            >
+              What is talent as a service?
+            </Link>
+          </div>
         </div>
         <div
           role="tablist"

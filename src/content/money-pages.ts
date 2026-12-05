@@ -176,6 +176,7 @@ const LINK_PRICING = { to: "/pricing", label: "Pricing", desc: "The pilot and ev
 const LINK_PILOT = { to: "/pilot", label: "The pilot", desc: "One role, one time per company." };
 const LINK_HOW = { to: "/how-it-works", label: "How it works", desc: "The four steps from brief to shortlist." };
 const LINK_HOSPITALITY = { to: "/industries/hospitality", label: "Hospitality recruiting", desc: "Hotels, restaurants and events." };
+const LINK_TAAS = { to: "/talent-as-a-service", label: "Talent as a service", desc: "How the model works, what it costs and when it fits." };
 const LINK_HEALTHCARE = { to: "/industries/healthcare", label: "Healthcare recruiting", desc: "What TaaSFlow does and does not cover." };
 
 /* ------------------------------------------------------------------ */
@@ -712,7 +713,7 @@ export const RECRUITING_AS_A_SERVICE_PAGE: MoneyPageContent = {
       a: `Yes. The pilot is ${PILOT} for one role, once per company. It is a paid evaluation, not a free trial.`,
     },
   ],
-  related: [LINK_PRICING, LINK_PILOT, LINK_HOW, LINK_HOSPITALITY, LINK_HEALTHCARE],
+  related: [LINK_TAAS, LINK_PRICING, LINK_PILOT, LINK_HOW, LINK_HOSPITALITY, LINK_HEALTHCARE],
 };
 
 export const MONEY_PAGES: MoneyPageContent[] = [
