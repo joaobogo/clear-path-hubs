@@ -93,3 +93,86 @@
   .editorial-photograph img { transform: none !important; transition: none; }
   .sector-run-photo img { transform: none !important; transition: none; }
 }
+
+/* ============================================================
+ * Phase 2 homepage motion. Every rule below starts from the
+ * final frame: the server render, a visitor with no script and
+ * reduced motion all see the finished state.
+ * ============================================================ */
+
+/* Hero: the score bar under each row, and rows still filling. */
+.hero-score-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--blue-600);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.hero-candidate.is-filling { opacity: 0.55; }
+.hero-evidence-in { animation: hero-evidence-in var(--t-base) var(--ease) both; }
+@keyframes hero-evidence-in {
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Hero: the languages drift past; hover or the pause button holds them. */
+.hero-langs {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.hero-langs-track {
+  display: inline-flex;
+  width: max-content;
+  animation: hero-langs 28s linear infinite;
+}
+.hero-langs-set { display: inline-flex; gap: 1.25rem; padding-right: 1.25rem; }
+.hero-langs:hover .hero-langs-track,
+.hero-langs.is-paused .hero-langs-track { animation-play-state: paused; }
+@keyframes hero-langs {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-langs { mask-image: none; }
+  .hero-langs-track { animation: none !important; width: auto; flex-wrap: wrap; }
+  .hero-langs-set { flex-wrap: wrap; column-gap: 0.75rem; }
+  .hero-langs-set + .hero-langs-set { display: none; }
+}
+
+/* Product tour: the panel area eases to the height of the new tab. */
+.product-tour-panels { transition: height var(--t-base) var(--ease); }
+.product-tour-panels.is-resizing { overflow: hidden; }
+
+/* Brief: approving stamps each document with a drawn check. */
+.brief-stamp path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.brief-stamp.is-new path {
+  stroke-dashoffset: 1;
+  animation: run-draw var(--t-base) var(--ease) forwards;
+  animation-delay: calc(var(--i) * 140ms);
+}
+.brief-stamp.is-new { animation: rf-stamp var(--t-base) var(--ease) both; animation-delay: calc(var(--i) * 140ms); }
+
+/* Broadcast: channel names light in step with their lines. */
+.run-channels.is-waiting > li { opacity: 0.35; }
+.run-channels > li {
+  transition: opacity var(--t-base) var(--ease);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Shared reveal: [data-run-reveal] is set by useRevealOnView. */
+[data-run-reveal="waiting"] .reveal-item { opacity: 0; }
+[data-run-reveal="in"] .reveal-item {
+  animation: taas-feed var(--taas-motion-base) var(--taas-ease-standard) both;
+  animation-delay: calc(var(--line-i, 0) * 90ms);
+}
+[data-run-reveal="waiting"] .signed-check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+[data-run-reveal="in"] .signed-check path {
+  stroke-dasharray: 1;
+  animation: run-draw 600ms var(--ease) both;
+  animation-delay: 900ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-run-reveal] .reveal-item { opacity: 1 !important; animation: none !important; }
+  [data-run-reveal] .signed-check path { stroke-dashoffset: 0 !important; animation: none !important; }
+}

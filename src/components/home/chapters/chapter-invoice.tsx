@@ -7,6 +7,7 @@ import { offer } from "@/config/offer";
 import { CALCULATOR_DEFAULTS } from "@/config/public-pricing";
 import { formatUsdExact, packageForPositions } from "@/config/pricing-core";
 import { RUN_CHAPTERS } from "@/config/run-chapters";
+import { useRevealOnView } from "@/lib/motion/use-motion";
 
 const chapter = RUN_CHAPTERS[4]!;
 const DEFAULT_ROLES = 5;
@@ -22,6 +23,11 @@ const pct = Math.round(offer.agencyFee * 100);
 export function ChapterInvoice({ lastUpdated }: { lastUpdated: string }) {
   const [roles, setRoles] = useState(DEFAULT_ROLES);
   const [salary, setSalary] = useState<number>(DEFAULT_SALARY);
+  // The two invoices print line by line the first time they scroll into view.
+  const { ref: printRef, state: printState } = useRevealOnView<HTMLDivElement>({
+    threshold: 0.25,
+    settleMs: 1500,
+  });
 
   const feePerHire = Math.round(salary * offer.agencyFee);
   const agencyLines: ReceiptLine[] = Array.from({ length: roles }, (_, i) => ({
@@ -33,7 +39,10 @@ export function ChapterInvoice({ lastUpdated }: { lastUpdated: string }) {
 
   const pkg = packageForPositions(roles);
   const ourLines: ReceiptLine[] = [
-    { label: pkg ? `Package, ${pkg.capacityLabel.toLowerCase()}` : "Package", amount: pkg?.totalUsd ?? 0 },
+    {
+      label: pkg ? `Package, ${pkg.capacityLabel.toLowerCase()}` : "Package",
+      amount: pkg?.totalUsd ?? 0,
+    },
     { label: "Placement fee", amount: 0 },
     { label: "Percentage of salary", amount: 0 },
     { label: `Access for ${offer.accessMonths} months`, amount: 0 },
@@ -51,34 +60,41 @@ export function ChapterInvoice({ lastUpdated }: { lastUpdated: string }) {
       <div className="flex flex-col gap-12">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
           <div className="flex flex-col gap-8">
-          <WeightSlider
-            label="Roles you fill this year"
-            value={roles}
-            min={1}
-            max={offer.maxRoles}
-            onChange={setRoles}
-            format={(v) => `${v}`}
-            valueText={`${roles} roles`}
-          />
-          <WeightSlider
-            label="Average salary"
-            value={salary}
-            min={20_000}
-            max={300_000}
-            step={5_000}
-            onChange={setSalary}
-            format={formatUsdExact}
-            hint="An example value, not an industry figure."
-          />
+            <WeightSlider
+              label="Roles you fill this year"
+              value={roles}
+              min={1}
+              max={offer.maxRoles}
+              onChange={setRoles}
+              format={(v) => `${v}`}
+              valueText={`${roles} roles`}
+            />
+            <WeightSlider
+              label="Average salary"
+              value={salary}
+              min={20_000}
+              max={300_000}
+              step={5_000}
+              onChange={setSalary}
+              format={formatUsdExact}
+              hint="An example value, not an industry figure."
+            />
           </div>
           <div className="border-t border-[color:var(--ink)] pt-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
             <p className="text-[15px] text-[color:var(--slate)]">What you keep</p>
-            <p className="wide num mt-1 whitespace-nowrap text-[clamp(44px,5vw,64px)] font-semibold leading-none text-[color:var(--blue-600)]" aria-live="polite">
+            <p
+              className="wide num mt-1 whitespace-nowrap text-[clamp(44px,5vw,64px)] font-semibold leading-none text-[color:var(--blue-600)]"
+              aria-live="polite"
+            >
               {formatUsdExact(Math.max(0, kept))}
             </p>
             <p className="mt-3 max-w-[480px] text-[15px] text-[color:var(--slate)]">
-              {roles} {roles === 1 ? "hire" : "hires"} × {formatUsdExact(salary)} × {pct}% = {formatUsdExact(agencyTotal)} at an agency.
-              {pkg ? ` The ${pkg.capacityLabel.toLowerCase()} package is ${pkg.totalDisplay}, once.` : ""} Your own figures replace these the moment you move a slider.
+              {roles} {roles === 1 ? "hire" : "hires"} × {formatUsdExact(salary)} × {pct}% ={" "}
+              {formatUsdExact(agencyTotal)} at an agency.
+              {pkg
+                ? ` The ${pkg.capacityLabel.toLowerCase()} package is ${pkg.totalDisplay}, once.`
+                : ""}{" "}
+              Your own figures replace these the moment you move a slider.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <RunLinkButton to="/pricing" variant="ghost">
@@ -92,8 +108,17 @@ export function ChapterInvoice({ lastUpdated }: { lastUpdated: string }) {
           </div>
         </div>
 
-        <div className="grid gap-8 sm:grid-cols-2 sm:items-start sm:justify-items-start">
-          <Receipt title="An agency" subtitle={`${roles} ${roles === 1 ? "hire" : "hires"}, ${pct}% of each salary`} lines={agencyLines} total={{ label: "Total", amount: agencyTotal }} />
+        <div
+          ref={printRef}
+          data-run-reveal={printState}
+          className="grid gap-8 sm:grid-cols-2 sm:items-start sm:justify-items-start"
+        >
+          <Receipt
+            title="An agency"
+            subtitle={`${roles} ${roles === 1 ? "hire" : "hires"}, ${pct}% of each salary`}
+            lines={agencyLines}
+            total={{ label: "Total", amount: agencyTotal }}
+          />
           <Receipt
             title="TaaSFlow"
             subtitle={`${roles} ${roles === 1 ? "hire" : "hires"}, one package`}

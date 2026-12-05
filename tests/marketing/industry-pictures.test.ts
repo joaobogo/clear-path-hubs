@@ -7,7 +7,8 @@ describe("Industry pictures", () => {
   it("offers accessible homepage evidence and controllable line motion", () => {
     const hero = readFileSync("src/components/home/run-hero.tsx", "utf8");
     expect(hero).toContain('aria-label="Replay line animation"');
-    expect(hero).toContain('"Pause line animation"');
+    // One pause button holds the line field and the languages marquee.
+    expect(hero).toContain('"Pause animations"');
     expect(hero).toContain('aria-pressed={selectedRef === c.ref}');
     expect(hero).toContain('selected?.results.licence.evidence');
     expect(hero).toContain('aria-live="polite"');
@@ -107,10 +108,11 @@ describe("Industry pictures", () => {
   });
 
   it("adds meaningful photographs without replacing conversion controls", () => {
-    for (const [file, control] of [
-      ["src/components/home/chapters/chapter-signoff.tsx", "<DecisionCell"],
-      ["src/routes/pilot.tsx", "<EmployerInquiryForm"],
-    ]) {
+    // The sign-off chapter shows the signed product card instead of a photo.
+    const signOff = readFileSync("src/components/home/chapters/chapter-signoff.tsx", "utf8");
+    expect(signOff).toContain("<SignedOffCard");
+    expect(signOff).toContain("<DecisionCell");
+    for (const [file, control] of [["src/routes/pilot.tsx", "<EmployerInquiryForm"]]) {
       const source = readFileSync(file, "utf8");
       expect(source).toContain("<PagePhotograph");
       expect(source).toContain(control);

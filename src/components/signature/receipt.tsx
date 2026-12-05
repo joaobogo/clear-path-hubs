@@ -24,24 +24,49 @@ function torn(teeth: number, depth: number): string {
   return `polygon(${[...top, ...bottom].join(", ")})`;
 }
 
-const money = (n: number) =>
-  n === 0 ? "$0.00" : `${formatUsdExact(n)}.00`;
+const money = (n: number) => (n === 0 ? "$0.00" : `${formatUsdExact(n)}.00`);
 
-function ReceiptRow({ line: l, fresh }: { line: ReceiptLine; fresh: boolean }) {
+function ReceiptRow({
+  line: l,
+  fresh,
+  index,
+}: {
+  line: ReceiptLine;
+  fresh: boolean;
+  index: number;
+}) {
   // Captured once at mount: a row that existed before keeps no animation class.
   const [isNew] = useState(fresh);
   return (
     // dl > div > dt, dd only: the dotted leader lives inside the dt and the
     // note is a second dd, so the list stays a valid description list.
-    <div className={cn("flex flex-wrap items-baseline gap-x-2 text-[15px]", isNew && "receipt-feed")}>
+    // reveal-item + --line-i: inside a [data-run-reveal] section the receipt
+    // prints line by line the first time it scrolls into view.
+    <div
+      className={cn(
+        "reveal-item flex flex-wrap items-baseline gap-x-2 text-[15px]",
+        isNew && "receipt-feed",
+      )}
+      style={{ ["--line-i" as string]: index }}
+    >
       <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-[color:var(--ink)]">
         <span className="min-w-0">{l.label}</span>
-        <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
+        <span
+          aria-hidden
+          className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]"
+        />
       </dt>
-      <dd className={cn("num shrink-0 font-medium", l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]")}>
+      <dd
+        className={cn(
+          "num shrink-0 font-medium",
+          l.amount === 0 ? "text-[color:var(--blue-600)]" : "text-[color:var(--ink)]",
+        )}
+      >
         {money(l.amount)}
       </dd>
-      {l.note ? <dd className="basis-full text-[13px] text-[color:var(--faint)]">{l.note}</dd> : null}
+      {l.note ? (
+        <dd className="basis-full text-[13px] text-[color:var(--faint)]">{l.note}</dd>
+      ) : null}
     </div>
   );
 }
@@ -87,7 +112,12 @@ export function Receipt({
         {subtitle ? <p className="mt-1 text-sm text-[color:var(--slate)]">{subtitle}</p> : null}
         <dl className="mt-5 flex flex-col gap-2.5">
           {lines.map((l, i) => (
-            <ReceiptRow key={`${l.label}-${i}`} line={l} fresh={feed && mounted.current} />
+            <ReceiptRow
+              key={`${l.label}-${i}`}
+              line={l}
+              index={i}
+              fresh={feed && mounted.current}
+            />
           ))}
         </dl>
         {details && details.length > 0 ? (
@@ -96,16 +126,24 @@ export function Receipt({
               <div key={d.label} className="flex items-baseline gap-2 text-[15px]">
                 <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-[color:var(--slate)]">
                   <span className="min-w-0">{d.label}</span>
-                  <span aria-hidden className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]" />
+                  <span
+                    aria-hidden
+                    className="mb-1 min-w-4 flex-1 self-end border-b border-dotted border-[color:var(--rule-2)]"
+                  />
                 </dt>
                 <dd className="shrink-0 text-right text-[color:var(--ink)]">{d.value}</dd>
               </div>
             ))}
           </dl>
         ) : null}
-        <div className="mt-5 flex items-baseline justify-between gap-4 border-t border-[color:var(--ink)] pt-3">
+        <div
+          className="reveal-item mt-5 flex items-baseline justify-between gap-4 border-t border-[color:var(--ink)] pt-3"
+          style={{ ["--line-i" as string]: lines.length + 1 }}
+        >
           <span className="text-base font-semibold text-[color:var(--ink)]">{total.label}</span>
-          <span className="wide num shrink-0 text-[26px] font-semibold leading-none text-[color:var(--ink)]">{money(total.amount)}</span>
+          <span className="wide num shrink-0 text-[26px] font-semibold leading-none text-[color:var(--ink)]">
+            {money(total.amount)}
+          </span>
         </div>
         {footer ? <div className="mt-4 text-sm text-[color:var(--slate)]">{footer}</div> : null}
       </div>
