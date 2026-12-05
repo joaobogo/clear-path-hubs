@@ -1,118 +1,124 @@
-import { describe, it, expect } from "vitest";
-import { getConversation } from "../conversations.functions";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { describe, it, expect, vi } from "vitest";
+
+// Runs against an in-memory database: the handler's behaviour is what is under
+// test, and a test must never write into a live workspace.
+const fx = vi.hoisted(() => {
+  const orgId = "0c86fa1b-94ee-46b8-9a11-a42cee39bfed";
+  const clientId = "1fa5f7ca-da0c-4b88-ae73-a87ef20d35be";
+  const staffId = "e60fd0fc-3f4d-4911-b469-c672ca0ca369";
+  const convoId = "7d1c2a54-3b0e-4f43-9a51-0a2f3c6b9e01";
+  const oldDate = new Date(Date.now() - 5 * 24 * 3600 * 1000);
+  return {
+    orgId,
+    clientId,
+    staffId,
+    convoId,
+    tables: {
+      conversations: [
+        {
+          id: convoId,
+          organization_id: orgId,
+          scope: "organization",
+          position_id: null,
+          candidate_match_id: null,
+          subject: "History Integrity Test",
+          last_message_at: new Date().toISOString(),
+        },
+      ],
+      messages: [
+        {
+          id: "m1",
+          conversation_id: convoId,
+          sender_user_id: clientId,
+          body: "OLD CLIENT MESSAGE",
+          created_at: oldDate.toISOString(),
+          attachments: null,
+        },
+        {
+          id: "m2",
+          conversation_id: convoId,
+          sender_user_id: staffId,
+          body: "STAFF REPLY",
+          created_at: new Date(oldDate.getTime() + 1000).toISOString(),
+          attachments: null,
+        },
+        {
+          id: "m3",
+          conversation_id: convoId,
+          sender_user_id: clientId,
+          body: "RECENT CLIENT MESSAGE",
+          created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+          attachments: null,
+        },
+      ],
+      memberships: [
+        {
+          id: "mem1",
+          user_id: clientId,
+          organization_id: orgId,
+          status: "active",
+          role: "client_admin",
+        },
+        {
+          id: "mem2",
+          user_id: staffId,
+          organization_id: orgId,
+          status: "active",
+          role: "platform_admin",
+        },
+      ],
+      profiles: [
+        { auth_user_id: clientId, full_name: "Demo Client Admin", email: "client@example.com" },
+        { auth_user_id: staffId, full_name: "Staff Member", email: "staff@example.com" },
+      ],
+    },
+  };
+});
+
+vi.mock("@/integrations/supabase/client.server", async () => {
+  const { createFakeSupabase } = await import("./helpers/fake-supabase");
+  return { supabaseAdmin: createFakeSupabase(fx.tables) };
+});
 
 describe("Messaging History Integrity", () => {
   it("should render all persisted client messages in their threads including old ones", async () => {
-    // Setup: Seed an old client message and a staff reply
-    const orgId = "0c86fa1b-94ee-46b8-9a11-a42cee39bfed"; // Northwind Demo
-    const clientId = "1fa5f7ca-da0c-4b88-ae73-a87ef20d35be"; // Demo Client Admin
-    const staffId = "e60fd0fc-3f4d-4911-b469-c672ca0ca369"; // A staff user
-    
-    // Reuse or create conversation. Organization scope is 1:1 with org.
-    let convoId: string;
-    const { data: existing } = await supabaseAdmin
-      .from("conversations")
-      .select("id")
-      .eq("organization_id", orgId)
-      .eq("scope", "organization")
-      .maybeSingle();
-
-    let createdByTest = false;
-    if (existing) {
-      convoId = existing.id;
-    } else {
-      const { data: convo, error: cErr } = await supabaseAdmin
-        .from("conversations")
-        .insert({
-          organization_id: orgId,
-          scope: "organization",
-          subject: "History Integrity Test",
-          created_by: staffId,
-        })
-        .select("id")
-        .single();
-      if (cErr) throw new Error(`Failed to create conversation: ${cErr.message}`);
-      convoId = convo.id;
-      createdByTest = true;
-    }
-
-    const oldDate = new Date();
-    oldDate.setDate(oldDate.getDate() - 5);
-    const oldDateStr = oldDate.toISOString();
-
-    const recentDate = new Date();
-    recentDate.setMinutes(recentDate.getMinutes() - 10);
-    const recentDateStr = recentDate.toISOString();
-
-    // 1. Old client message
-    await supabaseAdmin.from("messages").insert({
-      conversation_id: convoId,
-      thread_id: orgId,
-      sender_user_id: clientId,
-      body: "OLD CLIENT MESSAGE",
-      created_at: oldDateStr
-    });
-
-    // 2. Staff reply
-    await supabaseAdmin.from("messages").insert({
-      conversation_id: convoId,
-      thread_id: orgId,
-      sender_user_id: staffId,
-      body: "STAFF REPLY",
-      created_at: new Date(oldDate.getTime() + 1000).toISOString()
-    });
-
-    // 3. Recent client message
-    await supabaseAdmin.from("messages").insert({
-      conversation_id: convoId,
-      thread_id: orgId,
-      sender_user_id: clientId,
-      body: "RECENT CLIENT MESSAGE",
-      created_at: recentDateStr
-    });
-
-    // Test: Retrieve conversation as the client
-    // Note: createServerFn handlers are usually called via a request context, 
-    // but we can test the logic by mocking the context if needed.
-    // However, the function itself is exported and we can call it.
-    
-    // We'll call the internal handler directly to bypass TanStack Start's runtime wrapper in tests
+    const { createFakeSupabase } = await import("./helpers/fake-supabase");
     const { _getConversationHandler } = await import("../conversations.functions");
     const result = await _getConversationHandler({
-      data: { conversationId: convoId },
-      context: { 
-        supabase: supabaseAdmin,
-        userId: clientId 
-      }
+      data: { conversationId: fx.convoId },
+      context: { supabase: createFakeSupabase(fx.tables), userId: fx.clientId },
     });
 
-    // Filter for the exact bodies we just inserted to avoid picking up unrelated messages
-    const inserted = result.messages.filter(m => ["OLD CLIENT MESSAGE", "STAFF REPLY", "RECENT CLIENT MESSAGE"].includes(m.body));
-    
-    expect(inserted.length).toBeGreaterThanOrEqual(3);
-    
-    // Sort by created_at to ensure order for assertion
-    inserted.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const inserted = result.messages.filter((m: { body: string }) =>
+      ["OLD CLIENT MESSAGE", "STAFF REPLY", "RECENT CLIENT MESSAGE"].includes(m.body),
+    );
+    expect(inserted.length).toBe(3);
 
-    const oldMsg = inserted.find(m => m.body === "OLD CLIENT MESSAGE");
-    const staffReply = inserted.find(m => m.body === "STAFF REPLY");
-    const recentMsg = inserted.find(m => m.body === "RECENT CLIENT MESSAGE");
+    // Returned oldest first, the old message included.
+    expect(inserted.map((m: { body: string }) => m.body)).toEqual([
+      "OLD CLIENT MESSAGE",
+      "STAFF REPLY",
+      "RECENT CLIENT MESSAGE",
+    ]);
 
-    expect(oldMsg).toBeDefined();
-    expect(oldMsg?.sender_side).toBe("client");
-    
-    expect(staffReply).toBeDefined();
-    expect(staffReply?.sender_side).toBe("taasflow");
-    
-    expect(recentMsg).toBeDefined();
-    expect(recentMsg?.sender_side).toBe("client");
+    const byBody = (b: string) => inserted.find((m: { body: string }) => m.body === b);
+    expect(byBody("OLD CLIENT MESSAGE")?.sender_side).toBe("client");
+    expect(byBody("STAFF REPLY")?.sender_side).toBe("taasflow");
+    expect(byBody("RECENT CLIENT MESSAGE")?.sender_side).toBe("client");
+    expect(byBody("OLD CLIENT MESSAGE")?.mine).toBe(true);
+  });
 
-    // Cleanup all messages inserted by this test, and remove the conversation
-    // if the test created it, so no test fixture leaks into the demo workspace.
-    await supabaseAdmin.from("messages").delete().eq("conversation_id", convoId).in("body", ["OLD CLIENT MESSAGE", "STAFF REPLY", "RECENT CLIENT MESSAGE"]);
-    if (createdByTest) {
-      await supabaseAdmin.from("conversations").delete().eq("id", convoId);
-    }
+  it("refuses a user with no active membership in the organisation", async () => {
+    const { createFakeSupabase } = await import("./helpers/fake-supabase");
+    const { _getConversationHandler } = await import("../conversations.functions");
+    await expect(
+      _getConversationHandler({
+        data: { conversationId: fx.convoId },
+        context: {
+          supabase: createFakeSupabase(fx.tables),
+          userId: "00000000-0000-0000-0000-000000000000",
+        },
+      }),
+    ).rejects.toThrow("forbidden");
   });
 });
