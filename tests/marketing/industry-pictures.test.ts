@@ -33,11 +33,12 @@ describe("Industry pictures", () => {
     expect(examples).toContain("Read the full example");
     expect(examples).toContain("{study.situation}");
     expect(examples).toContain("{study.outcome}");
-    expect(examples).toContain("{study.timeline.map");
+    expect(examples).toContain("<DeliveryLedger steps={study.timeline} />");
     expect(examples).not.toContain("line-clamp");
     const agents = readFileSync("src/routes/agents.tsx", "utf8");
     expect(agents.indexOf('label="Outputs"')).toBeLessThan(agents.indexOf('label="Inputs"'));
-    expect(agents).toContain("View representative activity");
+    // The representative activity now sits inline on each operational card.
+    expect(agents).toContain("{agent.representative.activity}");
     const process = readFileSync("src/routes/how-it-works.tsx", "utf8");
     expect(process).toContain("Your part & our part");
     expect(process).toContain("{STEP_DETAIL[i]?.you}");

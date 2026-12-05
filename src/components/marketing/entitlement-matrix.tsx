@@ -1,8 +1,6 @@
 import { Check } from "lucide-react";
-import {
-  type EntitlementRow,
-  type EntitlementValue,
-} from "@/config/pricing-entitlements";
+import { useRevealOnView } from "@/lib/motion/use-motion";
+import { type EntitlementRow, type EntitlementValue } from "@/config/pricing-entitlements";
 
 /**
  * Compact presentation of the entitlement table. The config
@@ -48,7 +46,7 @@ const PENDING_SHORT = "On your quote";
 function Cell({ v }: { v: EntitlementValue }) {
   if (v.kind === "included") {
     return (
-      <span className="inline-flex">
+      <span className="matrix-tick inline-flex">
         <Check className="h-4 w-4 text-[color:var(--blue-600)]" aria-hidden />
         <span className="sr-only">Included</span>
       </span>
@@ -63,19 +61,13 @@ function Cell({ v }: { v: EntitlementValue }) {
     );
   }
   if (v.kind === "pending") {
-    return (
-      <span className="text-xs text-[color:var(--brand-navy)]/70">{PENDING_SHORT}</span>
-    );
+    return <span className="text-xs text-[color:var(--brand-navy)]/70">{PENDING_SHORT}</span>;
   }
   return (
     <span className="block">
-      <span className="block text-sm font-medium text-[color:var(--brand-navy)]">
-        {v.label}
-      </span>
+      <span className="block text-sm font-medium text-[color:var(--brand-navy)]">{v.label}</span>
       {v.note ? (
-        <span className="mt-0.5 block text-xs text-[color:var(--brand-navy)]/70">
-          {v.note}
-        </span>
+        <span className="mt-0.5 block text-xs text-[color:var(--brand-navy)]/70">{v.note}</span>
       ) : null}
     </span>
   );
@@ -113,9 +105,11 @@ export function EntitlementMatrix({
     return shortLabel(row);
   };
   const selectedCol = (id: string) => (id === selectedPlanId ? "bg-[color:var(--blue-50)]" : "");
+  // The ticks land row by row the first time the table scrolls into view.
+  const { ref, state } = useRevealOnView<HTMLDivElement>({ threshold: 0.2, settleMs: 1800 });
 
   return (
-    <div>
+    <div ref={ref} data-run-reveal={state}>
       {alwaysRows.length > 0 ? (
         <ul
           className="grid gap-x-8 gap-y-2.5 text-sm font-medium text-[color:var(--brand-navy)] sm:grid-cols-2"
@@ -169,8 +163,12 @@ export function EntitlementMatrix({
             </tr>
           </thead>
           <tbody>
-            {varyingRows.map((row) => (
-              <tr key={row.id} className="border-t border-[color:var(--brand-navy)]/10 align-top">
+            {varyingRows.map((row, rowIndex) => (
+              <tr
+                key={row.id}
+                className="border-t border-[color:var(--brand-navy)]/10 align-top"
+                style={{ ["--line-i" as string]: rowIndex }}
+              >
                 <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-3">
                   <span className="block text-sm font-semibold text-[color:var(--brand-navy)]">
                     {shortLabel(row)}
@@ -189,8 +187,8 @@ export function EntitlementMatrix({
       </div>
 
       <p className="mt-4 text-sm text-[color:var(--brand-navy)]/70">
-        “{PENDING_SHORT}” means we set that number with you before you sign. We do not
-        publish limits we have not committed to.
+        “{PENDING_SHORT}” means we set that number with you before you sign. We do not publish
+        limits we have not committed to.
       </p>
     </div>
   );

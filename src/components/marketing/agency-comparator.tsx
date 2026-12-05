@@ -83,11 +83,15 @@ export function AgencyComparator({
   /** 2 where the calculator is the first section under the page's h1. */
   headingLevel?: 2 | 3;
 } = {}) {
-  const [positions, setPositions] = useState<number>(() => initial?.positions ?? DEFAULTS.positions);
+  const [positions, setPositions] = useState<number>(
+    () => initial?.positions ?? DEFAULTS.positions,
+  );
   const [hires, setHires] = useState<number>(() => initial?.hires ?? DEFAULTS.hires);
   const months = DEFAULTS.months;
   const [salary, setSalary] = useState<number>(() => initial?.salary ?? DEFAULTS.salary);
-  const [agencyPct, setAgencyPct] = useState<number>(() => initial?.agencyPct ?? DEFAULTS.agencyPct);
+  const [agencyPct, setAgencyPct] = useState<number>(
+    () => initial?.agencyPct ?? DEFAULTS.agencyPct,
+  );
   const ids = useId();
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const ResultHeading = headingLevel === 2 ? "h3" : "h4";
@@ -124,8 +128,8 @@ export function AgencyComparator({
               Compare agency fees with a monthly package.
             </Heading>
             <p className="max-w-sm text-sm text-[color:var(--brand-navy)]/80 sm:text-base">
-              Drag the sliders to match your plan. Every starting value is an editable
-              example, not an industry fact. {privacyNote}
+              Drag the sliders to match your plan. Every starting value is an editable example, not
+              an industry fact. {privacyNote}
             </p>
           </header>
 
@@ -137,7 +141,11 @@ export function AgencyComparator({
               onChange={setPositions}
               range={RANGES.positions}
               display={plural(positions, "position", "positions")}
-              hint={pkg ? `Covered by the ${pkg.capacityLabel.toLowerCase()} package` : "Above the largest package — scoped with your account team"}
+              hint={
+                pkg
+                  ? `Covered by the ${pkg.capacityLabel.toLowerCase()} package`
+                  : "Above the largest package — scoped with your account team"
+              }
             />
             <SliderField
               id={`${ids}-hires`}
@@ -168,7 +176,29 @@ export function AgencyComparator({
             />
           </div>
 
-          <div className="rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4 text-sm text-[color:var(--brand-navy)]/85" data-print-hide="">
+          {/* Phones stack the result above the sliders; this bar keeps it in sight while
+              the sliders move. Visual only: the result panel above is the live region. */}
+          <div
+            aria-hidden
+            data-print-hide=""
+            className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-xl bg-[color:var(--blue-600)] px-4 py-3 text-white shadow-lg lg:hidden"
+          >
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/90">
+              Your result
+            </span>
+            <span className="min-w-0 truncate text-right font-[family-name:var(--brand-font-display)] text-lg tabular-nums">
+              {result.status === "invalid"
+                ? "Check your numbers"
+                : result.status === "quote-only"
+                  ? "Scoped with your account team"
+                  : describeDifference(result.differenceUsd)}
+            </span>
+          </div>
+
+          <div
+            className="rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4 text-sm text-[color:var(--brand-navy)]/85"
+            data-print-hide=""
+          >
             <p className="font-semibold text-[color:var(--brand-navy)]">How it is worked out</p>
             <p className="mt-1 leading-relaxed">
               {result.status === "invalid"
@@ -226,8 +256,8 @@ export function AgencyComparator({
                   {result.explanation}
                 </p>
                 <p className="mt-2 max-w-md text-xs text-white/90">
-                  A negative result is possible: when agency fees are low or hires are few,
-                  the agency can be the cheaper option.
+                  A negative result is possible: when agency fees are low or hires are few, the
+                  agency can be the cheaper option.
                 </p>
                 <div className="mt-8 grid grid-cols-1 gap-6 border-t border-white/20 pt-6 sm:grid-cols-2 sm:gap-10">
                   <div className="min-w-0">
@@ -238,7 +268,8 @@ export function AgencyComparator({
                       {formatUsdExact(result.agencyTotalUsd)}
                     </p>
                     <p className="mt-1 text-xs text-white/90">
-                      {plural(result.hires, "hire", "hires")} × {formatUsdExact(salary)} × {agencyPct}%
+                      {plural(result.hires, "hire", "hires")} × {formatUsdExact(salary)} ×{" "}
+                      {agencyPct}%
                     </p>
                   </div>
                   <div className="min-w-0">
@@ -334,7 +365,10 @@ function SliderField({
         aria-valuetext={display}
         aria-describedby={`${id}-hint`}
       />
-      <div data-print-hide="" className="mt-1.5 flex justify-between text-[11px] text-[color:var(--brand-navy)]/60">
+      <div
+        data-print-hide=""
+        className="mt-1.5 flex justify-between text-[11px] text-[color:var(--brand-navy)]/60"
+      >
         <span>{formatBound(range.min, display)}</span>
         <span>{formatBound(range.max, display)}</span>
       </div>
