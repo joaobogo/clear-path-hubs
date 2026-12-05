@@ -93,7 +93,8 @@ function DetailList({ label, items }: { label: string; items: readonly string[] 
 
 function AgentCard({ agent }: { agent: RosterEntry }) {
   return (
-    <li className="run-card flex min-w-0 flex-col p-5 sm:p-6">
+    // The operational card: a 3 px blue rule, and one product fragment inline.
+    <li className="run-card flex min-w-0 flex-col border-l-[3px] border-l-[color:var(--blue-600)] p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">{agent.role}</h3>
         <span
@@ -144,22 +145,17 @@ function AgentCard({ agent }: { agent: RosterEntry }) {
         </dl>
       </details>
 
-      <details className="mt-4 border-t border-border pt-3">
-        <summary className="min-h-11 cursor-pointer text-xs font-semibold text-muted-foreground">
-          View representative activity
-        </summary>
-        <div className="mt-2 rounded-lg border border-dashed border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-paper)] p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/70">
-              {REP_LABEL}
-            </span>
-            <StatusChip status={agent.representative.status} />
-          </div>
-          <p className="mt-1.5 text-xs leading-snug text-[color:var(--brand-navy)]/80">
-            {agent.representative.activity}
-          </p>
+      <div className="mt-4 rounded-lg border border-dashed border-[color:var(--brand-navy)]/20 bg-[color:var(--brand-paper)] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-navy)]/70">
+            {REP_LABEL}
+          </span>
+          <StatusChip status={agent.representative.status} />
         </div>
-      </details>
+        <p className="mt-1.5 text-xs leading-snug text-[color:var(--brand-navy)]/80">
+          {agent.representative.activity}
+        </p>
+      </div>
     </li>
   );
 }
@@ -379,7 +375,7 @@ function AgentsPage() {
           </div>
 
           <div className="mt-10 max-w-2xl">
-            <AgentRunsPreview />
+            <AgentRunsPreview ticking />
           </div>
         </PublicPage>
       </PublicSection>

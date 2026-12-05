@@ -1,6 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { marketingHead } from "@/lib/marketing/head";
-import { SiteShell, PublicPage, PublicSection, CtaSection } from "@/components/marketing/site-shell";
+import {
+  SiteShell,
+  PublicPage,
+  PublicSection,
+  CtaSection,
+} from "@/components/marketing/site-shell";
 import {
   RoleBlueprintMock,
   SourcingEcosystemMap,
@@ -16,6 +21,7 @@ import { DecisionWorkspacePreview } from "@/components/marketing/product-preview
 import { REPRESENTATIVE_CHAIN } from "@/lib/evidence/evidence-graph";
 import { SCORING_POINTS, STEP_DETAIL } from "@/content/how-it-works";
 import { RunFlow } from "@/components/marketing/run-flow/RunFlow";
+import { StageRail } from "@/components/marketing/stage-rail";
 import { CHANNEL_AGENT_COUNT, CHANNEL_FAMILIES } from "@/config/channel-agents";
 import { PageConnections } from "@/components/marketing/page-connections";
 import { EditorialHero, PhotoBand } from "@/components/marketing/editorial-hero";
@@ -42,32 +48,57 @@ export const Route = createFileRoute("/how-it-works")({
 });
 
 const PREPARE = [
-  { title: "Role clarity", body: "Rough notes on responsibilities, must-haves and nice-to-haves. The intake structures them." },
-  { title: "Compensation range", body: "An approved range for the role, shared with candidates at the right stage." },
-  { title: "Hiring team", body: "Names and emails of the reviewers, interviewers and decision maker, to invite into the workspace." },
+  {
+    title: "Role clarity",
+    body: "Rough notes on responsibilities, must-haves and nice-to-haves. The intake structures them.",
+  },
+  {
+    title: "Compensation range",
+    body: "An approved range for the role, shared with candidates at the right stage.",
+  },
+  {
+    title: "Hiring team",
+    body: "Names and emails of the reviewers, interviewers and decision maker, to invite into the workspace.",
+  },
   { title: "Interview loop", body: "The stages, who owns each, and roughly how long each takes." },
-  { title: "Screening questions", body: "A few role-specific questions. Optional: we can propose a set from the rubric." },
-  { title: "Constraints", body: "Location model, visa policy and start-date flexibility. Anything that would disqualify late is better captured early." },
+  {
+    title: "Screening questions",
+    body: "A few role-specific questions. Optional: we can propose a set from the rubric.",
+  },
+  {
+    title: "Constraints",
+    body: "Location model, visa policy and start-date flexibility. Anything that would disqualify late is better captured early.",
+  },
 ];
 
 const CONTROLS = [
-  { title: "Approval gates", detail: "No candidate reaches your shortlist until a recruiter has verified the evidence and approved the release." },
-  { title: "Rubric versions", detail: "Each score names the rubric version it ran on. Versions are frozen once scored against." },
-  { title: "Role-specific settings", detail: "Weights, must-haves and intensity (steady, standard or aggressive) are set per role." },
-  { title: "Agent switches", detail: "Enable, pause or disable any agent per role. Paused agents stop, and the change is logged." },
-  { title: "Audit history", detail: "State changes, overrides, releases and access events are appended, never edited." },
+  {
+    title: "Approval gates",
+    detail:
+      "No candidate reaches your shortlist until a recruiter has verified the evidence and approved the release.",
+  },
+  {
+    title: "Rubric versions",
+    detail:
+      "Each score names the rubric version it ran on. Versions are frozen once scored against.",
+  },
+  {
+    title: "Role-specific settings",
+    detail: "Weights, must-haves and intensity (steady, standard or aggressive) are set per role.",
+  },
+  {
+    title: "Agent switches",
+    detail:
+      "Enable, pause or disable any agent per role. Paused agents stop, and the change is logged.",
+  },
+  {
+    title: "Audit history",
+    detail: "State changes, overrides, releases and access events are appended, never edited.",
+  },
   { title: "Escalation", detail: "A path to a TaaSFlow recruiter inside the workspace." },
 ];
 
-function SectionHead({
-  eyebrow,
-  title,
-  lead,
-}: {
-  eyebrow: string;
-  title: string;
-  lead?: string;
-}) {
+function SectionHead({ eyebrow, title, lead }: { eyebrow: string; title: string; lead?: string }) {
   return (
     <div className="max-w-3xl">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--brand-ocean-text)]">
@@ -76,9 +107,7 @@ function SectionHead({
       <h2 className="mt-2 font-[family-name:var(--brand-font-display)] text-3xl font-semibold tracking-tight text-[color:var(--brand-navy)] sm:text-4xl">
         {title}
       </h2>
-      {lead ? (
-        <p className="mt-3 text-[color:var(--brand-navy)]/80">{lead}</p>
-      ) : null}
+      {lead ? <p className="mt-3 text-[color:var(--brand-navy)]/80">{lead}</p> : null}
     </div>
   );
 }
@@ -95,7 +124,10 @@ function HowItWorksPage() {
         imageAlt="A hiring team reviewing candidate shortlists together at a table"
         stats={[
           { value: String(PROCESS_STEP_COUNT), label: "Steps, from brief to shortlist" },
-          { value: `${FIRST_SHORTLIST_BUSINESS_DAYS} business days`, label: "Usual time to a first shortlist" },
+          {
+            value: `${FIRST_SHORTLIST_BUSINESS_DAYS} business days`,
+            label: "Usual time to a first shortlist",
+          },
           { value: "Every score", label: "Backed by evidence" },
         ]}
         primary={CTA_PRIMARY}
@@ -104,8 +136,24 @@ function HowItWorksPage() {
       />
 
       <PublicPage>
-        <nav aria-label="How it works sections" className="flex flex-wrap gap-x-6 gap-y-2 border-b border-[color:var(--rule)] py-5 text-sm font-semibold text-[color:var(--blue-600)]">
-          {[["steps", "The process"], ["scoring", "Scoring & evidence"], ["workspace", "Your workspace"], ["responsibilities", "Who does what"]].map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</a>)}
+        <nav
+          aria-label="How it works sections"
+          className="flex flex-wrap gap-x-6 gap-y-2 border-b border-[color:var(--rule)] py-5 text-sm font-semibold text-[color:var(--blue-600)]"
+        >
+          {[
+            ["steps", "The process"],
+            ["scoring", "Scoring & evidence"],
+            ["workspace", "Your workspace"],
+            ["responsibilities", "Who does what"],
+          ].map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              {label}
+            </a>
+          ))}
         </nav>
       </PublicPage>
 
@@ -131,37 +179,47 @@ function HowItWorksPage() {
             title="Four steps. Clear responsibilities."
             lead="The same four steps for every role, with what you do and what happens on our side."
           />
-          <ol className="mt-8 grid gap-4 md:grid-cols-2">
-            {PROCESS_STEPS.map((step, i) => (
-              <li
-                key={step.title}
-                className="min-w-0 rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-6"
-              >
-                <div className="flex items-start gap-4">
-                  <span className="font-[family-name:var(--brand-font-display)] text-3xl font-semibold text-[color:var(--brand-ocean-text)]">
-                    0{i + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">{step.title}</h3>
-                    <p className="mt-1 text-sm text-[color:var(--brand-navy)]/80">{step.body}</p>
-                    <details className="mt-3 border-t border-border pt-2">
-                      <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[color:var(--brand-navy)]">Your part & our part</summary>
-                    <dl className="mt-2 space-y-3 text-sm text-[color:var(--brand-navy)]/80">
-                      <div>
-                        <dt className="inline font-semibold text-[color:var(--brand-navy)]">You: </dt>
-                        <dd className="inline">{STEP_DETAIL[i]?.you}</dd>
-                      </div>
-                      <div>
-                        <dt className="inline font-semibold text-[color:var(--brand-navy)]">TaaSFlow: </dt>
-                        <dd className="inline">{STEP_DETAIL[i]?.we}</dd>
-                      </div>
-                    </dl>
-                    </details>
+          <StageRail labels={PROCESS_STEPS.map((step) => step.title)}>
+            <ol className="grid gap-4 md:grid-cols-2">
+              {PROCESS_STEPS.map((step, i) => (
+                <li
+                  key={step.title}
+                  className="min-w-0 rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-6"
+                >
+                  <div className="flex items-start gap-4">
+                    <span className="font-[family-name:var(--brand-font-display)] text-3xl font-semibold text-[color:var(--brand-ocean-text)]">
+                      0{i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold text-[color:var(--brand-navy)]">
+                        {step.title}
+                      </h3>
+                      <p className="mt-1 text-sm text-[color:var(--brand-navy)]/80">{step.body}</p>
+                      <details className="mt-3 border-t border-border pt-2">
+                        <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[color:var(--brand-navy)]">
+                          Your part & our part
+                        </summary>
+                        <dl className="mt-2 space-y-3 text-sm text-[color:var(--brand-navy)]/80">
+                          <div>
+                            <dt className="inline font-semibold text-[color:var(--brand-navy)]">
+                              You:{" "}
+                            </dt>
+                            <dd className="inline">{STEP_DETAIL[i]?.you}</dd>
+                          </div>
+                          <div>
+                            <dt className="inline font-semibold text-[color:var(--brand-navy)]">
+                              TaaSFlow:{" "}
+                            </dt>
+                            <dd className="inline">{STEP_DETAIL[i]?.we}</dd>
+                          </div>
+                        </dl>
+                      </details>
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+                </li>
+              ))}
+            </ol>
+          </StageRail>
         </PublicPage>
       </PublicSection>
 
@@ -208,25 +266,27 @@ function HowItWorksPage() {
                 lead="Channels are chosen for your role. Every candidate is reviewed against the same requirements."
               />
               <details className="mt-4 border-t border-border pt-2">
-                <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[color:var(--brand-navy)]">Explore the sourcing approach</summary>
-              <ul className="mt-5 space-y-2 text-sm text-[color:var(--brand-navy)]/80">
-                {[
-                  `${CHANNEL_FAMILIES.length} families of channels: digital, direct, AI and intent, inbound, and offline`,
-                  "Public-signal scanning surfaces people who have just become reachable",
-                  "Named-target outreach, our own talent network and past finalists come first",
-                  "Universities, partners, referrals, events and press when a role warrants it",
-                  JOB_BOARD_NOTE,
-                  "Whatever the channel, the candidate is scored on the same rubric",
-                ].map((t) => (
-                  <li key={t} className="flex gap-2">
-                    <span
-                      aria-hidden
-                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--blue-600)]"
-                    />
-                    {t}
-                  </li>
-                ))}
-              </ul>
+                <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[color:var(--brand-navy)]">
+                  Explore the sourcing approach
+                </summary>
+                <ul className="mt-5 space-y-2 text-sm text-[color:var(--brand-navy)]/80">
+                  {[
+                    `${CHANNEL_FAMILIES.length} families of channels: digital, direct, AI and intent, inbound, and offline`,
+                    "Public-signal scanning surfaces people who have just become reachable",
+                    "Named-target outreach, our own talent network and past finalists come first",
+                    "Universities, partners, referrals, events and press when a role warrants it",
+                    JOB_BOARD_NOTE,
+                    "Whatever the channel, the candidate is scored on the same rubric",
+                  ].map((t) => (
+                    <li key={t} className="flex gap-2">
+                      <span
+                        aria-hidden
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--blue-600)]"
+                      />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
               </details>
             </div>
           </div>
@@ -234,7 +294,10 @@ function HowItWorksPage() {
       </PublicSection>
 
       {/* ── What you get in the workspace ─────────────────────── */}
-      <PublicSection id="workspace" className="scroll-mt-24 border-t border-[color:var(--brand-navy)]/8 py-12">
+      <PublicSection
+        id="workspace"
+        className="scroll-mt-24 border-t border-[color:var(--brand-navy)]/8 py-12"
+      >
         <PublicPage>
           <SectionHead
             eyebrow="Review your shortlist"
@@ -262,9 +325,16 @@ function HowItWorksPage() {
           </h3>
           <dl className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {CONTROLS.map((c) => (
-              <div key={c.title} className="min-w-0 rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-5">
-                <dt className="text-base font-semibold text-[color:var(--brand-navy)]">{c.title}</dt>
-                <dd className="mt-2 text-sm leading-relaxed text-[color:var(--brand-navy)]/80">{c.detail}</dd>
+              <div
+                key={c.title}
+                className="min-w-0 rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-5"
+              >
+                <dt className="text-base font-semibold text-[color:var(--brand-navy)]">
+                  {c.title}
+                </dt>
+                <dd className="mt-2 text-sm leading-relaxed text-[color:var(--brand-navy)]/80">
+                  {c.detail}
+                </dd>
               </div>
             ))}
           </dl>
@@ -285,7 +355,10 @@ function HowItWorksPage() {
         eyebrow="The outcome"
         caption="You interview fewer people, and better ones."
         stats={[
-          { value: `${FIRST_SHORTLIST_BUSINESS_DAYS} business days`, label: "Usual time to a first shortlist" },
+          {
+            value: `${FIRST_SHORTLIST_BUSINESS_DAYS} business days`,
+            label: "Usual time to a first shortlist",
+          },
           { value: "Evidence", label: "Behind every ranking" },
           { value: "Yours", label: "Candidate records" },
         ]}
@@ -303,7 +376,10 @@ function HowItWorksPage() {
             <ul className="space-y-2 text-sm text-[color:var(--brand-navy)]/80">
               {SCORING_POINTS.map((t) => (
                 <li key={t} className="flex gap-2">
-                  <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--blue-600)]" />
+                  <span
+                    aria-hidden
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--blue-600)]"
+                  />
                   {t}
                 </li>
               ))}
@@ -335,7 +411,10 @@ function HowItWorksPage() {
       </PublicSection>
 
       {/* ── What you do and what we do ────────────────────────── */}
-      <PublicSection id="responsibilities" className="scroll-mt-24 bg-[color:var(--brand-cream)] py-12">
+      <PublicSection
+        id="responsibilities"
+        className="scroll-mt-24 bg-[color:var(--brand-cream)] py-12"
+      >
         <PublicPage>
           <SectionHead
             eyebrow="Ownership"
@@ -353,14 +432,20 @@ function HowItWorksPage() {
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {PREPARE.map((p) => (
-              <div key={p.title} className="rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-5">
-                <h4 className="text-base font-semibold text-[color:var(--brand-navy)]">{p.title}</h4>
+              <div
+                key={p.title}
+                className="rounded-2xl border border-[color:var(--brand-navy)]/10 bg-white p-5"
+              >
+                <h4 className="text-base font-semibold text-[color:var(--brand-navy)]">
+                  {p.title}
+                </h4>
                 <p className="mt-2 text-sm text-[color:var(--brand-navy)]/80">{p.body}</p>
               </div>
             ))}
           </div>
           <p className="mt-8 max-w-3xl rounded-xl border border-dashed border-[color:var(--brand-navy)]/20 bg-white p-4 text-sm text-[color:var(--brand-navy)]/80">
-            What we do not claim: there is no fully autonomous AI recruiter here, and no black box. Software does the mechanical work, and people review, calibrate and decide.
+            What we do not claim: there is no fully autonomous AI recruiter here, and no black box.
+            Software does the mechanical work, and people review, calibrate and decide.
           </p>
         </PublicPage>
       </PublicSection>
@@ -373,10 +458,26 @@ function HowItWorksPage() {
         secondary={CTA_MESSAGE}
       />
       <PageConnections
-        commercial={{ to: CTA_FULL_INTAKE.to, label: CTA_FULL_INTAKE.label, desc: "Already have a job description? Go straight to the full intake." }}
-        explainer={{ to: "/agents", label: "The agents behind each step", desc: "Every agent, with its inputs, outputs and approval gates." }}
-        resource={{ to: "/case-studies", label: "Example engagements", desc: "Example engagements and how we measure them." }}
-        audience={{ to: "/solutions", label: "Who TaaSFlow is for", desc: "HR teams, operators, founders and staffing agencies." }}
+        commercial={{
+          to: CTA_FULL_INTAKE.to,
+          label: CTA_FULL_INTAKE.label,
+          desc: "Already have a job description? Go straight to the full intake.",
+        }}
+        explainer={{
+          to: "/agents",
+          label: "The agents behind each step",
+          desc: "Every agent, with its inputs, outputs and approval gates.",
+        }}
+        resource={{
+          to: "/case-studies",
+          label: "Example engagements",
+          desc: "Example engagements and how we measure them.",
+        }}
+        audience={{
+          to: "/solutions",
+          label: "Who TaaSFlow is for",
+          desc: "HR teams, operators, founders and staffing agencies.",
+        }}
       />
     </SiteShell>
   );

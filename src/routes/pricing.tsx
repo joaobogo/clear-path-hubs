@@ -12,6 +12,7 @@ import { toSavingsSearch } from "@/lib/savings/params";
 import { EntitlementMatrix } from "@/components/marketing/entitlement-matrix";
 import { Check } from "lucide-react";
 import { RunButton, RunLinkButton } from "@/components/system/run-button";
+import { RollingNumber } from "@/components/system/rolling-number";
 import { PhotoBand } from "@/components/marketing/editorial-hero";
 import { BookCallButton } from "@/components/marketing/book-call-button";
 import { BOOKING_ENABLED } from "@/config/booking";
@@ -218,7 +219,7 @@ function PricingPage() {
                   className={
                     "run-card flex flex-col p-6 sm:p-7 " +
                     (popular
-                      ? "border-[color:var(--blue-600)] ring-1 ring-[color:var(--blue-600)]"
+                      ? "border-beam border-[color:var(--blue-600)] ring-1 ring-[color:var(--blue-600)]"
                       : "border-[color:var(--rule-2)]")
                   }
                 >
@@ -233,9 +234,11 @@ function PricingPage() {
                     ) : null}
                   </div>
                   <p className="mt-5 flex items-baseline gap-2">
-                    <span className="wide num text-[44px] font-semibold leading-none text-[color:var(--ink)]">
-                      {formatUsdExact(price)}
-                    </span>
+                    <RollingNumber
+                      value={price}
+                      format={formatUsdExact}
+                      className="wide num text-[44px] font-semibold leading-none tabular-nums text-[color:var(--ink)]"
+                    />
                     <span className="text-sm text-[color:var(--slate)]">
                       {isPilotTier ? "one time" : billing === "monthly" ? "/ month" : "one total"}
                     </span>
@@ -281,7 +284,11 @@ function PricingPage() {
                 >
                   <span className="text-sm text-[color:var(--slate)]">{p.capacityLabel}</span>
                   <span className="wide num text-lg font-semibold text-[color:var(--ink)]">
-                    {formatUsdExact(priceFor(p.id, p.capacity, p.totalUsd, billing))}
+                    <RollingNumber
+                      value={priceFor(p.id, p.capacity, p.totalUsd, billing)}
+                      format={formatUsdExact}
+                      className="tabular-nums"
+                    />
                     <span className="text-sm font-normal text-[color:var(--slate)]">
                       {billing === "monthly" ? " / month" : ""}
                     </span>
