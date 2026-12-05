@@ -45,13 +45,14 @@ describe("public navigation", () => {
     expect(allNavHrefs()).toContain(CANDIDATE_HEADER_LINK.to);
   });
 
-  it("has five header links; Industries also opens the sector menu", () => {
+  it("has six header links; Industries also opens the sector menu", () => {
     expect(PRIMARY_ITEMS.map((i) => i.label)).toEqual([
       "How a role runs",
       "Pricing",
       "Results",
       "Industries",
       "Agents",
+      "Blog",
     ]);
     expect(PRIMARY_ITEMS.every((i) => i.kind === "link")).toBe(true);
   });

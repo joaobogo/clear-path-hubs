@@ -192,7 +192,12 @@ export function SiteHeader() {
                   </NavigationMenu.Content>
                 </NavigationMenu.Item>
               ) : (
-                <NavigationMenu.Item key={l.to}>
+                <NavigationMenu.Item
+                  key={l.to}
+                  // Blog joins the row once there is room for it beside the pilot
+                  // button; narrower desktops reach it from the footer.
+                  className={l.to === "/blog" ? "hidden min-[1100px]:block" : undefined}
+                >
                   <NavigationMenu.Link asChild>
                     <Link
                       to={l.to}

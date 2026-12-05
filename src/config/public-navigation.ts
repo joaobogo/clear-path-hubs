@@ -100,6 +100,7 @@ export const PRIMARY_ITEMS: PrimaryItem[] = [
   { kind: "link", to: "/case-studies", label: "Results" },
   { kind: "link", to: "/industries", label: "Industries" },
   { kind: "link", to: "/agents", label: "Agents" },
+  { kind: "link", to: "/blog", label: "Blog" },
 ];
 
 /** The line beside the wordmark in the header, the footer and share cards. */
