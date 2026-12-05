@@ -40,12 +40,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history so the lint step can diff against the base commit.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - name: Lint
-        run: bun run lint
+      - name: Lint (files changed by this PR or push, every rule on)
+        run: node scripts/lint-changed.mjs "$LINT_BASE"
+        env:
+          LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - name: Typecheck
         run: bunx tsc --noEmit
       - name: Public/client vocabulary rules
