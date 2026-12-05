@@ -114,7 +114,13 @@ export const MODEL_LABELS: Record<ModelId, string> = {
   taasflow: "TaaSFlow flat fee",
 };
 
-export const MODEL_ORDER: ModelId[] = ["in-house", "job-boards", "contingency", "subscription", "taasflow"];
+export const MODEL_ORDER: ModelId[] = [
+  "in-house",
+  "job-boards",
+  "contingency",
+  "subscription",
+  "taasflow",
+];
 
 export const DIMENSION_LABELS: Record<DimensionId, string> = {
   cost: "How you pay",
@@ -172,11 +178,32 @@ export const MODEL_CELLS: Record<ModelId, Record<DimensionId, string>> = {
 /* Shared related links                                                */
 /* ------------------------------------------------------------------ */
 
-const LINK_PRICING = { to: "/pricing", label: "Pricing", desc: "The pilot and every package total." };
+const LINK_PRICING = {
+  to: "/pricing",
+  label: "Pricing",
+  desc: "The pilot and every package total.",
+};
 const LINK_PILOT = { to: "/pilot", label: "The pilot", desc: "One role, one time per company." };
-const LINK_HOW = { to: "/how-it-works", label: "How it works", desc: "The four steps from brief to shortlist." };
-const LINK_HOSPITALITY = { to: "/industries/hospitality", label: "Hospitality recruiting", desc: "Hotels, restaurants and events." };
-const LINK_HEALTHCARE = { to: "/industries/healthcare", label: "Healthcare recruiting", desc: "What TaaSFlow does and does not cover." };
+const LINK_HOW = {
+  to: "/how-it-works",
+  label: "How it works",
+  desc: "The four steps from brief to shortlist.",
+};
+const LINK_HOSPITALITY = {
+  to: "/industries/hospitality",
+  label: "Hospitality recruiting",
+  desc: "Hotels, restaurants and events.",
+};
+const LINK_TAAS = {
+  to: "/talent-as-a-service",
+  label: "Talent as a service",
+  desc: "How the model works, what it costs and when it fits.",
+};
+const LINK_HEALTHCARE = {
+  to: "/industries/healthcare",
+  label: "Healthcare recruiting",
+  desc: "What TaaSFlow does and does not cover.",
+};
 
 /* ------------------------------------------------------------------ */
 /* Page 1 — flat-fee recruiting                                        */
@@ -535,10 +562,7 @@ export const AI_RECRUITING_AGENCY_PAGE: MoneyPageContent = {
     },
     {
       h2: "What do the agents do, and what do people do?",
-      paragraphs: [
-        WHO_RUNS_THE_SEARCH,
-        HUMAN_OVERSIGHT_NOTE,
-      ],
+      paragraphs: [WHO_RUNS_THE_SEARCH, HUMAN_OVERSIGHT_NOTE],
       bullets: [
         "Agents: find candidates, read CVs, and score them against the criteria you approved, with the evidence attached",
         "A recruiter: reviews every shortlist before you see it and checks that it matches the brief",
@@ -654,9 +678,7 @@ export const RECRUITING_AS_A_SERVICE_PAGE: MoneyPageContent = {
     },
     {
       h2: "How do you run it well in the first weeks?",
-      paragraphs: [
-        "Three habits decide whether the service works.",
-      ],
+      paragraphs: ["Three habits decide whether the service works."],
       bullets: [
         "Define the bar first. Write requirements as observable evidence, meaning what a candidate must have done, rather than adjectives.",
         "Calibrate on real profiles. Review the first shortlist and correct the criteria. It is the most useful hour you will spend.",
@@ -673,8 +695,7 @@ export const RECRUITING_AS_A_SERVICE_PAGE: MoneyPageContent = {
   ],
   comparison: {
     h2: "How does recruiting as a service compare with other operating models?",
-    intro:
-      "A qualitative comparison across five ways to hire. It includes no competitor prices.",
+    intro: "A qualitative comparison across five ways to hire. It includes no competitor prices.",
     dimensions: ["cost", "speed", "fit"],
   },
   sectionsAfter: [],
@@ -712,7 +733,7 @@ export const RECRUITING_AS_A_SERVICE_PAGE: MoneyPageContent = {
       a: `Yes. The pilot is ${PILOT} for one role, once per company. It is a paid evaluation, not a free trial.`,
     },
   ],
-  related: [LINK_PRICING, LINK_PILOT, LINK_HOW, LINK_HOSPITALITY, LINK_HEALTHCARE],
+  related: [LINK_TAAS, LINK_PRICING, LINK_PILOT, LINK_HOW, LINK_HOSPITALITY, LINK_HEALTHCARE],
 };
 
 export const MONEY_PAGES: MoneyPageContent[] = [

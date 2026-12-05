@@ -3,5 +3,7 @@
  "meta": {
   "author": "TaaSFlow Editorial Team"
  },
- "markdown": ""
+ "markdown": "",
+ "status": "draft",
+ "statusNote": "Never published (empty). Its query is served by /blog/interview-scorecard-template (see src/content/blog-redirects.ts); the old URL 301-redirects there. File kept for history."
 }

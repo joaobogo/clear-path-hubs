@@ -74,6 +74,8 @@ export const STATIC_PATHS = [
   "/ai-recruiting-agency",
   "/recruiting-as-a-service",
   "/candidate-join",
+  "/talent-as-a-service",
+  "/about/john-kasprzak",
 ] as const;
 
 /**
@@ -170,8 +172,7 @@ export function collectSitemapEntries(): SitemapEntry[] {
   return SITEMAP_CHILDREN.flatMap((c) => collectSitemapEntriesByGroup(c.group));
 }
 
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function buildUrlsetXml(entries: SitemapEntry[]): string {
   const urls = entries.map((e) =>
@@ -208,7 +209,9 @@ export const DYNAMIC_SITEMAP_CHILDREN: ReadonlyArray<{ path: string }> = [
  * carries the newest real date of a dynamic child, keyed by its path, when
  * the caller could read one; without it the child is listed with no lastmod.
  */
-export function buildSitemapXml(dynamicLastmod: Readonly<Record<string, string | undefined>> = {}): string {
+export function buildSitemapXml(
+  dynamicLastmod: Readonly<Record<string, string | undefined>> = {},
+): string {
   const dynamic = DYNAMIC_SITEMAP_CHILDREN.map((c) => {
     const last = toLastmod(dynamicLastmod[c.path]);
     return [

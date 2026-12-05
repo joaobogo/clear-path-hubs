@@ -37,4 +37,3 @@ export function isIndexableIndustrySlug(slug: string): boolean {
 
 /** Value for the robots meta tag on a non-indexable industry page. */
 export const INDUSTRY_NOINDEX_ROBOTS = "noindex, follow" as const;
-

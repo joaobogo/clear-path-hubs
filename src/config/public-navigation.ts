@@ -3,7 +3,6 @@ import { PRICE_PILOT_USD } from "@/config/pricing-core";
 import { OFFER_CATEGORY, WHO_RUNS_THE_SEARCH_SHORT } from "@/config/offer-facts";
 import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
 
-
 /**
  * TaaSFlow Public Navigation — Single Source of Truth
  * ---------------------------------------------------
@@ -21,7 +20,6 @@ export type NavLink = {
   hidden?: boolean;
   external?: boolean;
 };
-
 
 export type NavGroup = {
   label: string;
@@ -49,8 +47,8 @@ export const MESSAGE_CTA: NavLink = {
 };
 
 export const SECONDARY_CTAS: NavLink[] = [
-  { to: "/jobs",           label: "Browse jobs" },
-  { to: "/login",          label: "Sign in" },
+  { to: "/jobs", label: "Browse jobs" },
+  { to: "/login", label: "Sign in" },
 ];
 
 /** Candidate entry point rendered in the site header on employer pages, so a
@@ -85,9 +83,7 @@ const CANDIDATE_PATH_PREFIXES = [
 ];
 
 export function isCandidateJourneyPath(pathname: string): boolean {
-  return CANDIDATE_PATH_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  return CANDIDATE_PATH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 /* -------------------------------------------------------------- Primary nav (ordered) */
@@ -127,6 +123,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
     label: "Product",
     links: [
       { to: "/how-it-works", label: "How a role runs" },
+      { to: "/talent-as-a-service", label: "Talent as a service" },
       { to: "/agents", label: "Agents" },
       { to: "/industries", label: "Industries" },
       { to: "/integrations", label: "Integrations" },
@@ -154,6 +151,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
       { to: "/about", label: "About" },
       { to: "/solutions", label: "Who we are for" },
       { to: "/resources", label: "Resources" },
+      { to: "/blog/interview-scorecard-template", label: "Interview scorecard template" },
       { to: "/blog", label: "Blog" },
       { to: "/faq", label: "FAQ" },
     ],
@@ -176,8 +174,7 @@ export const FOOTER_GROUPS: NavGroup[] = [
   },
 ];
 
-export const FOOTER_DESCRIPTION =
-  `TaaSFlow is a ${OFFER_CATEGORY.toLowerCase()}. ${WHO_RUNS_THE_SEARCH_SHORT} Start with one role for $${PRICE_PILOT_USD}.`;
+export const FOOTER_DESCRIPTION = `TaaSFlow is a ${OFFER_CATEGORY.toLowerCase()}. ${WHO_RUNS_THE_SEARCH_SHORT} Start with one role for $${PRICE_PILOT_USD}.`;
 
 /**
  * Company channels only. These feed the Organization `sameAs` in __root.tsx, so a
@@ -194,7 +191,9 @@ export const SOCIAL_LINKS = [
 /** Utility: flat list of all rendered hrefs for QA / crawling. */
 export function allNavHrefs(): string[] {
   const out = new Set<string>();
-  const push = (l: NavLink) => { if (!l.hidden) out.add(l.to); };
+  const push = (l: NavLink) => {
+    if (!l.hidden) out.add(l.to);
+  };
   PRIMARY_ITEMS.forEach((i) => {
     if (i.kind === "link") out.add(i.to);
     else i.links.forEach(push);
