@@ -227,3 +227,38 @@
 @media (prefers-reduced-motion: reduce) {
   [data-run-reveal] .ledger-rule { transform: none !important; animation: none !important; }
 }
+
+/* ============================================================
+   Phase 4: templates
+   ============================================================ */
+
+/* Security: each control's check draws just after its row arrives. */
+[data-run-reveal="in"] .trust-check path {
+  animation-delay: calc(var(--line-i, 0) * 90ms + 260ms);
+}
+
+/* Enterprise: a stakeholder panel slides in when the visitor switches to it. */
+.stakeholder-panel-in {
+  animation: taas-feed 320ms var(--taas-ease-standard) both;
+}
+
+/* Changelog: the timeline rule draws down as the releases arrive. */
+[data-run-reveal="waiting"] .timeline-rule { transform: scaleY(0); }
+[data-run-reveal="in"] .timeline-rule {
+  transform-origin: top;
+  animation: rf-grow-y 1100ms var(--ease) both;
+}
+@keyframes rf-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* Contact: the booking calendar's loading placeholder pulses softly. */
+.booking-skeleton {
+  background: color-mix(in oklab, var(--brand-navy) 7%, transparent);
+  animation: booking-pulse 1.6s ease-in-out infinite;
+}
+@keyframes booking-pulse { 50% { opacity: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stakeholder-panel-in { animation: none !important; }
+  [data-run-reveal] .timeline-rule { transform: none !important; animation: none !important; }
+  .booking-skeleton { animation: none !important; }
+}

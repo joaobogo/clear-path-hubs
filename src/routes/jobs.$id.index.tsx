@@ -13,7 +13,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { VideoPromptQuote } from "@/components/candidate/video-prompt-quote";
-import { parseJobDescription, jobDescriptionSummary, isMetaHeaderLine } from "@/lib/marketing/job-description";
+import {
+  parseJobDescription,
+  jobDescriptionSummary,
+  isMetaHeaderLine,
+} from "@/lib/marketing/job-description";
 import { InlineFormattedText } from "@/components/ui/inline-formatted-text";
 import {
   NOT_SPECIFIED,
@@ -21,11 +25,7 @@ import {
   resolveWorkArrangement,
   type PublicJobFacts,
 } from "@/lib/jobs/public-facts";
-import {
-  APPLY_STEPS,
-  EFFORT_DEFAULT,
-  applyEffortTimeClause,
-} from "@/lib/jobs/apply-effort";
+import { APPLY_STEPS, EFFORT_DEFAULT, applyEffortTimeClause } from "@/lib/jobs/apply-effort";
 
 import {
   ArrowLeft,
@@ -39,8 +39,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-
-
 
 export const Route = createFileRoute("/jobs/$id/")({
   loader: async ({ context, params }) => {
@@ -81,10 +79,7 @@ export const Route = createFileRoute("/jobs/$id/")({
   head: ({ loaderData }) => {
     if (!loaderData) {
       return {
-        meta: [
-          { title: "Role not available — TaaSFlow" },
-          { name: "robots", content: "noindex" },
-        ],
+        meta: [{ title: "Role not available — TaaSFlow" }, { name: "robots", content: "noindex" }],
       };
     }
     if (loaderData.closed) {
@@ -166,8 +161,8 @@ export const Route = createFileRoute("/jobs/$id/")({
       <div className="mx-auto max-w-2xl px-4 py-20 text-center">
         <h1 className="text-2xl font-semibold">We couldn't find that role</h1>
         <p className="mt-3 text-muted-foreground">
-          The link may be wrong or the listing may have been removed. The job board has every
-          role that's open right now.
+          The link may be wrong or the listing may have been removed. The job board has every role
+          that's open right now.
         </p>
         <div className="mt-6">
           <Button asChild>
@@ -192,7 +187,12 @@ function ClosedRole({
   alternatives,
 }: {
   closure: { title: string; status: string; organization_name: string };
-  alternatives: Array<{ id: string; title: string; organization_name: string; location: string | null }>;
+  alternatives: Array<{
+    id: string;
+    title: string;
+    organization_name: string;
+    location: string | null;
+  }>;
 }) {
   return (
     <SiteShell>
@@ -204,17 +204,14 @@ function ClosedRole({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           All open roles
         </Link>
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance">
-          {closure.title}
-        </h1>
+        <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance">{closure.title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{closure.organization_name}</p>
         <div
           className="mt-6 rounded-xl border bg-muted/30 p-5 text-[0.95rem] leading-relaxed"
           role="status"
         >
-          {CLOSED_COPY[closure.status] ?? CLOSED_COPY.closed}{" "}
-          If you already applied, your application is still tracked — you can check its status
-          any time.
+          {CLOSED_COPY[closure.status] ?? CLOSED_COPY.closed} If you already applied, your
+          application is still tracked — you can check its status any time.
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button asChild>
@@ -251,14 +248,12 @@ function ClosedRole({
   );
 }
 
-
 function labelWorkModel(m: string | null) {
   return m === "remote" ? "Remote" : m === "hybrid" ? "Hybrid" : m === "onsite" ? "Onsite" : null;
 }
 function labelEmployment(e: string | null) {
   return e ? e.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null;
 }
-
 
 /**
  * The seven deciding facts, in a fixed order, directly under the title.
@@ -278,7 +273,10 @@ function FactsBlock({ facts }: { facts: PublicJobFacts }) {
   return (
     <section aria-labelledby="job-facts" className="border-b bg-card">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-        <h2 id="job-facts" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2
+          id="job-facts"
+          className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        >
           The deciding facts
         </h2>
         {/* Label over value at every width — a two-column row truncates the
@@ -355,11 +353,6 @@ function JobDetailPending() {
   );
 }
 
-
-
-
-
-
 function BulletList({ items }: { items: string[] }) {
   return (
     <ul className="mt-3 space-y-2">
@@ -387,9 +380,7 @@ function JobDetail() {
     track("job_viewed", { position_id: id, device: deviceBucket(window.innerWidth) });
   }, [id]);
   if (loaderData.closed) {
-    return (
-      <ClosedRole closure={loaderData.closed} alternatives={loaderData.alternatives ?? []} />
-    );
+    return <ClosedRole closure={loaderData.closed} alternatives={loaderData.alternatives ?? []} />;
   }
   const pos = fetched;
   if (!pos) return null;
@@ -397,7 +388,11 @@ function JobDetail() {
   // A pasted description often repeats the role title, or an "About the role"
   // heading, at the top. The page already prints both, so those duplicates are
   // dropped from the first two blocks.
-  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const norm = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
   const introParagraphs = new Set(
     (pos.company_intro ?? "")
       .split(/\n\s*\n/)
@@ -455,7 +450,9 @@ function JobDetail() {
   const applyButton = pos.accepting_applications ? (
     <div className="w-full sm:w-auto">
       <Button asChild size="lg" className="w-full sm:w-auto">
-        <Link to="/jobs/$id/apply" params={{ id: pos.id }}>Apply for this role</Link>
+        <Link to="/jobs/$id/apply" params={{ id: pos.id }}>
+          Apply for this role
+        </Link>
       </Button>
     </div>
   ) : (
@@ -463,7 +460,6 @@ function JobDetail() {
       Applications paused
     </Button>
   );
-
 
   return (
     <SiteShell>
@@ -508,7 +504,6 @@ function JobDetail() {
           candidate needs to decide whether to spend the next three minutes. */}
       <FactsBlock facts={pos.facts} />
 
-
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         {!pos.accepting_applications && (
           <div className="mb-8 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
@@ -520,7 +515,6 @@ function JobDetail() {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* Main column: the description, rendered with real hierarchy. */}
           <div className="order-2 min-w-0 lg:order-1">
-
             {pos.company_intro ? (
               <section className="mb-8 rounded-xl border bg-muted/30 p-6">
                 <h2 className="text-xl font-semibold tracking-tight">About the company</h2>
@@ -535,10 +529,7 @@ function JobDetail() {
               <div className="mt-4 space-y-4">
                 {blocks.map((block, i) =>
                   block.kind === "heading" ? (
-                    <h3
-                      key={i}
-                      className="pt-4 text-base font-semibold tracking-tight first:pt-0"
-                    >
+                    <h3 key={i} className="pt-4 text-base font-semibold tracking-tight first:pt-0">
                       {block.text}
                     </h3>
                   ) : block.kind === "list" ? (
@@ -612,10 +603,10 @@ function JobDetail() {
                     pos.structured_screening
                       ? ", and answer about 10 quick questions."
                       : pos.questions.length > 0
-                      ? `, and answer ${pos.questions.length} short screening ${
-                          pos.questions.length === 1 ? "question" : "questions"
-                        }.`
-                      : "."
+                        ? `, and answer ${pos.questions.length} short screening ${
+                            pos.questions.length === 1 ? "question" : "questions"
+                          }.`
+                        : "."
                   }`,
                   "TaaSFlow reviewers verify your fit against the role's requirements and preferred qualifications.",
                   pos.hide_response_times
@@ -659,8 +650,8 @@ function JobDetail() {
                   </dt>
                   <dd className="mt-1 text-[0.95rem] text-foreground/90">
                     TaaSFlow reviewers first.{" "}
-                    {pos.confidential ? "The employer" : pos.organization_name} sees it only if
-                    you are shortlisted for this role.
+                    {pos.confidential ? "The employer" : pos.organization_name} sees it only if you
+                    are shortlisted for this role.
                   </dd>
                 </div>
                 <div>
@@ -668,18 +659,34 @@ function JobDetail() {
                     Tracking it
                   </dt>
                   <dd className="mt-1 text-[0.95rem] text-foreground/90">
-                    Every stage is visible in your application tracker, with the next step
-                    named.
+                    Every stage is visible in your application tracker, with the next step named.
                   </dd>
                 </div>
               </dl>
             </section>
 
+            {/* Phones: the apply action stays in reach while reading the role.
+                It sticks to the bottom of the screen until the end of the
+                description, where the full buttons take over. */}
+            {pos.accepting_applications && (
+              <div className="sticky bottom-3 z-20 mt-10 lg:hidden">
+                <Link
+                  to="/jobs/$id/apply"
+                  params={{ id: pos.id }}
+                  className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-primary px-5 py-3 text-primary-foreground shadow-lg"
+                >
+                  <span className="min-w-0 truncate text-sm">{pos.title}</span>
+                  <span className="shrink-0 text-sm font-semibold">Apply</span>
+                </Link>
+              </div>
+            )}
 
             <div className="mt-12 flex flex-wrap gap-3 border-t pt-8">
               {pos.accepting_applications && (
                 <Button asChild size="lg">
-                  <Link to="/jobs/$id/apply" params={{ id: pos.id }}>Apply now</Link>
+                  <Link to="/jobs/$id/apply" params={{ id: pos.id }}>
+                    Apply now
+                  </Link>
                 </Button>
               )}
               <Button asChild variant="outline" size="lg">
@@ -692,7 +699,6 @@ function JobDetail() {
               now live in the fixed block under the title, so they are not
               repeated here. */}
           <aside className="order-1 lg:sticky lg:top-24 lg:order-2 lg:self-start">
-
             <div className="rounded-xl border bg-card p-6 shadow-sm">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                 Apply to this role
@@ -715,7 +721,9 @@ function JobDetail() {
                         : pos.work_arrangement_label === null && pos.work_model
                           ? ` · ${resolveWorkArrangement(pos.work_model, pos.onsite_days, pos.description, pos.work_arrangement_statement)}`
                           : ""}
-                      {pos.openings && pos.openings > 1 ? ` · ${pos.openings} openings` : " · 1 opening"}
+                      {pos.openings && pos.openings > 1
+                        ? ` · ${pos.openings} openings`
+                        : " · 1 opening"}
                     </Badge>
                   </div>
                 </div>
@@ -745,4 +753,3 @@ function JobDetail() {
     </SiteShell>
   );
 }
-

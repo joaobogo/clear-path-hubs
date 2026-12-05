@@ -1,6 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { faqScript, marketingHead } from "@/lib/marketing/head";
-import { SiteShell, PublicPage, PublicSection, CtaSection } from "@/components/marketing/site-shell";
+import {
+  SiteShell,
+  PublicPage,
+  PublicSection,
+  CtaSection,
+} from "@/components/marketing/site-shell";
 import { EditorialHero } from "@/components/marketing/editorial-hero";
 import securityHero from "@/assets/page-security-hero.jpg";
 import {
@@ -10,16 +15,27 @@ import {
   NO_HIPAA_CERTIFICATION_NOTE,
   type TrustSection,
 } from "@/config/trust-center";
-import { COMPLIANCE_NOTE, HUMAN_OVERSIGHT_NOTE, RECORDS_NOTE, ATS_NOTE } from "@/config/offer-facts";
+import {
+  COMPLIANCE_NOTE,
+  HUMAN_OVERSIGHT_NOTE,
+  RECORDS_NOTE,
+  ATS_NOTE,
+} from "@/config/offer-facts";
+import { useRevealOnView } from "@/lib/motion/use-motion";
 import { ShieldCheck, FileText, Clock, ExternalLink, Mail, CircleDot } from "lucide-react";
 
 export const Route = createFileRoute("/security")({
   head: () =>
-    marketingHead(undefined, "/security", {
-      title: "Security and Trust | TaaSFlow",
-      description:
-        "Security and privacy information for TaaSFlow with dates and sources: tenant isolation, access controls, retention, audit coverage, subprocessors, your records and how scoring works.",
-    }, { scripts: [faqScript(FAQ)] }),
+    marketingHead(
+      undefined,
+      "/security",
+      {
+        title: "Security and Trust | TaaSFlow",
+        description:
+          "Security and privacy information for TaaSFlow with dates and sources: tenant isolation, access controls, retention, audit coverage, subprocessors, your records and how scoring works.",
+      },
+      { scripts: [faqScript(FAQ)] },
+    ),
   component: TrustCenterPage,
 });
 
@@ -94,6 +110,60 @@ function StateBadge({ state }: { state: TrustSection["state"] }) {
   );
 }
 
+/**
+ * One control per row. In a documented section each control gets a check
+ * that draws the first time the list scrolls into view; a section whose
+ * policy is still in preparation keeps the plain rule, so a check never
+ * claims more than the badge does.
+ */
+function TrustClaims({ section }: { section: TrustSection }) {
+  const { ref, state } = useRevealOnView<HTMLUListElement>({ threshold: 0.3, settleMs: 1800 });
+  const documented = section.state === "documented";
+  return (
+    <ul ref={ref} data-run-reveal={state} className="mt-6 space-y-4">
+      {section.claims.map((claim, i) => (
+        <li
+          key={claim.text}
+          style={{ ["--line-i" as string]: i }}
+          className={
+            documented
+              ? "reveal-item grid grid-cols-[20px_minmax(0,1fr)] gap-3"
+              : "border-l-2 border-[color:var(--brand-navy)]/15 pl-4"
+          }
+        >
+          {documented ? (
+            <span className="mt-1 inline-flex size-5 items-center justify-center rounded-full bg-[color:var(--blue-50)] text-[color:var(--blue-600)]">
+              <svg
+                className="signed-check trust-check"
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden
+              >
+                <path
+                  d="M3.5 8.5l3 3L12.5 5"
+                  pathLength={1}
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          ) : null}
+          <div>
+            <p className="text-[15px] leading-relaxed">{claim.text}</p>
+            <p className="mt-1.5 text-xs uppercase tracking-[0.08em] text-[color:var(--brand-navy)]/70">
+              {SOURCE_LABEL[claim.source]} · {claim.reference}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TrustCenterPage() {
   return (
     <SiteShell>
@@ -122,12 +192,14 @@ function TrustCenterPage() {
           </Link>
           .
         </p>
-
       </EditorialHero>
 
       <PublicSection className="!py-0">
         <PublicPage>
-          <nav aria-label="Security and trust sections" className="border-y border-[color:var(--brand-navy)]/10 py-6">
+          <nav
+            aria-label="Security and trust sections"
+            className="border-y border-[color:var(--brand-navy)]/10 py-6"
+          >
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               {TRUST_SECTIONS.map((s) => (
                 <li key={s.id}>
@@ -182,16 +254,7 @@ function TrustCenterPage() {
               </div>
               <p className="mt-3 max-w-2xl text-[color:var(--brand-navy)]/70">{section.summary}</p>
 
-              <ul className="mt-6 space-y-4">
-                {section.claims.map((claim) => (
-                  <li key={claim.text} className="border-l-2 border-[color:var(--brand-navy)]/15 pl-4">
-                    <p className="text-[15px] leading-relaxed">{claim.text}</p>
-                    <p className="mt-1.5 text-xs uppercase tracking-[0.08em] text-[color:var(--brand-navy)]/70">
-                      {SOURCE_LABEL[claim.source]} · {claim.reference}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <TrustClaims section={section} />
 
               {section.note && (
                 <p className="mt-6 rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4 text-sm text-[color:var(--brand-navy)]/70">
@@ -226,7 +289,10 @@ function TrustCenterPage() {
             <p className="mt-3 max-w-2xl text-[color:var(--brand-navy)]/70">{RECORDS_NOTE}</p>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {CLIENT_KEEPS.map((c) => (
-                <li key={c} className="border-l-2 border-[color:var(--brand-navy)]/15 pl-4 text-[15px] leading-relaxed">
+                <li
+                  key={c}
+                  className="border-l-2 border-[color:var(--brand-navy)]/15 pl-4 text-[15px] leading-relaxed"
+                >
                   {c}
                 </li>
               ))}
@@ -241,7 +307,8 @@ function TrustCenterPage() {
               How scoring works
             </h2>
             <p className="mt-3 max-w-2xl text-[color:var(--brand-navy)]/70">
-              Scores support a person's decision; they do not make it. For the full walk-through, see{" "}
+              Scores support a person's decision; they do not make it. For the full walk-through,
+              see{" "}
               <Link to="/how-it-works" hash="scoring" className="underline underline-offset-4">
                 how candidates are scored
               </Link>{" "}
@@ -254,7 +321,9 @@ function TrustCenterPage() {
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {SCORING_LINES.map((l) => (
                 <div key={l.title} className="rounded-xl bg-[color:var(--brand-navy)]/[0.04] p-4">
-                  <h3 className="text-sm font-semibold text-[color:var(--brand-navy)]">{l.title}</h3>
+                  <h3 className="text-sm font-semibold text-[color:var(--brand-navy)]">
+                    {l.title}
+                  </h3>
                   <p className="mt-2 text-sm text-[color:var(--brand-navy)]/70">{l.body}</p>
                 </div>
               ))}
