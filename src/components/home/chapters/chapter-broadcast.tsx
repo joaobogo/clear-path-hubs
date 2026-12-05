@@ -73,11 +73,16 @@ export function ChapterBroadcast({ role }: { role: string }) {
       title="Two hours later, the whole market knows."
       lead={`${offer.agents} agents write the outreach, launch the campaigns and work the network in parallel, and watch for people showing intent to move. One rubric governs every channel.`}
     >
-      <div ref={ref} className="grid gap-10 lg:grid-cols-[260px_minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-0">
+      <div
+        ref={ref}
+        className="grid gap-10 lg:grid-cols-[260px_minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-0"
+      >
         <div className="rounded-[var(--r-2)] bg-white p-5 text-[color:var(--ink)] lg:mt-[203px]">
           <p className="narrow text-[13px] font-medium text-[color:var(--faint)]">Role card</p>
           <p className="mt-1 text-xl font-semibold">{role}</p>
-          <p className="mt-2 text-sm text-[color:var(--slate)]">Rubric locked · outreach written · {offer.channels} channels</p>
+          <p className="mt-2 text-sm text-[color:var(--slate)]">
+            Rubric locked · outreach written · {offer.channels} channels
+          </p>
         </div>
 
         <svg
@@ -106,19 +111,38 @@ export function ChapterBroadcast({ role }: { role: string }) {
         </svg>
 
         <div className="lg:pl-10">
-          <ul className="flex flex-col" aria-label={`${offer.channels} channels, ${named.length} named`}>
-            {named.map((c) => (
-              <li key={c} className="flex h-[22px] items-center text-[15px] text-[color:var(--text)]">
+          {/* Names dim only while the fan waits below the fold, then light with their lines. */}
+          <ul
+            className={cn(
+              "run-channels flex flex-col",
+              !inView && !reduced && shown === 0 && "is-waiting",
+            )}
+            aria-label={`${offer.channels} channels, ${named.length} named`}
+          >
+            {named.map((c, i) => (
+              <li
+                key={c}
+                style={{ ["--i" as string]: i }}
+                className="flex h-[22px] items-center text-[15px] text-[color:var(--text)]"
+              >
                 {c}
               </li>
             ))}
-            <li className="flex h-[22px] items-center text-[15px] text-[color:var(--text-3)]">
+            <li
+              style={{ ["--i" as string]: named.length }}
+              className="flex h-[22px] items-center text-[15px] text-[color:var(--text-3)]"
+            >
               and {unnamed} more
             </li>
           </ul>
           <div className="mt-8 border-t border-[color:var(--line-2)] pt-4">
-            <p className="narrow text-[13px] font-medium text-[color:var(--text-3)]">Reached by Day 0, 23:59 · example run</p>
-            <p className="wide num mt-1 text-[52px] font-semibold leading-none text-[color:var(--text)]" aria-live="off">
+            <p className="narrow text-[13px] font-medium text-[color:var(--text-3)]">
+              Reached by Day 0, 23:59 · example run
+            </p>
+            <p
+              className="wide num mt-1 text-[52px] font-semibold leading-none text-[color:var(--text)]"
+              aria-live="off"
+            >
               {nf.format(shown)}
             </p>
             <p className="sr-only">{nf.format(REACHED)} people reached</p>

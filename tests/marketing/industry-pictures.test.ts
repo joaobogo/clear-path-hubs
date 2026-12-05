@@ -7,24 +7,25 @@ describe("Industry pictures", () => {
   it("offers accessible homepage evidence and controllable line motion", () => {
     const hero = readFileSync("src/components/home/run-hero.tsx", "utf8");
     expect(hero).toContain('aria-label="Replay line animation"');
-    expect(hero).toContain('"Pause line animation"');
-    expect(hero).toContain('aria-pressed={selectedRef === c.ref}');
-    expect(hero).toContain('selected?.results.licence.evidence');
+    // One pause button holds the line field and the languages marquee.
+    expect(hero).toContain('"Pause animations"');
+    expect(hero).toContain("aria-pressed={selectedRef === c.ref}");
+    expect(hero).toContain("selected?.results.licence.evidence");
     expect(hero).toContain('aria-live="polite"');
     expect(hero).not.toContain("bg-white/");
     const field = readFileSync("src/components/signature/convergence-field.tsx", "utf8");
     expect(field).toContain('document.addEventListener("visibilitychange", resume)');
-    expect(field).toContain('visibility.disconnect()');
-    expect(field).toContain('reduced || paused');
-    expect(field).toContain('ctx.drawImage(still, 0, 0, w, h)');
-    expect(field).toContain('if (Math.round(rect.width) === w');
+    expect(field).toContain("visibility.disconnect()");
+    expect(field).toContain("reduced || paused");
+    expect(field).toContain("ctx.drawImage(still, 0, 0, w, h)");
+    expect(field).toContain("if (Math.round(rect.width) === w");
   });
   it("illustrates homepage sectors and keeps recurring package prices monthly", () => {
     const proof = readFileSync("src/components/home/chapters/chapter-proof.tsx", "utf8");
     expect(proof).toContain("getIndustryHeroImage(SECTOR_IMAGES[r.sector]");
     expect(proof).toContain("<HeroPicture");
     const pricing = readFileSync("src/routes/pricing.tsx", "utf8");
-    expect(pricing).toContain('subscriptionTotalsUsd(capacity)?.monthly ?? totalUsd');
+    expect(pricing).toContain("subscriptionTotalsUsd(capacity)?.monthly ?? totalUsd");
   });
   it("prioritizes takeaways while keeping full examples accessible", () => {
     const examples = readFileSync("src/routes/case-studies.tsx", "utf8");
@@ -99,7 +100,12 @@ describe("Industry pictures", () => {
 
   it("puts sector photographs before diagram-led hero copy", () => {
     const source = readFileSync("src/components/marketing/industry-page.tsx", "utf8");
-    for (const name of ["HeroSystemsCapability", "HeroRiskJudgment", "HeroOperationsDelivery", "HeroExpertiseGrowth"]) {
+    for (const name of [
+      "HeroSystemsCapability",
+      "HeroRiskJudgment",
+      "HeroOperationsDelivery",
+      "HeroExpertiseGrowth",
+    ]) {
       const body = source.slice(source.indexOf(`function ${name}(`));
       expect(body.indexOf("<HeroImageBand")).toBeLessThan(body.indexOf("{entry.eyebrow}"));
     }
@@ -107,10 +113,11 @@ describe("Industry pictures", () => {
   });
 
   it("adds meaningful photographs without replacing conversion controls", () => {
-    for (const [file, control] of [
-      ["src/components/home/chapters/chapter-signoff.tsx", "<DecisionCell"],
-      ["src/routes/pilot.tsx", "<EmployerInquiryForm"],
-    ]) {
+    // The sign-off chapter shows the signed product card instead of a photo.
+    const signOff = readFileSync("src/components/home/chapters/chapter-signoff.tsx", "utf8");
+    expect(signOff).toContain("<SignedOffCard");
+    expect(signOff).toContain("<DecisionCell");
+    for (const [file, control] of [["src/routes/pilot.tsx", "<EmployerInquiryForm"]]) {
       const source = readFileSync(file, "utf8");
       expect(source).toContain("<PagePhotograph");
       expect(source).toContain(control);
@@ -123,12 +130,16 @@ describe("Industry pictures", () => {
   });
   it("integrates buying-page imagery without delaying pricing controls", () => {
     const pricing = readFileSync("src/routes/pricing.tsx", "utf8");
-    expect(pricing.indexOf('aria-label="Pricing tiers"')).toBeLessThan(pricing.indexOf("<PhotoBand"));
+    expect(pricing.indexOf('aria-label="Pricing tiers"')).toBeLessThan(
+      pricing.indexOf("<PhotoBand"),
+    );
     const money = readFileSync("src/components/marketing/money-page.tsx", "utf8");
     expect(money).toContain("BUYER_PAGE_PHOTOGRAPHS[page.slug]");
     expect(money).toContain("<EditorialCover");
     expect(money).toContain("{page.directAnswer}");
-    expect(readFileSync("src/components/home/run-hero.tsx", "utf8")).not.toContain("<PagePhotograph");
+    expect(readFileSync("src/components/home/run-hero.tsx", "utf8")).not.toContain(
+      "<PagePhotograph",
+    );
   });
   it("keeps photography visible with reduced motion and captions below images on mobile", () => {
     const css = readFileSync("src/styles/run.css", "utf8");

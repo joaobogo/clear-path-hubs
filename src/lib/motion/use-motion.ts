@@ -129,3 +129,84 @@ export function useCountUp(value: number, ms = 420): number {
 export function staggerStyle(index: number, cap = 5): React.CSSProperties {
   return { ["--motion-i" as string]: String(Math.min(index, cap)) };
 }
+
+/**
+ * Reveal-on-view state for marketing sections.
+ *
+ *  - "static": the final frame. Server render, no script, reduced motion, or
+ *    the element was already on screen when the page loaded (nothing that a
+ *    visitor has read is ever hidden again).
+ *  - "waiting": below the fold after load; CSS may hold the start frame.
+ *  - "in": the element has just entered the viewport; CSS plays once, then
+ *    the state settles back to "static" after `settleMs`.
+ */
+export type RevealState = "static" | "waiting" | "in";
+
+export function useRevealOnView<T extends Element>({
+  threshold = 0.3,
+  settleMs = 1600,
+}: { threshold?: number; settleMs?: number } = {}) {
+  const ref = useRef<T>(null);
+  const reduced = usePrefersReducedMotion();
+  const [state, setState] = useState<RevealState>("static");
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduced || typeof IntersectionObserver === "undefined") {
+      setState("static");
+      return;
+    }
+    const box = el.getBoundingClientRect();
+    if (box.top < window.innerHeight && box.bottom > 0) return;
+    setState("waiting");
+    let settle = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        setState("in");
+        settle = window.setTimeout(() => setState("static"), settleMs);
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(settle);
+    };
+  }, [reduced, threshold, settleMs]);
+
+  return { ref, state };
+}
+
+/**
+ * A figure that counts up once, from zero, the first time it scrolls into
+ * view. The true value is rendered first and stays whenever the element is
+ * already visible, motion is reduced, or scripts never run.
+ */
+export function useCountUpOnView<T extends Element>(value: number, ms = 800) {
+  const { ref, state } = useRevealOnView<T>({ threshold: 0.5, settleMs: ms + 100 });
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    if (state === "static") {
+      setDisplay(value);
+      return;
+    }
+    if (state === "waiting") {
+      setDisplay(0);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      setDisplay(t === 1 ? value : Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [state, value, ms]);
+
+  return { ref, display, state };
+}
