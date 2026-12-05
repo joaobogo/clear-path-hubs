@@ -38,25 +38,29 @@ import {
 
 export const Route = createFileRoute("/pricing")({
   head: () =>
-    marketingHead(undefined, "/pricing", {
-      title: `Recruiting Packages & ${PRICE_PILOT_DISPLAY} Pilot | TaaSFlow`,
-      description: `Your invoice before you sign: TaaSFlow recruiting packages by number of roles, paid once or monthly, and the ${PRICE_PILOT_DISPLAY} one-role pilot. No placement fee.`,
-    }, {
-      breadcrumbs: [
-        { name: "Home", path: "/" },
-        { name: "Pricing", path: "/pricing" },
-      ],
-      scripts: [
-        serviceScript({
-          name: "TaaSFlow recruiting packages",
-          description:
-            `${OFFER_CATEGORY}, sold as packages by number of positions: one-off (paid once) or as a subscription billed monthly. A ${PRICE_PILOT_DISPLAY} pilot covers one role, once per company. No placement fees.`,
-          path: "/pricing",
-          serviceType: "Recruiting",
-        }),
-        faqScript(ENTITLEMENT_POLICY.map((item) => ({ q: item.question, a: item.answer }))),
-      ],
-    }),
+    marketingHead(
+      undefined,
+      "/pricing",
+      {
+        title: `Recruiting Packages & ${PRICE_PILOT_DISPLAY} Pilot | TaaSFlow`,
+        description: `Your invoice before you sign: TaaSFlow recruiting packages by number of roles, paid once or monthly, and the ${PRICE_PILOT_DISPLAY} one-role pilot. No placement fee.`,
+      },
+      {
+        breadcrumbs: [
+          { name: "Home", path: "/" },
+          { name: "Pricing", path: "/pricing" },
+        ],
+        scripts: [
+          serviceScript({
+            name: "TaaSFlow recruiting packages",
+            description: `${OFFER_CATEGORY}, sold as packages by number of positions: one-off (paid once) or as a subscription billed monthly. A ${PRICE_PILOT_DISPLAY} pilot covers one role, once per company. No placement fees.`,
+            path: "/pricing",
+            serviceType: "Recruiting",
+          }),
+          faqScript(ENTITLEMENT_POLICY.map((item) => ({ q: item.question, a: item.answer }))),
+        ],
+      },
+    ),
   component: PricingPage,
 });
 
@@ -85,7 +89,12 @@ const TIER_BLURB: Record<string, string> = {
 };
 
 /** Monthly on a subscription, the package total when paid once. Pilot is always once. */
-function priceFor(id: string, capacity: number, totalUsd: number, billing: "once" | "monthly"): number {
+function priceFor(
+  id: string,
+  capacity: number,
+  totalUsd: number,
+  billing: "once" | "monthly",
+): number {
   if (id === "pilot" || billing === "once") return totalUsd;
   return subscriptionTotalsUsd(capacity)?.monthly ?? totalUsd;
 }
@@ -119,17 +128,41 @@ function PricingPage() {
           <p className="mt-4 max-w-[640px] text-lg leading-[1.45] text-[color:var(--slate)] sm:mt-6 sm:text-[21px]">
             Choose your hiring capacity. See your price before you start.
           </p>
-          <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm font-semibold text-[color:var(--ink)] sm:gap-x-8 lg:grid-cols-4" aria-label="Included in every package">
-            {["Your own ATS", "Sourcing agents", "Candidate outreach", "Recruiter-reviewed shortlists"].map((item) => (
-              <li key={item} className="border-l-2 border-primary pl-3">{item}</li>
+          <ul
+            className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm font-semibold text-[color:var(--ink)] sm:gap-x-8 lg:grid-cols-4"
+            aria-label="Included in every package"
+          >
+            {[
+              "Your own ATS",
+              "Sourcing agents",
+              "Candidate outreach",
+              "Recruiter-reviewed shortlists",
+            ].map((item) => (
+              <li key={item} className="border-l-2 border-primary pl-3">
+                {item}
+              </li>
             ))}
           </ul>
           <p className="mt-3 text-sm text-[color:var(--faint)]" data-testid="last-updated">
             {OFFER_LAST_UPDATED_LABEL}
           </p>
-          <nav aria-label="Pricing sections" className="mt-3 flex flex-wrap gap-x-6 gap-y-0 text-sm font-semibold text-[color:var(--blue-600)] sm:mt-6 sm:gap-y-2">
-            {[["packages", "Choose a package"], ["compare-costs", "Compare costs"], ["included", "What’s included"], ["terms", "Terms & questions"]].map(([id, label]) => (
-              <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</a>
+          <nav
+            aria-label="Pricing sections"
+            className="mt-3 flex flex-wrap gap-x-6 gap-y-0 text-sm font-semibold text-[color:var(--blue-600)] sm:mt-6 sm:gap-y-2"
+          >
+            {[
+              ["packages", "Choose a package"],
+              ["compare-costs", "Compare costs"],
+              ["included", "What’s included"],
+              ["terms", "Terms & questions"],
+            ].map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                {label}
+              </a>
             ))}
           </nav>
         </PublicPage>
@@ -139,7 +172,11 @@ function PricingPage() {
       <PublicSection id="packages" className="scroll-mt-24 pt-6 sm:pt-12 lg:pt-12">
         <PublicPage>
           <div className="flex flex-col items-center gap-3 text-center">
-            <div role="radiogroup" aria-label="Billing" className="inline-flex rounded-full border border-[color:var(--rule-2)] bg-[color:var(--background)] p-1">
+            <div
+              role="radiogroup"
+              aria-label="Billing"
+              className="inline-flex rounded-full border border-[color:var(--rule-2)] bg-[color:var(--background)] p-1"
+            >
               {(
                 [
                   ["monthly", "Subscription"],
@@ -164,7 +201,9 @@ function PricingPage() {
               ))}
             </div>
             <p className="text-sm text-[color:var(--slate)]">
-              {billing === "monthly" ? "Billed monthly. Cancel any month. Pay a year up front and save 10%." : "Pay once for the whole package."}
+              {billing === "monthly"
+                ? "Billed monthly. Cancel any month. Pay a year up front and save 10%."
+                : "Pay once for the whole package."}
             </p>
           </div>
 
@@ -177,24 +216,44 @@ function PricingPage() {
                 <li
                   key={p.id}
                   className={
-                    "flex flex-col rounded-[var(--r-3)] border bg-[color:var(--background)] p-6 sm:p-7 " +
-                    (popular ? "border-[color:var(--blue-600)] ring-1 ring-[color:var(--blue-600)]" : "border-[color:var(--rule-2)]")
+                    "run-card flex flex-col p-6 sm:p-7 " +
+                    (popular
+                      ? "border-[color:var(--blue-600)] ring-1 ring-[color:var(--blue-600)]"
+                      : "border-[color:var(--rule-2)]")
                   }
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-semibold text-[color:var(--ink)]">{isPilotTier ? "Pilot" : p.capacityLabel}</h3>
+                    <h3 className="text-lg font-semibold text-[color:var(--ink)]">
+                      {isPilotTier ? "Pilot" : p.capacityLabel}
+                    </h3>
                     {popular ? (
-                      <span className="rounded-full bg-[color:var(--blue-600)] px-3 py-1 text-xs font-semibold text-[color:var(--white)]">Most popular</span>
+                      <span className="rounded-full bg-[color:var(--blue-600)] px-3 py-1 text-xs font-semibold text-[color:var(--white)]">
+                        Most popular
+                      </span>
                     ) : null}
                   </div>
                   <p className="mt-5 flex items-baseline gap-2">
-                    <span className="wide num text-[44px] font-semibold leading-none text-[color:var(--ink)]">{formatUsdExact(price)}</span>
-                    <span className="text-sm text-[color:var(--slate)]">{isPilotTier ? "one time" : billing === "monthly" ? "/ month" : "one total"}</span>
+                    <span className="wide num text-[44px] font-semibold leading-none text-[color:var(--ink)]">
+                      {formatUsdExact(price)}
+                    </span>
+                    <span className="text-sm text-[color:var(--slate)]">
+                      {isPilotTier ? "one time" : billing === "monthly" ? "/ month" : "one total"}
+                    </span>
                   </p>
                   <p className="mt-3 text-[15px] text-[color:var(--slate)]">{TIER_BLURB[p.id]}</p>
                   <ul className="mt-5 flex flex-col gap-2 text-[15px] text-[color:var(--ink)]">
-                    {[isPilotTier ? "1 role" : p.capacityLabel, "Ranked shortlist for every role", publicSeatsLine(p.id)].map((b) => (
-                      <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--blue-600)]" aria-hidden />{b}</li>
+                    {[
+                      isPilotTier ? "1 role" : p.capacityLabel,
+                      "Ranked shortlist for every role",
+                      publicSeatsLine(p.id),
+                    ].map((b) => (
+                      <li key={b} className="flex gap-2">
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--blue-600)]"
+                          aria-hidden
+                        />
+                        {b}
+                      </li>
                     ))}
                   </ul>
                   <div className="mt-auto pt-7">
@@ -216,17 +275,27 @@ function PricingPage() {
             <p className="text-sm font-semibold text-[color:var(--ink)]">Hiring more?</p>
             <ul className="mt-3 grid gap-3 sm:grid-cols-4" aria-label="Larger packages">
               {LARGER_TIERS.map((p) => (
-                <li key={p.id} className="flex items-baseline justify-between gap-2 sm:flex-col sm:items-start">
+                <li
+                  key={p.id}
+                  className="flex items-baseline justify-between gap-2 sm:flex-col sm:items-start"
+                >
                   <span className="text-sm text-[color:var(--slate)]">{p.capacityLabel}</span>
                   <span className="wide num text-lg font-semibold text-[color:var(--ink)]">
                     {formatUsdExact(priceFor(p.id, p.capacity, p.totalUsd, billing))}
-                    <span className="text-sm font-normal text-[color:var(--slate)]">{billing === "monthly" ? " / month" : ""}</span>
+                    <span className="text-sm font-normal text-[color:var(--slate)]">
+                      {billing === "monthly" ? " / month" : ""}
+                    </span>
                   </span>
                 </li>
               ))}
               <li className="flex items-baseline justify-between gap-2 sm:flex-col sm:items-start">
                 <span className="text-sm text-[color:var(--slate)]">{ABOVE_MAX_ROLES_LABEL}</span>
-                <Link to={CTA_ENTERPRISE.to} className="text-lg font-semibold text-[color:var(--blue-600)] underline underline-offset-4">Talk to us</Link>
+                <Link
+                  to={CTA_ENTERPRISE.to}
+                  className="text-lg font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+                >
+                  Talk to us
+                </Link>
               </li>
             </ul>
           </div>
@@ -288,7 +357,12 @@ function PricingPage() {
       </PublicSection>
 
       {/* Commercial terms: seven short answers */}
-      <PhotoBand image={pricingTeam} imageAlt="A hiring team comparing recruitment plans together in a bright workspace." eyebrow="Managed execution" caption="The platform and the people behind your search." />
+      <PhotoBand
+        image={pricingTeam}
+        imageAlt="A hiring team comparing recruitment plans together in a bright workspace."
+        eyebrow="Managed execution"
+        caption="The platform and the people behind your search."
+      />
       <PublicSection id="terms" className="scroll-mt-24">
         <PublicPage>
           <h2 className="max-w-[20ch] text-[32px] leading-[1.08] text-[color:var(--ink)] sm:text-[44px] sm:leading-[1.04]">
@@ -300,15 +374,34 @@ function PricingPage() {
           <div className="mt-8 divide-y divide-[color:var(--rule)] border-y border-[color:var(--rule)]">
             {ENTITLEMENT_POLICY.map((item) => (
               <details key={item.id} className="py-4">
-                <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-[color:var(--ink)]">{item.question}</summary>
-                <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[color:var(--slate)]">{item.answer}</p>
+                <summary className="min-h-11 cursor-pointer content-center text-base font-semibold text-[color:var(--ink)]">
+                  {item.question}
+                </summary>
+                <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[color:var(--slate)]">
+                  {item.answer}
+                </p>
               </details>
             ))}
           </div>
-          <p className="mt-6 text-sm text-[color:var(--slate)]">Still deciding? <Link to="/faq" className="font-semibold text-[color:var(--blue-600)] underline underline-offset-4">Browse all questions</Link> or <Link to="/compare" className="font-semibold text-[color:var(--blue-600)] underline underline-offset-4">compare recruiting models</Link>.</p>
+          <p className="mt-6 text-sm text-[color:var(--slate)]">
+            Still deciding?{" "}
+            <Link
+              to="/faq"
+              className="font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+            >
+              Browse all questions
+            </Link>{" "}
+            or{" "}
+            <Link
+              to="/compare"
+              className="font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+            >
+              compare recruiting models
+            </Link>
+            .
+          </p>
         </PublicPage>
       </PublicSection>
-
     </SiteShell>
   );
 }

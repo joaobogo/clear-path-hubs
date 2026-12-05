@@ -212,7 +212,7 @@
    * overflow-x on the inner container. */
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip; /* clip, not hidden: hidden makes html/body scroll containers and breaks the sticky header */
   }
 
   body {

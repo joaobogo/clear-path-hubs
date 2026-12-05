@@ -3,11 +3,7 @@ import { createFileRoute, Link, useNavigate, stripSearchParams } from "@tanstack
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { ArrowRight, Search, X } from "lucide-react";
-import {
-  SiteShell,
-  PublicPage,
-  PublicSection,
-} from "@/components/marketing/site-shell";
+import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
 import { marketingHead } from "@/lib/marketing/head";
 import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
 import {
@@ -63,8 +59,7 @@ type Tile = {
 const TILES: Tile[] = INDUSTRY_ENTRIES.map((entry) => {
   const cfg = getIndustryConfig(entry);
   const roleGroups =
-    entry.roleFamilies?.slice(0, 3).map((rf) => rf.name) ??
-    entry.roles.slice(0, 3);
+    entry.roleFamilies?.slice(0, 3).map((rf) => rf.name) ?? entry.roles.slice(0, 3);
   return {
     slug: entry.slug,
     publicSlug: cfg.publicSlug,
@@ -160,8 +155,8 @@ function IndustriesIndex() {
             Hiring intelligence, tuned to the realities of each industry.
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-[color:var(--brand-navy)]/80">
-            One recruiting model, with the role criteria, evidence and
-            boundaries described for each sector we recruit in.
+            One recruiting model, with the role criteria, evidence and boundaries described for each
+            sector we recruit in.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
@@ -276,10 +271,7 @@ function IndustriesIndex() {
               ? `Showing ${filtered.length} of ${TILES.length} industries`
               : `Showing ${filtered.length} ${FAMILY_LABEL[activeFamily]} ${filtered.length === 1 ? "industry" : "industries"}`}
           </h2>
-          <p
-            aria-live="polite"
-            className="mb-6 text-sm text-[color:var(--brand-navy)]/80"
-          >
+          <p aria-live="polite" className="mb-6 text-sm text-[color:var(--brand-navy)]/80">
             {activeFamily === "all"
               ? `${filtered.length} industries`
               : `${filtered.length} in ${FAMILY_LABEL[activeFamily]}`}
@@ -292,8 +284,8 @@ function IndustriesIndex() {
                 No industries match your search.
               </p>
               <p className="mt-2 text-sm text-[color:var(--brand-navy)]/80">
-                Try a broader query, clear filters, or contact us — we may serve
-                the vertical without a dedicated page yet.
+                Try a broader query, clear filters, or contact us — we may serve the vertical
+                without a dedicated page yet.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <button
@@ -337,10 +329,9 @@ function IndustriesIndex() {
                 How industry-specific evaluation works
               </h2>
               <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[color:var(--brand-navy)]/80">
-                Each industry page describes what matters in that sector: the
-                language on the CV, the credentials that gate the role and the
-                signals worth scoring. The scoring method itself is the same
-                across sectors, and you approve the criteria for your role.
+                Each industry page describes what matters in that sector: the language on the CV,
+                the credentials that gate the role and the signals worth scoring. The scoring method
+                itself is the same across sectors, and you approve the criteria for your role.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
@@ -360,10 +351,22 @@ function IndustriesIndex() {
             </div>
             <ol className="space-y-3">
               {[
-                { t: "Sector-specific rubric", b: "Signals, credentials and outcomes match the industry — not a one-size-fits-all checklist." },
-                { t: "Evidence quoted from the CV", b: "Every score point ties to a specific sentence pulled from the candidate's document." },
-                { t: "Reviewed before delivery", b: "A recruiter reviews every shortlist before you see it. You make every hiring decision." },
-                { t: "Same workflow across sectors", b: "One workspace, one intake, one commercial model — with content that adapts per industry." },
+                {
+                  t: "Sector-specific rubric",
+                  b: "Signals, credentials and outcomes match the industry — not a one-size-fits-all checklist.",
+                },
+                {
+                  t: "Evidence quoted from the CV",
+                  b: "Every score point ties to a specific sentence pulled from the candidate's document.",
+                },
+                {
+                  t: "Reviewed before delivery",
+                  b: "A recruiter reviews every shortlist before you see it. You make every hiring decision.",
+                },
+                {
+                  t: "Same workflow across sectors",
+                  b: "One workspace, one intake, one commercial model — with content that adapts per industry.",
+                },
               ].map((row, i) => (
                 <li
                   key={row.t}
@@ -373,12 +376,8 @@ function IndustriesIndex() {
                     0{i + 1}
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-[color:var(--brand-navy)]">
-                      {row.t}
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-[color:var(--brand-navy)]/80">
-                      {row.b}
-                    </p>
+                    <p className="text-sm font-semibold text-[color:var(--brand-navy)]">{row.t}</p>
+                    <p className="mt-0.5 text-[13px] text-[color:var(--brand-navy)]/80">{row.b}</p>
                   </div>
                 </li>
               ))}
@@ -401,8 +400,8 @@ function IndustriesIndex() {
                 We build custom rubrics for adjacent sectors.
               </h2>
               <p className="mt-3 text-[15px] text-[color:var(--brand-navy)]/80">
-                Tell us what you hire for. We'll confirm coverage, share a sample
-                rubric, and start a role if it's a fit.
+                Tell us what you hire for. We'll confirm coverage, share a sample rubric, and start
+                a role if it's a fit.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:items-end">
@@ -472,7 +471,7 @@ function IndustryCard({ tile }: { tile: Tile }) {
     <Link
       to="/industries/$slug"
       params={{ slug: tile.publicSlug }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-[color:var(--brand-navy)]/10 bg-[color:var(--taas-surface-card)] transition-colors hover:border-[color:var(--brand-ocean)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)]"
+      className="run-card group relative flex h-full flex-col overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)]"
       aria-label={`${tile.name} — ${tile.familyLabel}`}
     >
       {image ? (
@@ -526,4 +525,3 @@ function IndustryCard({ tile }: { tile: Tile }) {
 // small explainer if we ever want to render it — kept referenced so
 // consumers can lint on unused exports without breaking the API surface.
 export { FAMILY_TAGLINE as INDUSTRIES_FAMILY_TAGLINES };
-
