@@ -6,8 +6,6 @@
  * To publish one again, delete its slug here.
  */
 export const NOINDEX_BLOG_SLUGS: readonly string[] = [
-  // New post (SEO brief C1), held until John has reviewed it.
-  "interview-scorecard-template",
   "accounting-firm-recruitment-strategies",
   "ai-screening-ethics",
   "ambient-computing-workplace-transformation",

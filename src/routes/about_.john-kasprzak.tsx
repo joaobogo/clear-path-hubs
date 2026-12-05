@@ -6,7 +6,7 @@ import {
   PublicSection,
   SiteShell,
 } from "@/components/marketing/site-shell";
-import { noindexMarketingHead } from "@/lib/marketing/noindex-head";
+import { marketingHead } from "@/lib/marketing/head";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { DIRECT_CONTACTS, directContactMailto } from "@/config/direct-contact";
 import { BLOG_AUTHORS, JOHN_KASPRZAK_ID } from "@/content/blog-authors";
@@ -15,7 +15,7 @@ import { BLOG_AUTHORS, JOHN_KASPRZAK_ID } from "@/content/blog-authors";
 // Facts come from the leadership register on /about and the Flow Group
 // Ventures leadership page. Nothing here is a TaaSFlow client claim: brands
 // named are prior employers and programmes, with the disclaimer rendered below.
-// Held at noindex until John has reviewed it (SEO brief D1).
+// Author page (SEO brief D1). Indexed and in the sitemap since John approved it.
 
 const PATH = "/about/john-kasprzak";
 const AUTHOR = BLOG_AUTHORS[JOHN_KASPRZAK_ID]!;
@@ -67,7 +67,7 @@ const PRIOR_EXPERIENCE_DISCLAIMER =
 
 export const Route = createFileRoute("/about_/john-kasprzak")({
   head: () =>
-    noindexMarketingHead(
+    marketingHead(
       undefined,
       PATH,
       {

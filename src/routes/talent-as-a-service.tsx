@@ -11,7 +11,7 @@ import {
 import { TaasWorkflow } from "@/components/marketing/taas/taas-workflow";
 import { RunLinkButton } from "@/components/system/run-button";
 import { faqScript } from "@/lib/marketing/head";
-import { noindexMarketingHead } from "@/lib/marketing/noindex-head";
+import { marketingHead } from "@/lib/marketing/head";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { useRevealOnView } from "@/lib/motion/use-motion";
 import { BLOG_AUTHORS, JOHN_KASPRZAK_ID } from "@/content/blog-authors";
@@ -36,15 +36,14 @@ import {
   source,
 } from "@/content/talent-as-a-service";
 
-// Pillar page for "talent as a service" (SEO brief B1). Held at noindex until
-// John has reviewed it; on approval, move TAAS_PATH from NOINDEX_STATIC_PATHS
-// (indexability.ts) to STATIC_PATHS (index-config.ts).
+// Pillar page for "talent as a service" (SEO brief B1). Indexed and in the
+// sitemap (STATIC_PATHS in index-config.ts) since John approved it.
 
 const AUTHOR = BLOG_AUTHORS[JOHN_KASPRZAK_ID]!;
 
 export const Route = createFileRoute("/talent-as-a-service")({
   head: () =>
-    noindexMarketingHead(
+    marketingHead(
       undefined,
       TAAS_PATH,
       { title: TAAS_TITLE, description: TAAS_DESCRIPTION },
