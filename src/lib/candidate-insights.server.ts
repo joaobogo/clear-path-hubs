@@ -71,6 +71,7 @@ Non-negotiables:
 - Compare employment dates against the supplied assessment_date_utc, never a remembered current date. July 2025 is past when the assessment date is in October 2026.
 - The hiring organization is explicitly named in the input as "hiring_organization_name". You MUST use this name when referring to the employer.
 - NEVER name any company as the hiring entity other than "hiring_organization_name" — not the platform, not another client, not a company mentioned in the CV. Naming a different organisation as the employer is a data-contamination error, not a style issue.
+- When the input names a RECRUITING FIRM, that firm is recruiting on the hiring organization's behalf. It is NOT the employer: never describe the role, the expansion or the business as the recruiting firm's, and never describe what the recruiting firm does.
 - FIX THE POSSESSIVE: When referring to the hiring organization in a possessive context, use standard English grammar (e.g. "Northwind Talent's", not "Northwind Talent' technical").
 - Ground every strength, concern, and verdict in the CV. When you cite the CV, quote it verbatim (short, <=200 chars) in "cv_quote".
 - If the CV does not support a claim, mark the verdict "missing" or the support "no" or "unclear". Do NOT invent experience.
@@ -114,6 +115,10 @@ export interface InsightsInput {
     title: string;
     description?: string | null;
     hiring_organization_name: string;
+    /** Set when the client is a recruiting firm hiring for hiring_organization_name. */
+    recruiting_firm_name?: string | null;
+    /** Staff context about the hiring organization, e.g. "Snowflake's migration partner". */
+    hiring_organization_context?: string | null;
     requirements: Array<{ id: string; text: string; required: boolean }>;
   };
   screening: Array<{
@@ -125,8 +130,35 @@ export interface InsightsInput {
   }>;
 }
 
+/**
+ * Who the briefing names as the employer. With a confidential hiring company
+ * on the role, that company is the employer and the client is the recruiting
+ * firm; without one, the client is the employer, as before.
+ */
+export function briefingEmployer(
+  clientName: string,
+  hiringCompany: { hiring_company_name: string; context_note?: string | null } | null,
+): Pick<
+  InsightsInput["position"],
+  "hiring_organization_name" | "recruiting_firm_name" | "hiring_organization_context"
+> {
+  const company = hiringCompany?.hiring_company_name?.trim();
+  if (!company || company.toLowerCase() === clientName.trim().toLowerCase()) {
+    return { hiring_organization_name: clientName };
+  }
+  return {
+    hiring_organization_name: company,
+    recruiting_firm_name: clientName,
+    hiring_organization_context: hiringCompany?.context_note?.trim() || null,
+  };
+}
+
 function stripJsonFences(s: string): string {
-  return s.replace(/^\uFEFF/, "").replace(/^\s*```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+  return s
+    .replace(/^\uFEFF/, "")
+    .replace(/^\s*```(?:json)?\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
 }
 
 export async function generateCandidateInsights(
@@ -136,17 +168,28 @@ export async function generateCandidateInsights(
   if (!key) return { ok: false, reason: "no_lovable_api_key" };
   const trimmedCv = (input.cv_text ?? "").slice(0, 20_000);
   if (trimmedCv.trim().length < 60) return { ok: false, reason: "cv_too_short" };
-  if (!employmentIntervals(trimmedCv).length) return { ok: false, reason: "cv_employment_history_missing" };
+  if (!employmentIntervals(trimmedCv).length)
+    return { ok: false, reason: "cv_employment_history_missing" };
 
   const positionBlock = [
     `HIRING ORGANIZATION: ${input.position.hiring_organization_name}`,
+    input.position.hiring_organization_context
+      ? `ABOUT THE HIRING ORGANIZATION: ${input.position.hiring_organization_context}`
+      : "",
+    input.position.recruiting_firm_name
+      ? `RECRUITING FIRM (not the employer): ${input.position.recruiting_firm_name}`
+      : "",
     `TITLE: ${input.position.title || "(untitled)"}`,
-    input.position.description ? `\nDESCRIPTION:\n${input.position.description.slice(0, 2000)}` : "",
+    input.position.description
+      ? `\nDESCRIPTION:\n${input.position.description.slice(0, 2000)}`
+      : "",
     `\nREQUIREMENTS (must-have marked required=true):`,
     ...input.position.requirements.map(
       (r) => `- [${r.id}] ${r.required ? "MUST" : "NICE"}: ${r.text}`,
     ),
-  ].join("\n");
+  ]
+    .filter((line, i) => i === 0 || line !== "")
+    .join("\n");
 
   const screeningBlock = input.screening.length
     ? [
@@ -210,27 +253,35 @@ export async function generateCandidateInsights(
       }
     }
 
-    const clampStr = (v: unknown, max = 400) =>
-      typeof v === "string" ? v.slice(0, max) : "";
+    const clampStr = (v: unknown, max = 400) => (typeof v === "string" ? v.slice(0, max) : "");
     const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
     const clean: CandidateInsights = {
       pitch_summary: clampStr(parsed.pitch_summary, 1200),
-      pitch_tone: (["sell", "balanced", "cautious"].includes(String(parsed.pitch_tone))
+      pitch_tone: ["sell", "balanced", "cautious"].includes(String(parsed.pitch_tone))
         ? (parsed.pitch_tone as "sell" | "balanced" | "cautious")
-        : "balanced"),
+        : "balanced",
       narrative: clampStr(parsed.narrative, 2400),
-      headline_suggested: typeof parsed.headline_suggested === "string" ? parsed.headline_suggested.slice(0, 160) : null,
-      seniority: (["junior", "mid", "senior", "principal", "lead", "executive"].includes(String(parsed.seniority))
+      headline_suggested:
+        typeof parsed.headline_suggested === "string"
+          ? parsed.headline_suggested.slice(0, 160)
+          : null,
+      seniority: ["junior", "mid", "senior", "principal", "lead", "executive"].includes(
+        String(parsed.seniority),
+      )
         ? (parsed.seniority as Seniority)
-        : "unknown"),
-      highlights: arr(parsed.highlights).map((x) => clampStr(x, 280)).filter(Boolean).slice(0, 8),
+        : "unknown",
+      highlights: arr(parsed.highlights)
+        .map((x) => clampStr(x, 280))
+        .filter(Boolean)
+        .slice(0, 8),
       strengths: arr(parsed.strengths)
         .map((x) => {
           const r = x as Record<string, unknown>;
           return {
             title: clampStr(r.title, 120),
             detail: clampStr(r.detail, 400),
-            cv_quote: typeof r.cv_quote === "string" && r.cv_quote.trim() ? r.cv_quote.slice(0, 220) : null,
+            cv_quote:
+              typeof r.cv_quote === "string" && r.cv_quote.trim() ? r.cv_quote.slice(0, 220) : null,
           };
         })
         .filter((x) => x.title || x.detail)
@@ -250,9 +301,12 @@ export async function generateCandidateInsights(
             requirement_id: clampStr(r.requirement_id, 64) || "req",
             requirement_text: clampStr(r.requirement_text, 400),
             required: r.required === true,
-            verdict: (["met", "partial", "missing", "contradicted"].includes(verdict) ? verdict : "missing") as Verdict,
+            verdict: (["met", "partial", "missing", "contradicted"].includes(verdict)
+              ? verdict
+              : "missing") as Verdict,
             rationale: clampStr(r.rationale, 400),
-            cv_quote: typeof r.cv_quote === "string" && r.cv_quote.trim() ? r.cv_quote.slice(0, 220) : null,
+            cv_quote:
+              typeof r.cv_quote === "string" && r.cv_quote.trim() ? r.cv_quote.slice(0, 220) : null,
           };
         })
         .slice(0, 40),
@@ -264,18 +318,20 @@ export async function generateCandidateInsights(
             question_id: clampStr(r.question_id, 64),
             question: clampStr(r.question, 300),
             candidate_answer: clampStr(r.candidate_answer, 400),
-            cv_supports: (["yes", "no", "unclear"].includes(cv_supports) ? cv_supports : "unclear") as CvSupport,
+            cv_supports: (["yes", "no", "unclear"].includes(cv_supports)
+              ? cv_supports
+              : "unclear") as CvSupport,
             note: clampStr(r.note, 300),
           };
         })
         .slice(0, 20),
-      overall_recommendation: (["advance", "consider", "reject"].includes(String(parsed.overall_recommendation))
+      overall_recommendation: ["advance", "consider", "reject"].includes(
+        String(parsed.overall_recommendation),
+      )
         ? (parsed.overall_recommendation as Recommendation)
-        : "consider"),
+        : "consider",
       confidence:
-        typeof parsed.confidence === "number"
-          ? Math.max(0, Math.min(1, parsed.confidence))
-          : 0.5,
+        typeof parsed.confidence === "number" ? Math.max(0, Math.min(1, parsed.confidence)) : 0.5,
       parser_version: INSIGHTS_PARSER_VERSION,
       generated_at: new Date().toISOString(),
     };
