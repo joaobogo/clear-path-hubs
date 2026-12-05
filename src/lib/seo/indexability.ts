@@ -22,6 +22,10 @@ export const NOINDEX_STATIC_PATHS = [
   "/sitemap",
   "/intake",
   "/sample-shortlist",
+  // SEO brief B1/D1: held out of search until John has reviewed them. On
+  // approval, move each to STATIC_PATHS in index-config.ts.
+  "/about/john-kasprzak",
+  "/talent-as-a-service",
 ] as const;
 
 /**
@@ -37,4 +41,3 @@ export function isIndexableIndustrySlug(slug: string): boolean {
 
 /** Value for the robots meta tag on a non-indexable industry page. */
 export const INDUSTRY_NOINDEX_ROBOTS = "noindex, follow" as const;
-

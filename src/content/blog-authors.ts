@@ -25,6 +25,7 @@ export type BlogAuthor = {
 };
 
 export const EDITORIAL_TEAM_ID = "taasflow-editorial-team";
+export const JOHN_KASPRZAK_ID = "john-kasprzak";
 
 export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
   [EDITORIAL_TEAM_ID]: {
@@ -32,9 +33,18 @@ export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
     name: "TaaSFlow Editorial Team",
     type: "Organization",
     role: "Recruiting operations and research desk",
-    note:
-      "Published by the TaaSFlow editorial team. This is a team byline, not an individual reviewer. Where a post gives a figure, it names the source or labels the figure as illustrative.",
+    note: "Published by the TaaSFlow editorial team. This is a team byline, not an individual reviewer. Where a post gives a figure, it names the source or labels the figure as illustrative.",
     url: "/about",
+  },
+  // Owner instruction (4 Dec 2026): John is the only named author. Existing
+  // posts keep the team byline until John has reviewed each one himself.
+  [JOHN_KASPRZAK_ID]: {
+    id: JOHN_KASPRZAK_ID,
+    name: "John Kasprzak",
+    type: "Person",
+    role: "Chief Marketing Officer, TaaSFlow",
+    note: "John Kasprzak is TaaSFlow's Chief Marketing Officer. He has led recruitment marketing and talent acquisition campaigns across the US, LATAM, Europe and the Gulf, and teaches marketing at the Center of European Education. Figures in his articles name their source or are labelled as illustrative.",
+    url: "/about/john-kasprzak",
   },
 };
 
@@ -56,7 +66,5 @@ export function resolveBlogAuthor(raw?: string): BlogAuthor {
 export function isRegisteredAuthor(raw?: string): boolean {
   const value = (raw ?? "").trim().toLowerCase();
   if (!value || LEGACY_BYLINES.has(value)) return false;
-  return Object.values(BLOG_AUTHORS).some(
-    (a) => a.name.toLowerCase() === value || a.id === value,
-  );
+  return Object.values(BLOG_AUTHORS).some((a) => a.name.toLowerCase() === value || a.id === value);
 }

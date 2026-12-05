@@ -60,6 +60,7 @@ import { Route as SolutionsRouteImport } from './routes/solutions'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as SubscriptionRecruitingRouteImport } from './routes/subscription-recruiting'
 import { Route as SystemRouteImport } from './routes/system'
+import { Route as TalentAsAServiceRouteImport } from './routes/talent-as-a-service'
 import { Route as TalentMarketplaceRouteImport } from './routes/talent-marketplace'
 import { Route as TalentNetworkRouteImport } from './routes/talent-network'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -73,6 +74,7 @@ import { Route as AuthenticatedBrandCenterRouteImport } from './routes/_authenti
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedClientRouteImport } from './routes/_authenticated/client'
 import { Route as AuthenticatedMeRouteImport } from './routes/_authenticated/me'
+import { Route as AboutJohnKasprzakRouteImport } from './routes/about_.john-kasprzak'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminPlatformRouteImport } from './routes/admin.platform'
 import { Route as ApplyEligibilityOutcomeRouteImport } from './routes/apply.eligibility-outcome'
@@ -479,6 +481,11 @@ const SystemRoute = SystemRouteImport.update({
   path: '/system',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TalentAsAServiceRoute = TalentAsAServiceRouteImport.update({
+  id: '/talent-as-a-service',
+  path: '/talent-as-a-service',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TalentMarketplaceRoute = TalentMarketplaceRouteImport.update({
   id: '/talent-marketplace',
   path: '/talent-marketplace',
@@ -546,6 +553,11 @@ const AuthenticatedMeRoute = AuthenticatedMeRouteImport.update({
   id: '/me',
   path: '/me',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AboutJohnKasprzakRoute = AboutJohnKasprzakRouteImport.update({
+  id: '/about_/john-kasprzak',
+  path: '/about/john-kasprzak',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminApprovalsRoute = AdminApprovalsRouteImport.update({
   id: '/admin/approvals',
@@ -1442,6 +1454,7 @@ export interface FileRoutesByFullPath {
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
+  '/talent-as-a-service': typeof TalentAsAServiceRoute
   '/talent-marketplace': typeof TalentMarketplaceRoute
   '/talent-network': typeof TalentNetworkRoute
   '/terms': typeof TermsRoute
@@ -1455,6 +1468,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/client': typeof AuthenticatedClientRouteWithChildren
   '/me': typeof AuthenticatedMeRouteWithChildren
+  '/about/john-kasprzak': typeof AboutJohnKasprzakRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/platform': typeof AdminPlatformRoute
   '/apply/eligibility-outcome': typeof ApplyEligibilityOutcomeRoute
@@ -1657,6 +1671,7 @@ export interface FileRoutesByTo {
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
+  '/talent-as-a-service': typeof TalentAsAServiceRoute
   '/talent-marketplace': typeof TalentMarketplaceRoute
   '/talent-network': typeof TalentNetworkRoute
   '/terms': typeof TermsRoute
@@ -1667,6 +1682,7 @@ export interface FileRoutesByTo {
   '/boardroom': typeof AuthenticatedBoardroomRoute
   '/brand-center': typeof AuthenticatedBrandCenterRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
+  '/about/john-kasprzak': typeof AboutJohnKasprzakRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/platform': typeof AdminPlatformRoute
   '/apply/eligibility-outcome': typeof ApplyEligibilityOutcomeRoute
@@ -1864,6 +1880,7 @@ export interface FileRoutesById {
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
+  '/talent-as-a-service': typeof TalentAsAServiceRoute
   '/talent-marketplace': typeof TalentMarketplaceRoute
   '/talent-network': typeof TalentNetworkRoute
   '/terms': typeof TermsRoute
@@ -1877,6 +1894,7 @@ export interface FileRoutesById {
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/client': typeof AuthenticatedClientRouteWithChildren
   '/_authenticated/me': typeof AuthenticatedMeRouteWithChildren
+  '/about_/john-kasprzak': typeof AboutJohnKasprzakRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/platform': typeof AdminPlatformRoute
   '/apply/eligibility-outcome': typeof ApplyEligibilityOutcomeRoute
@@ -2081,6 +2099,7 @@ export interface FileRouteTypes {
     | '/status'
     | '/subscription-recruiting'
     | '/system'
+    | '/talent-as-a-service'
     | '/talent-marketplace'
     | '/talent-network'
     | '/terms'
@@ -2094,6 +2113,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/client'
     | '/me'
+    | '/about/john-kasprzak'
     | '/admin/approvals'
     | '/admin/platform'
     | '/apply/eligibility-outcome'
@@ -2296,6 +2316,7 @@ export interface FileRouteTypes {
     | '/status'
     | '/subscription-recruiting'
     | '/system'
+    | '/talent-as-a-service'
     | '/talent-marketplace'
     | '/talent-network'
     | '/terms'
@@ -2306,6 +2327,7 @@ export interface FileRouteTypes {
     | '/boardroom'
     | '/brand-center'
     | '/checkout'
+    | '/about/john-kasprzak'
     | '/admin/approvals'
     | '/admin/platform'
     | '/apply/eligibility-outcome'
@@ -2502,6 +2524,7 @@ export interface FileRouteTypes {
     | '/status'
     | '/subscription-recruiting'
     | '/system'
+    | '/talent-as-a-service'
     | '/talent-marketplace'
     | '/talent-network'
     | '/terms'
@@ -2515,6 +2538,7 @@ export interface FileRouteTypes {
     | '/_authenticated/checkout'
     | '/_authenticated/client'
     | '/_authenticated/me'
+    | '/about_/john-kasprzak'
     | '/admin/approvals'
     | '/admin/platform'
     | '/apply/eligibility-outcome'
@@ -2719,6 +2743,7 @@ export interface RootRouteChildren {
   StatusRoute: typeof StatusRoute
   SubscriptionRecruitingRoute: typeof SubscriptionRecruitingRoute
   SystemRoute: typeof SystemRoute
+  TalentAsAServiceRoute: typeof TalentAsAServiceRoute
   TalentMarketplaceRoute: typeof TalentMarketplaceRoute
   TalentNetworkRoute: typeof TalentNetworkRoute
   TermsRoute: typeof TermsRoute
@@ -2726,6 +2751,7 @@ export interface RootRouteChildren {
   UnauthorizedRoute: typeof UnauthorizedRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  AboutJohnKasprzakRoute: typeof AboutJohnKasprzakRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminPlatformRoute: typeof AdminPlatformRoute
   ApplyEligibilityOutcomeRoute: typeof ApplyEligibilityOutcomeRoute
@@ -3144,6 +3170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SystemRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/talent-as-a-service': {
+      id: '/talent-as-a-service'
+      path: '/talent-as-a-service'
+      fullPath: '/talent-as-a-service'
+      preLoaderRoute: typeof TalentAsAServiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/talent-marketplace': {
       id: '/talent-marketplace'
       path: '/talent-marketplace'
@@ -3234,6 +3267,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/me'
       preLoaderRoute: typeof AuthenticatedMeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/about_/john-kasprzak': {
+      id: '/about_/john-kasprzak'
+      path: '/about/john-kasprzak'
+      fullPath: '/about/john-kasprzak'
+      preLoaderRoute: typeof AboutJohnKasprzakRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/approvals': {
       id: '/admin/approvals'
@@ -4683,6 +4723,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatusRoute: StatusRoute,
   SubscriptionRecruitingRoute: SubscriptionRecruitingRoute,
   SystemRoute: SystemRoute,
+  TalentAsAServiceRoute: TalentAsAServiceRoute,
   TalentMarketplaceRoute: TalentMarketplaceRoute,
   TalentNetworkRoute: TalentNetworkRoute,
   TermsRoute: TermsRoute,
@@ -4691,6 +4732,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  AboutJohnKasprzakRoute: AboutJohnKasprzakRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminPlatformRoute: AdminPlatformRoute,
   ApplyEligibilityOutcomeRoute: ApplyEligibilityOutcomeRoute,

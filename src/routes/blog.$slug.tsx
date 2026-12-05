@@ -3,20 +3,20 @@ import { makeRouteErrorComponent } from "@/components/workspace/route-states";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { SiteShell } from "@/components/marketing/site-shell";
-import { Markdown, slugifyHeading } from "@/components/marketing/markdown";
+import { slugifyHeading } from "@/components/marketing/markdown";
+import {
+  BLOG_FAQ_HEADING,
+  BlogBody,
+  BlogFaq,
+  readBlogFaq,
+} from "@/components/marketing/blog-embeds";
 import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
 import { resolveBlogAuthor } from "@/content/blog-authors";
 import { resolveBlogRedirect } from "@/content/blog-redirects";
-import {
-  estimateReadMinutes,
-  getBlogPost,
-} from "@/lib/marketing/content";
-import { articleScript, marketingHead } from "@/lib/marketing/head";
+import { estimateReadMinutes, getBlogPost } from "@/lib/marketing/content";
+import { articleScript, faqScript, marketingHead } from "@/lib/marketing/head";
 import { isNoindexBlogSlug } from "@/lib/seo/blog-noindex";
-import {
-  BLOG_CATEGORY_SLUGS,
-  BLOG_METADATA,
-} from "@/lib/marketing/blog-manifest";
+import { BLOG_CATEGORY_SLUGS, BLOG_METADATA } from "@/lib/marketing/blog-manifest";
 import { isPublishedBlogSlug, listAllBlogRows } from "@/lib/marketing/blog-catalog";
 import { toPublicSlug } from "@/lib/marketing/industry-slug-aliases";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetime";
@@ -45,10 +45,7 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!entry) {
       // The loader threw notFound(); never let a slug-derived soft-404 index.
       return {
-        meta: [
-          { title: "Article not found — TaaSFlow" },
-          { name: "robots", content: "noindex" },
-        ],
+        meta: [{ title: "Article not found — TaaSFlow" }, { name: "robots", content: "noindex" }],
       };
     }
     const patched = { ...entry, meta: { ...entry.meta, "og:type": "article" } };
@@ -56,8 +53,7 @@ export const Route = createFileRoute("/blog/$slug")({
     // served here, so they must not be shared as a cover either.
     const metaBag = entry.meta as Record<string, string | undefined>;
     const rawHero = metaBag["og:image"];
-    const cover =
-      rawHero && !rawHero.startsWith("https://taasflow.com") ? rawHero : undefined;
+    const cover = rawHero && !rawHero.startsWith("https://taasflow.com") ? rawHero : undefined;
     // The manifest carries the authored headline and summary for every post, so
     // a post whose markdown front matter is thin still shares a real title and
     // description instead of its URL slug.
@@ -67,13 +63,12 @@ export const Route = createFileRoute("/blog/$slug")({
     const headline = metaBag.title || manifest?.title || params.slug;
     const summary = metaBag.description || manifest?.description;
     const author = resolveBlogAuthor(metaBag.author);
+    const faq = readBlogFaq(entry);
     return marketingHead(
       patched,
       `/blog/${params.slug}`,
       {
-        title: manifest?.title
-          ? `${manifest.title} — TaaSFlow`
-          : `${params.slug} — TaaSFlow Blog`,
+        title: manifest?.title ? `${manifest.title} — TaaSFlow` : `${params.slug} — TaaSFlow Blog`,
         description: manifest?.description ?? "TaaSFlow blog article.",
       },
       {
@@ -109,10 +104,10 @@ export const Route = createFileRoute("/blog/$slug")({
               ...(author.url ? { url: author.url } : {}),
             },
           }),
+          ...(faq.length ? [faqScript(faq)] : []),
         ],
       },
     );
-
   },
   component: BlogPost,
   notFoundComponent: () => (
@@ -178,15 +173,17 @@ function BlogPost() {
   const updated = meta["article:modified_time"] || published;
   const author = resolveBlogAuthor(meta.author);
   const entryAny = entry as unknown as { category?: string; tags?: string[]; industry?: string };
-  const category =
-    BLOG_METADATA[slug]?.category ?? entryAny.category ?? "General";
+  const category = BLOG_METADATA[slug]?.category ?? entryAny.category ?? "General";
   const tags = BLOG_METADATA[slug]?.tags ?? entryAny.tags ?? [];
   // Skip legacy taasflow.com asset URLs — those images aren't served here.
   const rawHero = meta["og:image"];
-  const heroImage =
-    rawHero && !rawHero.startsWith("https://taasflow.com") ? rawHero : undefined;
+  const heroImage = rawHero && !rawHero.startsWith("https://taasflow.com") ? rawHero : undefined;
   const progress = useReadingProgress();
-  const toc = useMemo(() => extractToc(entry.markdown), [entry.markdown]);
+  const faq = useMemo(() => readBlogFaq(entry), [entry]);
+  const toc = useMemo(() => {
+    const headings = extractToc(entry.markdown);
+    return faq.length ? [...headings, { id: "faq", text: BLOG_FAQ_HEADING }] : headings;
+  }, [entry.markdown, faq.length]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -263,18 +260,32 @@ function BlogPost() {
               {published && (
                 <>
                   <span>·</span>
-                  <time dateTime={published}>
-                    {formatDate(published)}
-                  </time>
+                  <time dateTime={published}>{formatDate(published)}</time>
                 </>
               )}
             </div>
 
-            <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
-              {title}
-            </h1>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
             <p className="mt-3 text-sm text-muted-foreground">
-              By {author.name} · {author.role}
+              By{" "}
+              {author.type === "Person" && author.url ? (
+                <Link
+                  to={author.url}
+                  rel="author"
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {author.name}
+                </Link>
+              ) : (
+                author.name
+              )}{" "}
+              · {author.role}
+              {updated && updated !== published ? (
+                <>
+                  {" "}
+                  · Last reviewed <time dateTime={updated}>{formatDate(updated)}</time>
+                </>
+              ) : null}
             </p>
 
             {heroImage ? (
@@ -307,9 +318,7 @@ function BlogPost() {
                     <p className="text-xs font-semibold uppercase tracking-widest text-primary">
                       What you&rsquo;ll take from this
                     </p>
-                    <p className="mt-2 text-base leading-relaxed text-foreground">
-                      {description}
-                    </p>
+                    <p className="mt-2 text-base leading-relaxed text-foreground">{description}</p>
                   </div>
                 </div>
               </aside>
@@ -334,7 +343,8 @@ function BlogPost() {
             )}
 
             <div className="mt-10">
-              <Markdown>{entry.markdown}</Markdown>
+              <BlogBody markdown={entry.markdown} />
+              <BlogFaq items={faq} id="faq" />
             </div>
 
             {tags.length > 0 && (
@@ -363,11 +373,13 @@ function BlogPost() {
                   to={author.url}
                   className="mt-3 inline-flex items-center gap-1 text-sm text-primary hover:underline"
                 >
-                  More about the team <ArrowRight className="h-3.5 w-3.5" />
+                  {author.type === "Person"
+                    ? `More about ${author.name.split(" ")[0]}`
+                    : "More about the team"}{" "}
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               ) : null}
             </aside>
-
 
             {/* Related industries — commercial adjacency, not a sales banner */}
             {relatedIndustries.length > 0 && (
@@ -401,9 +413,7 @@ function BlogPost() {
 
             {related.length > 0 && (
               <aside className="mt-14 border-t border-border/60 pt-10">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Continue reading
-                </h2>
+                <h2 className="text-2xl font-semibold tracking-tight">Continue reading</h2>
                 <ul className="mt-6 grid gap-4 sm:grid-cols-3">
                   {related.map((r) => (
                     <li
@@ -439,8 +449,8 @@ function BlogPost() {
                     Turn this playbook into a ranked shortlist.
                   </h2>
                   <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-                    Share the role, we deliver evidence-backed candidates inside your workspace — flat
-                    subscription, no placement fees.
+                    Share the role, we deliver evidence-backed candidates inside your workspace —
+                    flat subscription, no placement fees.
                   </p>
                 </div>
                 <div className="flex flex-none flex-col gap-2 sm:flex-row">

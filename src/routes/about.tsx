@@ -1,9 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  SiteShell,
-  PublicPage,
-  PublicSection,
-} from "@/components/marketing/site-shell";
+import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
 import { marketingHead } from "@/lib/marketing/head";
 import { OFFER_CATEGORY } from "@/config/offer-facts";
 import { PageConnections } from "@/components/marketing/page-connections";
@@ -26,10 +22,14 @@ const LEADERS = [
     location: "North America · Europe",
     photoUrl: "/__l5e/assets-v1/15766c52-abcb-4608-ada7-4a2c2a5b34e9/christian-brogger.jpg",
     linkedin: DIRECT_CONTACTS[1]!.linkedin,
-    quote:
-      "Great hiring starts with great process. We just made it repeatable.",
+    quote: "Great hiring starts with great process. We just made it repeatable.",
     bio: "25 years designing and driving value creation across Fortune 500s and private equity. Former Director at UBS Investment Bank, and led strategic programmes for Google, Barclays, HSBC, IBM and AstraZeneca. Pragmatic and disruption-minded, with technology as the enabler — and deep experience working directly with leadership teams to execute business strategy.",
-    tags: ["Process excellence", "Enterprise transformation", "Global delivery", "Operational strategy"],
+    tags: [
+      "Process excellence",
+      "Enterprise transformation",
+      "Global delivery",
+      "Operational strategy",
+    ],
   },
   {
     name: "João (John) Bogo Kasprzak",
@@ -39,17 +39,22 @@ const LEADERS = [
     // Confirmed by the owner, 1 Nov 2026 (src/config/direct-contact.ts).
     linkedin: DIRECT_CONTACTS[0]!.linkedin,
     email: DIRECT_CONTACTS[0]!.email,
+    authorPage: "/about/john-kasprzak",
     quote:
       "The best candidates aren't looking. You need to know where they are and how to reach them.",
     bio: "Former strategist for Hilton, Marriott, Four Seasons and Philips. Has built and scaled talent acquisition campaigns across the US, LATAM, Europe and the Gulf, focused on employer branding, global talent markets and building real connections at scale.",
-    tags: ["Global talent markets", "Employer branding", "Strategic partnerships", "Recruitment marketing"],
+    tags: [
+      "Global talent markets",
+      "Employer branding",
+      "Strategic partnerships",
+      "Recruitment marketing",
+    ],
   },
 ] as const;
 
 // Rendered under the leadership cards, per the FGV disclaimer standard.
 const PRIOR_EXPERIENCE_DISCLAIMER =
   "Organisations named above are prior employers and programmes of the individual concerned. They are not TaaSFlow clients and imply no endorsement of TaaSFlow.";
-
 
 const PRINCIPLES = [
   {
@@ -114,7 +119,6 @@ export const Route = createFileRoute("/about")({
   component: AboutPage,
 });
 
-
 function AboutPage() {
   return (
     <SiteShell>
@@ -128,8 +132,8 @@ function AboutPage() {
             The team behind TaaSFlow.
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-[color:var(--brand-navy)]/80">
-            {OFFER_CATEGORY}. We exist to make recruiting explainable again.
-            Sourcing agents do the outreach. Recruiters review the evidence. You make the hiring decision.
+            {OFFER_CATEGORY}. We exist to make recruiting explainable again. Sourcing agents do the
+            outreach. Recruiters review the evidence. You make the hiring decision.
           </p>
         </PublicPage>
       </PublicSection>
@@ -144,8 +148,8 @@ function AboutPage() {
             Meet the leadership
           </h2>
           <p className="mt-4 max-w-2xl text-[color:var(--brand-navy)]/80">
-            Careers built advising global enterprises. Now applying the same
-            rigor to the world of hiring.
+            Careers built advising global enterprises. Now applying the same rigor to the world of
+            hiring.
           </p>
 
           <div className="mt-10 grid gap-8 md:grid-cols-2">
@@ -223,6 +227,14 @@ function AboutPage() {
                         Connect on LinkedIn →
                       </a>
                     ) : null}
+                    {"authorPage" in leader && leader.authorPage ? (
+                      <Link
+                        to={leader.authorPage}
+                        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold text-[color:var(--brand-navy)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-focus-ring)]"
+                      >
+                        Articles by John →
+                      </Link>
+                    ) : null}
                     {"email" in leader && leader.email ? (
                       <a
                         href={directContactMailto()}
@@ -240,7 +252,6 @@ function AboutPage() {
           <p className="mt-6 max-w-3xl text-xs text-[color:var(--brand-navy)]/70">
             {PRIOR_EXPERIENCE_DISCLAIMER}
           </p>
-
         </PublicPage>
       </PublicSection>
 
@@ -255,10 +266,7 @@ function AboutPage() {
           </h2>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             {PRINCIPLES.map((p, i) => (
-              <div
-                key={p.title}
-                className="flex gap-5 border-t border-[color:var(--rule)] py-6"
-              >
+              <div key={p.title} className="flex gap-5 border-t border-[color:var(--rule)] py-6">
                 <span className="font-[family-name:var(--brand-font-display)] text-3xl font-semibold text-[color:var(--brand-navy)]/80">
                   0{i + 1}
                 </span>
@@ -276,16 +284,43 @@ function AboutPage() {
 
       <PublicSection id="story" className="scroll-mt-24 border-t border-[color:var(--rule)]">
         <PublicPage>
-          <h2 className="text-3xl font-semibold text-[color:var(--ink)] sm:text-4xl">Why we built TaaSFlow.</h2>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[color:var(--slate)]">Hiring teams should not have to choose between software that leaves them doing all the work and an agency that hides the process. We bring the ATS, recruiting and outreach into one subscription, with a shared workspace and visible reasoning.</p>
-          <Link to="/how-it-works" className="mt-6 inline-flex min-h-11 items-center font-semibold text-[color:var(--blue-600)] underline underline-offset-4">See how the search works →</Link>
+          <h2 className="text-3xl font-semibold text-[color:var(--ink)] sm:text-4xl">
+            Why we built TaaSFlow.
+          </h2>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[color:var(--slate)]">
+            Hiring teams should not have to choose between software that leaves them doing all the
+            work and an agency that hides the process. We bring the ATS, recruiting and outreach
+            into one subscription, with a shared workspace and visible reasoning.
+          </p>
+          <Link
+            to="/how-it-works"
+            className="mt-6 inline-flex min-h-11 items-center font-semibold text-[color:var(--blue-600)] underline underline-offset-4"
+          >
+            See how the search works →
+          </Link>
         </PublicPage>
       </PublicSection>
-          <PageConnections
-        commercial={{ to: "/how-it-works", label: "See how it works", desc: "The four steps behind TaaSFlow." }}
-        explainer={{ to: "/solutions", label: "Who TaaSFlow is for", desc: "HR teams, operators, founders and staffing agencies." }}
-        resource={{ to: "/case-studies", label: "Example engagements", desc: "Example engagements and how we measure them." }}
-        audience={{ to: "/enterprise", label: "Working with enterprise", desc: "How large orgs adopt TaaSFlow." }}
+      <PageConnections
+        commercial={{
+          to: "/how-it-works",
+          label: "See how it works",
+          desc: "The four steps behind TaaSFlow.",
+        }}
+        explainer={{
+          to: "/solutions",
+          label: "Who TaaSFlow is for",
+          desc: "HR teams, operators, founders and staffing agencies.",
+        }}
+        resource={{
+          to: "/case-studies",
+          label: "Example engagements",
+          desc: "Example engagements and how we measure them.",
+        }}
+        audience={{
+          to: "/enterprise",
+          label: "Working with enterprise",
+          desc: "How large orgs adopt TaaSFlow.",
+        }}
       />
     </SiteShell>
   );

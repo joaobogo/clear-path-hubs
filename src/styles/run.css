@@ -227,3 +227,64 @@
 @media (prefers-reduced-motion: reduce) {
   [data-run-reveal] .ledger-rule { transform: none !important; animation: none !important; }
 }
+
+/* ============================================================
+   SEO pages: the talent-as-a-service workflow.
+   Finished state by default; motion only while a run plays.
+   ============================================================ */
+.taas-rail-fill {
+  transform: scaleY(var(--taas-fill, 1));
+  transition: transform 700ms var(--ease);
+}
+@media (min-width: 1024px) {
+  .taas-rail-fill { transform: scaleX(var(--taas-fill, 1)); }
+}
+.taas-stage { transition: opacity 400ms var(--ease); }
+.taas-stage[data-stage-state="next"] { opacity: 0.42; }
+[data-artefact-state="active"] .taas-line,
+[data-artefact-state="active"] .taas-chip {
+  animation: taas-feed var(--taas-motion-base) var(--taas-ease-standard) both;
+  animation-delay: calc(var(--line-i, 0) * 120ms);
+}
+.taas-check path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+[data-artefact-state="active"] .taas-check path {
+  animation: run-draw 600ms var(--ease) both;
+  animation-delay: 250ms;
+}
+[data-artefact-state="active"] .taas-check path { stroke-dashoffset: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .taas-rail-fill, .taas-stage { transition: none; }
+  .taas-stage[data-stage-state="next"] { opacity: 1; }
+  [data-artefact-state] .taas-line,
+  [data-artefact-state] .taas-chip,
+  [data-artefact-state] .taas-check path { animation: none !important; stroke-dashoffset: 0 !important; }
+}
+.taas-bar { transform-origin: left; }
+[data-run-reveal="waiting"] .taas-bar { transform: scaleX(0); }
+[data-run-reveal="in"] .taas-bar {
+  animation: rf-grow 900ms var(--ease) both;
+  animation-delay: calc(var(--line-i, 0) * 120ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-run-reveal] .taas-bar { transform: none !important; animation: none !important; }
+}
+
+/* Scorecard print: a read-only copy of the sheet is portalled to <body>;
+   print shows only that copy, so the PDF is just the sheet. */
+.scorecard-print-root { display: none; }
+@media print {
+  body:has(> .scorecard-print-root) > *:not(.scorecard-print-root) { display: none !important; }
+  body:has(> .scorecard-print-root) { background: #fff !important; }
+  .scorecard-print-root { display: block !important; }
+  .scorecard-print-root .scorecard-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .scorecard-print-root .scorecard-row { padding: 8px 0 !important; }
+  .scorecard-print-root .scorecard-box { width: 26px; height: 26px; font-size: 12px; }
+  .scorecard-print-root footer { break-inside: avoid; }
+  .scorecard-row { break-inside: avoid; }
+  .scorecard-box { background: #fff !important; color: #000 !important; border-color: #555 !important; }
+  .scorecard-box[data-on="true"] { outline: 2px solid #000; outline-offset: 1px; font-weight: 800 !important; }
+}

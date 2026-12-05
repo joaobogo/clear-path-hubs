@@ -10,6 +10,8 @@
  * (no chains), and no source is live.
  */
 export const BLOG_REDIRECTS: Readonly<Record<string, string>> = {
+  // Never-published empty draft; its query now has a real post (Dec 2026).
+  "interview-scorecards-guide": "interview-scorecard-template",
   "accounting-emerging-skills-shift-2026": "accounting-hiring-guide-2026",
   "accounting-hiring-benchmarks-2026": "accounting-hiring-guide-2026",
   "accounting-retention-culture-playbook": "accounting-hiring-guide-2026",
