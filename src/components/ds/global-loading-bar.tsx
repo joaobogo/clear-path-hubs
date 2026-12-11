@@ -1,5 +1,8 @@
-import { useIsFetching, useIsMutating } from "@tanstack/react-query";
+import { useIsFetching, useIsMutating, type Query } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { isBackgroundPoll, LOADING_BAR_MAX_MS } from "./global-loading-bar-rules";
+
+const countsAsLoading = (query: Query) => !isBackgroundPoll(query);
 
 /**
  * A thin bar across the top of the app whenever anything is in flight.
@@ -20,9 +23,13 @@ import { useEffect, useState } from "react";
  *
  * Mutations count too — saving is also a moment where a user needs to know
  * something is happening.
+ *
+ * Scheduled background polls of data already shown do NOT count (see
+ * isBackgroundPoll), and the bar hides after LOADING_BAR_MAX_MS of continuous
+ * activity, so it can never spin forever.
  */
 export function GlobalLoadingBar() {
-  const fetching = useIsFetching();
+  const fetching = useIsFetching({ predicate: countsAsLoading });
   const mutating = useIsMutating();
   const busy = fetching + mutating > 0;
   const [visible, setVisible] = useState(false);
@@ -35,8 +42,12 @@ export function GlobalLoadingBar() {
     // A short delay so a fast query does not flash a bar on every keystroke or
     // cache hit. Anything under this is quick enough that the result IS the
     // feedback.
-    const t = window.setTimeout(() => setVisible(true), 300);
-    return () => window.clearTimeout(t);
+    const show = window.setTimeout(() => setVisible(true), 300);
+    const hide = window.setTimeout(() => setVisible(false), LOADING_BAR_MAX_MS);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
   }, [busy]);
 
   return (
