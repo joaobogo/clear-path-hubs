@@ -33,6 +33,7 @@ import {
 import { SkeletonRows } from "@/components/client/states";
 import { AlertTriangle, Check, CreditCard } from "lucide-react";
 import { formatDate } from "@/lib/format/datetime";
+import { planKindLabel } from "@/lib/plan-kind";
 
 function fmtDate(value?: string | null) {
   if (!value) return null;
@@ -214,7 +215,6 @@ export function PlanPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedPriceId, catalogue.length, canMutate, sub?.priceId]);
 
-
   return (
     <section id="plan-panel" className="rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -222,9 +222,6 @@ export function PlanPanel({
           <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Plan and role allowance
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            What you're on, what's left to use, and what happens if you change it.
-          </p>
         </div>
         {sub && (
           <Badge variant={sub.cancelAtPeriodEnd ? "outline" : "secondary"}>
@@ -278,6 +275,11 @@ export function PlanPanel({
                   ? allowance.label
                   : (plan?.label ?? "No plan on record yet"))}
             </div>
+            {planKindLabel({ subscription: sub, allowance }) && (
+              <div className="mt-1 text-xs text-muted-foreground">
+                {planKindLabel({ subscription: sub, allowance })}
+              </div>
+            )}
             {!sub && allowance?.source !== "package" && !plan?.label && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Your team will confirm your commercial setup — ask them any time.
@@ -297,7 +299,11 @@ export function PlanPanel({
           {fmtDate(sub?.currentPeriodEnd ?? allowance?.expiresAt) ? (
             <div>
               <div className="text-xs text-muted-foreground">
-                {sub ? (sub.cancelAtPeriodEnd ? "Access until" : "Renews") : "Allowance valid until"}
+                {sub
+                  ? sub.cancelAtPeriodEnd
+                    ? "Access until"
+                    : "Renews"
+                  : "Allowance valid until"}
               </div>
               <div className="mt-1 text-sm font-medium">
                 {fmtDate(sub?.currentPeriodEnd ?? allowance?.expiresAt)}
@@ -305,7 +311,6 @@ export function PlanPanel({
             </div>
           ) : null}
         </div>
-
       )}
 
       {sub?.pendingPriceId && (
@@ -318,11 +323,16 @@ export function PlanPanel({
       {sub?.cancelAtPeriodEnd && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border taas-bd-warning px-3 py-2 text-sm">
           <span>
-            Your plan ends on {fmtDate(sub.currentPeriodEnd)}. Live roles are paused after that
-            date — candidates already in process stay in your account.
+            Your plan ends on {fmtDate(sub.currentPeriodEnd)}. Live roles are paused after that date
+            — candidates already in process stay in your account.
           </span>
           {canMutate && (
-            <Button size="sm" variant="outline" onClick={() => resume.mutate()} disabled={resume.isPending}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => resume.mutate()}
+              disabled={resume.isPending}
+            >
               Keep my plan
             </Button>
           )}
@@ -332,9 +342,7 @@ export function PlanPanel({
       {canMutate && (
         <div className="mt-5 space-y-4 border-t pt-5">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">
-              {sub ? "Change plan" : "Buy a plan"}
-            </h3>
+            <h3 className="text-sm font-semibold">{sub ? "Change plan" : "Buy a plan"}</h3>
             <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
               {showAll ? "Hide options" : "See options"}
             </Button>
@@ -406,8 +414,8 @@ export function PlanPanel({
                   })}
                 </ul>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Moving up takes effect straight away and is pro-rated. Moving down waits for
-                  your renewal date so you don't lose roles mid-search.
+                  Moving up takes effect straight away and is pro-rated. Moving down waits for your
+                  renewal date so you don't lose roles mid-search.
                 </p>
               </div>
 
@@ -437,7 +445,8 @@ export function PlanPanel({
               {sub && !sub.cancelAtPeriodEnd && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2">
                   <span className="text-sm text-muted-foreground">
-                    Cancelling keeps your access until {fmtDate(sub.currentPeriodEnd) ?? "the end of the paid period"}.
+                    Cancelling keeps your access until{" "}
+                    {fmtDate(sub.currentPeriodEnd) ?? "the end of the paid period"}.
                   </span>
                   <Button
                     size="sm"
@@ -464,16 +473,12 @@ export function PlanPanel({
           <DialogHeader>
             <DialogTitle>Complete your purchase</DialogTitle>
             <DialogDescription>
-              Your allowance is added as soon as the payment clears, and we start on your brief
-              the same working day.
+              Your allowance is added as soon as the payment clears, and we start on your brief the
+              same working day.
             </DialogDescription>
           </DialogHeader>
           {buying && (
-            <PlanCheckout
-              priceId={buying}
-              organizationId={organizationId}
-              returnUrl={returnUrl}
-            />
+            <PlanCheckout priceId={buying} organizationId={organizationId} returnUrl={returnUrl} />
           )}
         </DialogContent>
       </Dialog>
