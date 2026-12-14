@@ -12,15 +12,15 @@
 :root {
   /* Restrained brass accent. Used for emphasis and earned moments only —
      never as a background wash and never as the sole meaning carrier. */
-  --taas-accent-brass:        oklch(0.72 0.09 85);
-  --taas-accent-brass-strong: oklch(0.60 0.09 82);
-  --taas-accent-brass-soft:   oklch(0.96 0.028 88);
-  --taas-accent-brass-line:   oklch(0.86 0.05 86);
+  --taas-accent-brass: oklch(0.72 0.09 85);
+  --taas-accent-brass-strong: oklch(0.6 0.09 82);
+  --taas-accent-brass-soft: oklch(0.96 0.028 88);
+  --taas-accent-brass-line: oklch(0.86 0.05 86);
 
   /* Workspace rhythm. Roles override these three, nothing else. */
-  --ws-density-y: 0.625rem;   /* vertical padding inside rows/controls */
-  --ws-density-x: 0.875rem;   /* horizontal padding inside rows/controls */
-  --ws-gap: 1rem;             /* gap between blocks on a page */
+  --ws-density-y: 0.625rem; /* vertical padding inside rows/controls */
+  --ws-density-x: 0.875rem; /* horizontal padding inside rows/controls */
+  --ws-gap: 1rem; /* gap between blocks on a page */
   --ws-text-body: var(--taas-text-body-md);
   --ws-radius: var(--taas-radius-card);
   --ws-accent: var(--taas-brand-primary);
@@ -28,10 +28,10 @@
 }
 
 .dark {
-  --taas-accent-brass:        oklch(0.80 0.09 86);
+  --taas-accent-brass: oklch(0.8 0.09 86);
   --taas-accent-brass-strong: oklch(0.86 0.08 88);
-  --taas-accent-brass-soft:   oklch(0.26 0.035 84);
-  --taas-accent-brass-line:   oklch(0.40 0.05 85);
+  --taas-accent-brass-soft: oklch(0.26 0.035 84);
+  --taas-accent-brass-line: oklch(0.4 0.05 85);
 }
 
 /* ─── Role themes ────────────────────────────────────────────
@@ -113,8 +113,18 @@
 
 /* ─── Focus: always visible, never colour-only ─────────────── */
 
-:where([data-workspace-role]) :where(a, button, [role="button"], [role="tab"],
-  input, select, textarea, summary, [tabindex]):focus-visible {
+:where([data-workspace-role])
+  :where(
+    a,
+    button,
+    [role="button"],
+    [role="tab"],
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
   outline: 2px solid var(--taas-border-focus);
   outline-offset: 2px;
   box-shadow: var(--taas-focus-ring);
@@ -203,8 +213,14 @@
   animation: ws-enter var(--taas-motion-slow) var(--taas-ease-standard) both;
 }
 @keyframes ws-enter {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .ws-skeleton {
@@ -219,8 +235,12 @@
   border-radius: var(--taas-radius-control);
 }
 @keyframes ws-shimmer {
-  from { background-position: 100% 50%; }
-  to   { background-position: 0 50%; }
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -239,4 +259,40 @@
     animation: none;
     background: var(--taas-surface-muted);
   }
+}
+
+/* Client shell — the public website's look (fix brief B1): flat white page
+   and sidebar with a 1px divider, no gradient, no translucent top bar. */
+:root:not(.dark) [data-workspace-role="client"] {
+  --taas-shell-bg-gradient: oklch(1 0 0);
+  --taas-shell-sidebar-bg: oklch(1 0 0);
+  --taas-shell-topbar-bg: oklch(1 0 0);
+  --taas-shell-sidebar-border: var(--border);
+  --taas-shell-topbar-border: var(--border);
+}
+
+/* Client hierarchy (fix brief B2): page titles one step below the website
+   hero — Archivo 600, navy, 30px on phone and 40px from md. Error-state
+   headings that opt out with .text-lg keep their size. */
+[data-workspace-role="client"] main h1:not(.text-lg) {
+  font-family: var(--taas-font-display);
+  font-weight: 600;
+  font-size: 1.875rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--brand-navy);
+}
+@media (min-width: 768px) {
+  [data-workspace-role="client"] main h1:not(.text-lg) {
+    font-size: 2.5rem;
+  }
+}
+
+/* Section kickers (WHAT NEEDS YOU, OPEN ROLES) as on the website. */
+[data-workspace-role="client"] .ws-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }

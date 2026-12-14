@@ -376,9 +376,13 @@ function ClientLayout() {
         linkSearch={linkSearch}
         topBanner={topBanner}
         primaryAction={
-          canManage && !supportView.readOnly
+          // "New role" lives on Overview and Roles only; on other screens the
+          // phone bar covered content (fix brief B1, C7).
+          canManage &&
+          !supportView.readOnly &&
+          ["/client", "/client/", "/client/positions", "/client/positions/"].includes(pathname)
             ? {
-                label: "Create role",
+                label: "New role",
                 shortLabel: "New role",
                 to: "/client/positions/new",
                 icon: Plus,

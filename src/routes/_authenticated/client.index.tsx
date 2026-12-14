@@ -373,11 +373,7 @@ function OverviewPage() {
                 <OverviewNumber
                   label="Waiting on you"
                   value={Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision)}
-                  tone={
-                    Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision) > 0
-                      ? "warning"
-                      : "default"
-                  }
+                  tone="highlight"
                 />
                 <OverviewNumber label="Hires this year" value={(kpis as Any).hires_ytd ?? 0} />
               </section>
@@ -560,16 +556,24 @@ function OverviewNumber({
 }: {
   label: string;
   value: number;
-  tone?: "default" | "warning";
+  /** The one highlighted tile ("Waiting on you"): navy, white number (fix brief B2).
+   *  Text uses the page background so dark mode (light navy token) stays legible. */
+  tone?: "default" | "highlight";
 }) {
+  const hi = tone === "highlight";
   return (
     <div
-      className={`rounded-xl border px-4 py-3 ${
-        tone === "warning" ? "taas-bd-warning taas-bg-warning-soft" : "bg-card"
-      }`}
+      className={`rounded-xl border px-4 py-4 md:px-5 md:py-5 ${hi ? "border-transparent text-[color:var(--background)]" : "bg-card"}`}
+      style={hi ? { background: "var(--brand-navy)" } : undefined}
     >
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</div>
+      <div
+        className={`text-xs font-semibold uppercase tracking-[0.12em] ${hi ? "text-[color:var(--background)] opacity-75" : "text-muted-foreground"}`}
+      >
+        {label}
+      </div>
+      <div className="mt-1 text-3xl font-semibold leading-none tabular-nums md:text-5xl">
+        {value}
+      </div>
     </div>
   );
 }

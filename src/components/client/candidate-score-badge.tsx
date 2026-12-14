@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- pre-existing evidence row shape */
 /**
  * Canonical candidate fit presentation for employer surfaces.
  *
@@ -62,13 +63,15 @@ type Props = {
   hideBand?: boolean;
 };
 
-
+// One badge style (fix brief B2): colour marks only the Exceptional/Top
+// bands; every other band is neutral and told apart by its word and dot shape.
+const NEUTRAL = "border-border bg-background text-foreground";
 const ACCENT_CLASSES: Record<FitPresentation["accent"], string> = {
   emerald: "border-success/30 bg-success/10 text-success",
-  sky: "border-info/30 bg-info/10 text-info",
-  amber: "border-warning/30 bg-warning/10 text-warning-strong",
-  slate: "border-border bg-muted text-muted-foreground",
-  rose: "border-destructive/30 bg-destructive/10 text-destructive",
+  sky: NEUTRAL,
+  amber: NEUTRAL,
+  slate: NEUTRAL,
+  rose: NEUTRAL,
 };
 
 /** Non-color shape indicator for each band. Must be paired with the band text. */
@@ -96,47 +99,56 @@ export function CandidateScoreBadge({
   const hasBand = fitLabel != null || score != null;
   if (!hasBand) return null;
   const fit = hasBand ? toFitPresentation(fitLabel, score) : null;
-  const counts = evidence && (evidence as any).rows ? getEvidenceCounts((evidence as any).rows) : null;
-  const support =
-    counts
-      ? `${counts.evidenced}/${counts.total} evidenced`
-      : evidence && evidence.total > 0 && !hideEvidenceChip
-        ? `${evidence.supported}/${evidence.total} evidenced`
-        : null;
+  const counts =
+    evidence && (evidence as any).rows ? getEvidenceCounts((evidence as any).rows) : null;
+  const support = counts
+    ? `${counts.evidenced}/${counts.total} evidenced`
+    : evidence && evidence.total > 0 && !hideEvidenceChip
+      ? `${evidence.supported}/${evidence.total} evidenced`
+      : null;
   const recheckNote =
     "This assessment is being re-checked because the role details or the candidate's CV changed after it was produced.";
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
-      {score != null && !evidencePending && !hideScore && (
-        <span
-          className={`inline-flex items-baseline gap-0.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${fit ? ACCENT_CLASSES[fit.accent] : "border-border bg-muted text-muted-foreground"} ${rechecking ? "opacity-70" : ""}`}
-          title="Fit score"
-          aria-label={`Fit score ${Math.round(score)}`}
-        >
-          {Math.round(score)}
-        </span>
-      )}
-
-      {fit && !hideBand && (
-        <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${ACCENT_CLASSES[fit.accent]} ${rechecking ? "opacity-70" : ""}`}
-          title={
-            rechecking
-              ? `${fit.recommendation} · ${recheckNote}`
-              : support
-                ? `${fit.recommendation} · ${support}`
-                : fit.recommendation
-          }
-          aria-label={`Fit band: ${fit.recommendation}`}
-        >
+      {(() => {
+        // Number and word in one pill: "92 · Top".
+        const showScore = score != null && !evidencePending && !hideScore;
+        const showBand = !!fit && !hideBand;
+        if (!showScore && !showBand) return null;
+        const tone = fit ? ACCENT_CLASSES[fit.accent] : NEUTRAL;
+        return (
           <span
-            className={`inline-block size-2 ${BAND_DOT[fit.accent]}`}
-            aria-hidden="true"
-          />
-          {fit.headline}
-          {support && <span className="ml-1 opacity-70">· {support}</span>}
-        </span>
-      )}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium ${tone} ${rechecking ? "opacity-70" : ""}`}
+            title={
+              fit
+                ? rechecking
+                  ? `${fit.recommendation} · ${recheckNote}`
+                  : support
+                    ? `${fit.recommendation} · ${support}`
+                    : fit.recommendation
+                : "Fit score"
+            }
+            aria-label={[
+              showScore ? `Fit score ${Math.round(score!)}` : null,
+              showBand ? `Fit band: ${fit!.recommendation}` : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          >
+            {showBand && (
+              <span className={`inline-block size-2 ${BAND_DOT[fit!.accent]}`} aria-hidden="true" />
+            )}
+            {showScore && <span className="font-semibold tabular-nums">{Math.round(score!)}</span>}
+            {showScore && showBand && (
+              <span aria-hidden="true" className="opacity-50">
+                ·
+              </span>
+            )}
+            {showBand && fit!.headline}
+            {showBand && support && <span className="ml-0.5 opacity-70">· {support}</span>}
+          </span>
+        );
+      })()}
       {rechecking && (
         // "Being re-checked", never "Reviewed by our team": rechecking means
         // the assessment is STALE — something behind it changed. This chip used
@@ -182,6 +194,3 @@ export function CandidateScoreBadge({
     </span>
   );
 }
-
-
-

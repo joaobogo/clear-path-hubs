@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { GlobalSearchDialog } from "@/components/workspace/global-search-dialog";
 import { cn } from "@/lib/utils";
 import { useCrumbLabel } from "@/lib/workspace/crumb-label";
+import { brand } from "@/config/brand";
 
 export type WorkspaceNavItem = {
   to: string;
@@ -213,12 +214,15 @@ function NavList({
   collapsed,
   linkSearch,
   onNavigate,
+  flat = false,
 }: {
   navItems: WorkspaceNavItem[];
   pathname: string;
   collapsed: boolean;
   linkSearch?: Record<string, string | undefined>;
   onNavigate?: () => void;
+  /** Website look (client): navy text and a 2px bar, no filled pill. */
+  flat?: boolean;
 }) {
   // Preserve declaration order while collecting items under their section.
   const groups: { name: string | null; items: WorkspaceNavItem[] }[] = [];
@@ -266,18 +270,23 @@ function NavList({
                       "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none transition-all duration-150",
                       "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                       item.subdued && "py-1.5 text-[0.8125rem] font-normal",
-                      active
-                        ? "text-[color:var(--taas-shell-nav-active-fg)] bg-[color:var(--taas-shell-nav-active-bg)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--taas-brand-primary)_18%,transparent)]"
-                        : item.subdued
-                          ? "text-muted-foreground/75 hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground"
-                          : "text-muted-foreground hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground",
+                      active && flat
+                        ? "font-semibold text-[color:var(--brand-navy)]"
+                        : active
+                          ? "text-[color:var(--taas-shell-nav-active-fg)] bg-[color:var(--taas-shell-nav-active-bg)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--taas-brand-primary)_18%,transparent)]"
+                          : item.subdued
+                            ? "text-muted-foreground/75 hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground"
+                            : "text-muted-foreground hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground",
                       collapsed && "justify-center px-2",
                     )}
                   >
                     {active && (
                       <span
                         aria-hidden
-                        className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full"
+                        className={cn(
+                          "absolute left-0 top-1/2 h-6 -translate-y-1/2 rounded-r-full",
+                          flat ? "w-[2px]" : "w-[3px]",
+                        )}
                         style={{ background: "var(--taas-shell-nav-rail)" }}
                       />
                     )}
@@ -300,12 +309,57 @@ function ContextHeader({
   label,
   sub,
   collapsed,
+  wordmark = false,
 }: {
   kicker?: string;
   label: string;
   sub?: string;
   collapsed: boolean;
+  /** Client: the website's wordmark with the workspace name under it. */
+  wordmark?: boolean;
 }) {
+  if (wordmark && collapsed) {
+    return (
+      <div
+        className="flex h-16 items-center justify-center border-b"
+        style={{ borderColor: "var(--taas-shell-sidebar-border)" }}
+      >
+        <Link
+          to="/"
+          aria-label="TaaSFlow home"
+          className="grid h-9 w-9 place-items-center rounded-lg"
+          style={{ background: "var(--brand-navy)" }}
+        >
+          <img src={brand.logos.icon} alt="" width={20} height={20} className="h-5 w-5" />
+        </Link>
+      </div>
+    );
+  }
+  if (wordmark) {
+    return (
+      <div
+        className="flex min-h-16 flex-col justify-center gap-1 border-b px-4 py-3"
+        style={{ borderColor: "var(--taas-shell-sidebar-border)" }}
+      >
+        <Link to="/" aria-label="TaaSFlow home" className="inline-flex w-fit">
+          <img
+            src={brand.logos.primary}
+            alt="TaaSFlow"
+            width={116}
+            height={28}
+            className="h-7 w-auto max-w-none"
+          />
+        </Link>
+        <div
+          className="truncate text-sm font-semibold leading-tight"
+          style={{ color: "var(--taas-text-primary)" }}
+        >
+          {label}
+        </div>
+        {sub && <div className="truncate text-[11px] text-muted-foreground">{sub}</div>}
+      </div>
+    );
+  }
   if (collapsed) {
     return (
       <div
@@ -401,6 +455,8 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [railHover, setRailHover] = useState(false);
   const railCollapsed = collapsed && !railHover;
+  // The client workspace wears the public website's look (fix brief B1).
+  const isClient = role === "client";
 
   const [isMac, setIsMac] = useState(false);
 
@@ -461,6 +517,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             label={contextLabel}
             sub={contextSubLabel}
             collapsed={railCollapsed}
+            wordmark={isClient}
           />
           {aboveNav && !railCollapsed && (
             <div
@@ -475,6 +532,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             pathname={pathname}
             collapsed={railCollapsed}
             linkSearch={linkSearch}
+            flat={isClient}
           />
           <div className="border-t p-2" style={{ borderColor: "var(--taas-shell-sidebar-border)" }}>
             <button
@@ -517,16 +575,26 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
               style={{ borderColor: "var(--taas-shell-sidebar-border)" }}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-bold text-sm text-white"
-                  style={{
-                    background: "var(--taas-shell-logo-gradient)",
-                    boxShadow: "var(--taas-shell-logo-shadow)",
-                    fontFamily: "var(--taas-font-display)",
-                  }}
-                >
-                  T
-                </span>
+                {isClient ? (
+                  <img
+                    src={brand.logos.primary}
+                    alt="TaaSFlow"
+                    width={100}
+                    height={24}
+                    className="h-6 w-auto max-w-none shrink-0"
+                  />
+                ) : (
+                  <span
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-bold text-sm text-white"
+                    style={{
+                      background: "var(--taas-shell-logo-gradient)",
+                      boxShadow: "var(--taas-shell-logo-shadow)",
+                      fontFamily: "var(--taas-font-display)",
+                    }}
+                  >
+                    T
+                  </span>
+                )}
                 <span className="truncate text-sm font-semibold">{contextLabel}</span>
               </div>
               <button
@@ -552,6 +620,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
               collapsed={false}
               linkSearch={linkSearch}
               onNavigate={() => setMobileOpen(false)}
+              flat={isClient}
             />
             <div
               className="border-t p-3"
@@ -639,12 +708,19 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
               to={primaryAction.to}
               search={primaryAction.search ? (primaryAction.search as never) : undefined}
               preload="intent"
-              className="hidden h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm hover:opacity-90 md:inline-flex"
+              className={cn(
+                "hidden h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium shadow-sm hover:opacity-90 md:inline-flex",
+                isClient
+                  ? "bg-[color:var(--taas-brand-primary)] text-white"
+                  : "bg-primary text-primary-foreground",
+              )}
               aria-label={primaryAction.label}
               title={primaryAction.label}
             >
               {primaryAction.icon && <primaryAction.icon className="h-4 w-4 shrink-0" />}
-              <span className="hidden lg:inline">{primaryAction.label}</span>
+              <span className={isClient ? "inline" : "hidden lg:inline"}>
+                {primaryAction.label}
+              </span>
             </Link>
           )}
 
