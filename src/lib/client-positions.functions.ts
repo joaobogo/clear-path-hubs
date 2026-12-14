@@ -231,49 +231,188 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       )[0];
     }
 
-    // Client-visible candidates only. Wrong-tenant / unpublished filtered at source.
-    const { data: rawMatches } = await context.supabase
-      .from("candidate_matches")
-      .select(
-        `id, stage, admin_status, delivered_at, approved_score_run_id, candidate_profile_id, intro_video_url,
+    // Every read below depends only on the role and workspace, so they run in
+    // one parallel round instead of ~15 sequential trips (fix brief A6: the
+    // role page took ~20 s and timed out on a direct load). All promises are
+    // gathered by one Promise.all, so a failure still fails the request the
+    // way the sequential version did.
+    const loadMatches = async () => {
+      // Client-visible candidates only. Wrong-tenant / unpublished filtered at source.
+      const { data: rawMatches } = await context.supabase
+        .from("candidate_matches")
+        .select(
+          `id, stage, admin_status, delivered_at, approved_score_run_id, candidate_profile_id, intro_video_url,
          candidate_profiles(id, full_name, headline, location),
          eligibility_checks(qualifier_key,status,evidence,eligibility_exceptions(revoked_at,expires_at)),
          score_runs:approved_score_run_id (score, final_score, raw_score, fit_label, fit_band, explanation, requirement_coverage)`,
-      )
-      .eq("organization_id", data.orgId)
-      .eq("position_id", data.positionId)
-      .eq("client_visibility", "visible")
-      .order("delivered_at", { ascending: false });
-    const matches = await hydrateClientCandidateProfiles(rawMatches as AnyRow[]);
-    const { clientDealbreakerWarnings } = await import("@/lib/client/dealbreaker-publication");
-    for (const match of matches) {
-      match.dealbreaker_warnings = clientDealbreakerWarnings(match);
-      delete match.eligibility_checks;
-    }
+        )
+        .eq("organization_id", data.orgId)
+        .eq("position_id", data.positionId)
+        .eq("client_visibility", "visible")
+        .order("delivered_at", { ascending: false });
+      const hydrated = await hydrateClientCandidateProfiles(rawMatches as AnyRow[]);
+      const { clientDealbreakerWarnings } = await import("@/lib/client/dealbreaker-publication");
+      for (const match of hydrated) {
+        match.dealbreaker_warnings = clientDealbreakerWarnings(match);
+        delete match.eligibility_checks;
+      }
+      const evidence = await loadClientEvidenceItems(
+        context.supabase,
+        ((hydrated as AnyRow[]) ?? []).map((m) => m.id as string),
+      ).catch(() => new Map<string, AnyRow[]>());
+      return { hydrated, evidence };
+    };
 
     // Recent activity — sanitized safe audit trail for this position.
     // Filter out internal admin_note / scoring_weight / score_run.* actions.
     // audit_events is staff-only under RLS, so read it with the admin client
     // after the workspace check above and keep the org/position/action filters.
-    const { supabaseAdmin: auditDb } = await import("@/integrations/supabase/client.server");
-    const { data: rawActivity } = await (auditDb as AnyRow)
-      .from("audit_events")
-      .select("id, action, created_at, actor_user_id")
-      .eq("organization_id", data.orgId)
-      .eq("entity_id", data.positionId)
-      .order("created_at", { ascending: false })
-      .limit(20);
-    const { CLIENT_SAFE_ROLE_ACTIONS } = await import("@/lib/client/role-audit-humanizer");
-    const activity = ((rawActivity as AnyRow[]) ?? [])
-      .filter((a) => CLIENT_SAFE_ROLE_ACTIONS.includes(String(a.action ?? "")))
-      .slice(0, 10);
+    const loadActivity = async () => {
+      const { supabaseAdmin: auditDb } = await import("@/integrations/supabase/client.server");
+      const { data: rawActivity } = await (auditDb as AnyRow)
+        .from("audit_events")
+        .select("id, action, created_at, actor_user_id")
+        .eq("organization_id", data.orgId)
+        .eq("entity_id", data.positionId)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      const { CLIENT_SAFE_ROLE_ACTIONS } = await import("@/lib/client/role-audit-humanizer");
+      return ((rawActivity as AnyRow[]) ?? [])
+        .filter((a) => CLIENT_SAFE_ROLE_ACTIONS.includes(String(a.action ?? "")))
+        .slice(0, 10);
+    };
+
+    // Role launch state — timeline + channels, derived from real records only.
+    // Verified outreach activity for this role (RLS-scoped to the org).
+    const loadCampaigns = async () => {
+      const { data: campaigns } = await context.supabase
+        .from("outreach_campaigns")
+        .select("id, name, channel, status, started_at, ended_at, created_at")
+        .eq("organization_id", data.orgId)
+        .eq("position_id", data.positionId)
+        .order("created_at", { ascending: true });
+      const campaignIds = ((campaigns as AnyRow[]) ?? []).map((c) => c.id as string);
+      let touches: AnyRow[] = [];
+      if (campaignIds.length > 0) {
+        const { data: touchRows } = await context.supabase
+          .from("outreach_touches")
+          .select(
+            "id, candidate_profile_id, sent_at, delivered_at, replied_at, engagement_state, is_test_record, created_at",
+          )
+          .eq("organization_id", data.orgId)
+          .in("campaign_id", campaignIds);
+        touches = (touchRows as AnyRow[]) ?? [];
+      }
+      return { campaigns, touches };
+    };
+
+    // Named recruiter for the delivery commitment block. Staff profiles are not
+    // client-readable under RLS, so read just the name with elevated access.
+    const loadOwnerName = async (): Promise<string | null> => {
+      const ownerUserId = (position as AnyRow).owner_user_id as string | null | undefined;
+      if (!ownerUserId) return null;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: owner } = await (supabaseAdmin as AnyRow)
+        .from("profiles")
+        .select("full_name")
+        .eq("auth_user_id", ownerUserId)
+        .maybeSingle();
+      return (owner?.full_name as string | null) ?? null;
+    };
+
+    // "Waiting on you" for this role: the same list Overview counts.
+    const loadFeedback = async () => {
+      const { getInterviewsAwaitingFeedback } =
+        await import("@/lib/client/interviews-awaiting-feedback.server");
+      return getInterviewsAwaitingFeedback(context.supabase, data.orgId);
+    };
+
+    // ── Companion payloads ──────────────────────────────────────────────────
+    // Lifecycle, handoff, closure, recap and open information requests all read
+    // from this same role. Fetching them here means the detail page renders one
+    // coherent loading state instead of six staggered ones. Each is optional:
+    // a failure degrades that section to null rather than failing the page.
+    const loadCompanions = async () => {
+      const [lifecycleRes, handoffRes, closureRes, infoRes] = await Promise.all([
+        import("@/lib/role-lifecycle/role-lifecycle.server")
+          .then((m) => m.loadRoleLifecycle(context.supabase, data))
+          .catch(() => null),
+        import("@/lib/hire-handoff.server")
+          .then((m) => m.loadPositionHandoff(context.supabase, data))
+          .catch(() => null),
+        import("@/lib/role-closure.server")
+          .then((m) => m.loadRoleClosure(context.supabase, data))
+          .catch(() => null),
+        import("@/lib/position-info-requests.server")
+          .then((m) =>
+            m.loadInfoRequests(context.supabase, {
+              orgId: data.orgId,
+              positionId: data.positionId,
+            }),
+          )
+          .catch(() => ({ requests: [] })),
+      ]);
+      // The recap only exists for a closed (not paused) role, so it depends on
+      // the closure record.
+      const recapRes =
+        closureRes && !closureRes.paused
+          ? await import("@/lib/role-recap.server")
+              .then((m) => m.loadRoleRecap(context.supabase, data))
+              .catch(() => null)
+          : null;
+      return { lifecycleRes, handoffRes, closureRes, infoRes, recapRes };
+    };
+
+    const [
+      { hydrated: matches, evidence: storyEvidence },
+      activity,
+      kpiRows,
+      feedbackRows,
+      stageDatesMap,
+      { campaigns, touches },
+      { count: applicationCount },
+      { data: appSources },
+      historyRes,
+      { data: commitment },
+      commitmentContactName,
+      { lifecycleRes, handoffRes, closureRes, infoRes, recapRes },
+    ] = await Promise.all([
+      loadMatches(),
+      loadActivity(),
+      loadKpiRows(context.supabase, data.orgId),
+      loadFeedback(),
+      loadRoleStageDates(context.supabase, data.orgId, [data.positionId]),
+      loadCampaigns(),
+      context.supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .eq("position_id", data.positionId),
+      // Source attribution — real application rows only.
+      context.supabase
+        .from("applications")
+        .select("source_kind")
+        .eq("position_id", data.positionId),
+      // Dated timeline — real stored timestamps only, no inference from siblings.
+      context.supabase
+        .from("candidate_stage_history")
+        .select("to_stage, created_at")
+        .eq("organization_id", data.orgId)
+        .eq("position_id", data.positionId)
+        .in("to_stage", ["shortlisted", "interview_process", "offer", "hired"]),
+      // Expected first shortlist — only when a commitment baseline exists.
+      context.supabase
+        .from("position_commitments")
+        .select("position_id, baseline_at, first_shortlist_days, shortlist_size")
+        .eq("position_id", data.positionId)
+        .maybeSingle(),
+      loadOwnerName(),
+      loadCompanions(),
+    ]);
 
     // Pipeline counts — the canonical KPI rows for THIS role, run through the
     // one lane derivation. The role page used to count raw stages on its own
     // query, which is how it could say "0 hired" beside "1 hire confirmed".
-    const roleKpiRows = (await loadKpiRows(context.supabase, data.orgId)).filter(
-      (r) => r.position_id === data.positionId,
-    );
+    const roleKpiRows = kpiRows.filter((r) => r.position_id === data.positionId);
     const roleKpis = computeKpis(roleKpiRows, 0);
     const laneCounts = countLanes(roleKpiRows).counts;
     const stageCounts: Record<string, number> = {
@@ -291,13 +430,9 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     const hires = roleKpis.hires;
     const remaining = Math.max(0, openings - hires);
 
-    const matchIdList = ((matches as AnyRow[]) ?? []).map((m) => m.id as string);
     // Same vocabulary mapper the Roles list and Overview use, fed the same
     // canonical rows — one sentence, one set of numbers.
-    // "Waiting on you" for this role: the same list Overview counts.
-    const { getInterviewsAwaitingFeedback } =
-      await import("@/lib/client/interviews-awaiting-feedback.server");
-    const roleFeedback = (await getInterviewsAwaitingFeedback(context.supabase, data.orgId))
+    const roleFeedback = feedbackRows
       .filter((iv) => iv.position_id === data.positionId)
       .map((iv) => ({
         candidate_match_id: iv.candidate_match_id,
@@ -312,22 +447,7 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       feedbackDue: roleFeedbackDue,
     });
 
-    const positionStageDates = (
-      await loadRoleStageDates(context.supabase, data.orgId, [data.positionId])
-    ).get(data.positionId);
-
-    // Role launch state — timeline + channels, derived from real records only.
-    const { data: campaigns } = await context.supabase
-      .from("outreach_campaigns")
-      .select("id, name, channel, status, started_at, ended_at, created_at")
-      .eq("organization_id", data.orgId)
-      .eq("position_id", data.positionId)
-      .order("created_at", { ascending: true });
-
-    const { count: applicationCount } = await context.supabase
-      .from("applications")
-      .select("id", { count: "exact", head: true })
-      .eq("position_id", data.positionId);
+    const positionStageDates = stageDatesMap.get(data.positionId);
 
     const deliveredAt =
       ((matches as AnyRow[]) ?? [])
@@ -335,25 +455,6 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
         .filter((v): v is string => Boolean(v))
         .sort()[0] ?? null;
 
-    // Verified outreach activity for this role (RLS-scoped to the org).
-    const campaignIds = ((campaigns as AnyRow[]) ?? []).map((c) => c.id as string);
-    let touches: AnyRow[] = [];
-    if (campaignIds.length > 0) {
-      const { data: touchRows } = await context.supabase
-        .from("outreach_touches")
-        .select(
-          "id, candidate_profile_id, sent_at, delivered_at, replied_at, engagement_state, is_test_record, created_at",
-        )
-        .eq("organization_id", data.orgId)
-        .in("campaign_id", campaignIds);
-      touches = (touchRows as AnyRow[]) ?? [];
-    }
-
-    // Source attribution — real application rows only.
-    const { data: appSources } = await context.supabase
-      .from("applications")
-      .select("source_kind")
-      .eq("position_id", data.positionId);
     const attributionMap = new Map<string, number>();
     for (const a of (appSources as AnyRow[]) ?? []) {
       const src = String(a.source_kind ?? "").trim();
@@ -364,16 +465,9 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
 
-    // Dated timeline — real stored timestamps only, no inference from siblings.
     const minOf = (values: (string | null | undefined)[]) =>
       values.filter((v): v is string => Boolean(v)).sort()[0] ?? null;
 
-    const historyRes = await context.supabase
-      .from("candidate_stage_history")
-      .select("to_stage, created_at")
-      .eq("organization_id", data.orgId)
-      .eq("position_id", data.positionId)
-      .in("to_stage", ["shortlisted", "interview_process", "offer", "hired"]);
     const historyRows = ((historyRes as AnyRow).data as AnyRow[]) ?? [];
     const stageFirst = (stage: string) =>
       minOf(historyRows.filter((h) => h.to_stage === stage).map((h) => h.created_at as string));
@@ -404,26 +498,6 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       attribution,
     });
 
-    // Expected first shortlist — only when a commitment baseline exists.
-    const { data: commitment } = await context.supabase
-      .from("position_commitments")
-      .select("position_id, baseline_at, first_shortlist_days, shortlist_size")
-      .eq("position_id", data.positionId)
-      .maybeSingle();
-
-    // Named recruiter for the delivery commitment block. Staff profiles are not
-    // client-readable under RLS, so read just the name with elevated access.
-    let commitmentContactName: string | null = null;
-    const ownerUserId = (position as AnyRow).owner_user_id as string | null | undefined;
-    if (ownerUserId) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: owner } = await (supabaseAdmin as AnyRow)
-        .from("profiles")
-        .select("full_name")
-        .eq("auth_user_id", ownerUserId)
-        .maybeSingle();
-      commitmentContactName = (owner?.full_name as string | null) ?? null;
-    }
     const firstShortlistExpectedAt = (() => {
       const c = commitment as AnyRow | null;
       if (!c?.baseline_at || c.first_shortlist_days == null) return null;
@@ -437,9 +511,6 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     // delivered, and the next milestone. Each figure is derived from the same
     // requirement rows the candidate cards use, so a client can click from a
     // segment straight to the quote behind it.
-    const storyEvidence = await loadClientEvidenceItems(context.supabase, matchIdList).catch(
-      () => new Map<string, AnyRow[]>(),
-    );
     const storyCandidates: StoryCandidate[] = ((matches as AnyRow[]) ?? []).map((m) => {
       const run = (m.score_runs ?? null) as AnyRow;
       return {
@@ -469,39 +540,6 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       openings,
       hires,
     });
-
-    // ── Companion payloads, one round trip ──────────────────────────────────
-    // Lifecycle, handoff, closure, recap and open information requests all read
-    // from this same role. Fetching them here means the detail page renders one
-    // coherent loading state instead of six staggered ones. Each is optional:
-    // a failure degrades that section to null rather than failing the page.
-    const [lifecycleRes, handoffRes, closureRes, infoRes] = await Promise.all([
-      import("@/lib/role-lifecycle/role-lifecycle.server")
-        .then((m) => m.loadRoleLifecycle(context.supabase, data))
-        .catch(() => null),
-      import("@/lib/hire-handoff.server")
-        .then((m) => m.loadPositionHandoff(context.supabase, data))
-        .catch(() => null),
-      import("@/lib/role-closure.server")
-        .then((m) => m.loadRoleClosure(context.supabase, data))
-        .catch(() => null),
-      import("@/lib/position-info-requests.server")
-        .then((m) =>
-          m.loadInfoRequests(context.supabase, {
-            orgId: data.orgId,
-            positionId: data.positionId,
-          }),
-        )
-        .catch(() => ({ requests: [] })),
-    ]);
-    // The recap only exists for a closed (not paused) role, so it depends on
-    // the closure record and cannot be fanned out with the rest.
-    const recapRes =
-      closureRes && !closureRes.paused
-        ? await import("@/lib/role-recap.server")
-            .then((m) => m.loadRoleRecap(context.supabase, data))
-            .catch(() => null)
-        : null;
 
     return {
       lifecycle: lifecycleRes,
