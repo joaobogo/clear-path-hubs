@@ -47,8 +47,7 @@ export function SupportViewBanner() {
       void qc.invalidateQueries({ queryKey: ["my-support-sessions"] });
       navigate({ to: "/admin" });
     },
-    onError: (e: unknown) =>
-      toastError(e, { fallback: "Could not end the session" }),
+    onError: (e: unknown) => toastError(e, { fallback: "Could not end the session" }),
   });
   if (!support.active) return null;
   const color =
@@ -59,16 +58,14 @@ export function SupportViewBanner() {
     <div
       role="status"
       aria-live="polite"
-      className={`sticky top-0 z-40 border-b px-4 py-2 text-sm ${color}`}
+      className={`relative border-b px-4 py-2 text-sm ${color}`}
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1">
         <ShieldAlert className="h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="font-medium">
             Viewing the dashboard for{" "}
-            <span className="font-semibold">
-              {support.organizationName ?? "this client"}
-            </span>
+            <span className="font-semibold">{support.organizationName ?? "this client"}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-80">
             {support.sessionRef ? (
