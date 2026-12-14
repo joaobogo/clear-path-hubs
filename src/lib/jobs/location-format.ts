@@ -66,7 +66,7 @@ export function dedupeLocationParts(parts: (string | null | undefined)[]): strin
 export function normalizeLocationString(input: string | null | undefined): string | null {
   if (!input) return null;
   const parts = input
-    .split(/\s*[,\-]\s*/)
+    .split(/\s*[,-]\s*/)
     .map((s) => s.trim())
     .filter(Boolean);
   const deduped = dedupeLocationParts(parts);
