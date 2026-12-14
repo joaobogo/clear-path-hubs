@@ -29,7 +29,7 @@ export function SnapshotTile({
     <Link
       to={to as never}
       search={Object.keys(searchObj).length ? (searchObj as never) : undefined}
-      className="rounded-xl border bg-card p-3 hover:border-primary/40 transition min-h-16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="min-h-16 flex-1 basis-[30%] bg-card p-3 sm:basis-0 transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="text-2xl font-semibold tabular-nums mt-1 min-h-[2rem]">
@@ -39,4 +39,3 @@ export function SnapshotTile({
     </Link>
   );
 }
-

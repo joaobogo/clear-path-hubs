@@ -62,7 +62,11 @@ export function HiringSnapshot({
   // zero when they didn't: a missing figure reads as a dash plus a short reason.
   const stageTiles = [
     { label: stageDisplayName("delivered"), value: part?.awaiting, filter: { stage: "delivered" } },
-    { label: stageDisplayName("shortlisted"), value: part?.shortlisted, filter: { stage: "shortlisted" } },
+    {
+      label: stageDisplayName("shortlisted"),
+      value: part?.shortlisted,
+      filter: { stage: "shortlisted" },
+    },
     {
       label: stageDisplayName("interview_process"),
       value: part?.interviewing,
@@ -97,7 +101,8 @@ export function HiringSnapshot({
               : `Adds up to ${total} candidate${total === 1 ? "" : "s"}`}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {/* One strip, one number per stage — not a wall of boxes (v2 visual direction). */}
+        <div className="flex flex-wrap gap-px overflow-hidden rounded-xl border bg-border sm:flex-nowrap">
           {stageTiles.map((tile) => (
             <SnapshotTile
               key={tile.label}
@@ -111,7 +116,6 @@ export function HiringSnapshot({
           ))}
         </div>
       </div>
-
     </section>
   );
 }

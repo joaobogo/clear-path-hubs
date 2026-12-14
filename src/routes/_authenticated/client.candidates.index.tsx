@@ -1,9 +1,16 @@
-import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
+import {
+  makeRouteErrorComponent,
+  makeRouteNotFoundComponent,
+} from "@/components/workspace/route-states";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { loadCompareSelection, saveCompareSelection, clearCompareSelection } from "@/lib/client-compare-store";
+import {
+  loadCompareSelection,
+  saveCompareSelection,
+  clearCompareSelection,
+} from "@/lib/client-compare-store";
 
 import { z } from "zod";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
@@ -18,16 +25,17 @@ import { VisibilityNote } from "@/components/client/visibility-note";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompareTray, CompareSheet } from "@/components/client/candidate-comparison";
-import {
-  compareEligibility,
-  COMPARE_MAX,
-  COMPARE_MIN,
-} from "@/lib/client-compare";
+import { compareEligibility, COMPARE_MAX, COMPARE_MIN } from "@/lib/client-compare";
 import { QueryErrorCard } from "@/components/client/query-error";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { filterAndSortCandidates } from "@/lib/client-candidate-list-filter";
 import { makeWorkspacePending } from "@/components/workspace/pending-states";
-import { STAGE_OPTIONS, FIT_OPTIONS, CRITICAL_OPTIONS, REVIEW_OPTIONS } from "@/components/client/candidates/constants";
+import {
+  STAGE_OPTIONS,
+  FIT_OPTIONS,
+  CRITICAL_OPTIONS,
+  REVIEW_OPTIONS,
+} from "@/components/client/candidates/constants";
 import { HiringSnapshot } from "@/components/client/candidates/hiring-snapshot";
 import { CandidatesFiltersPanel } from "@/components/client/candidates/filters-panel";
 import { CandidatesEmptyState } from "@/components/client/candidates/candidates-empty-state";
@@ -40,57 +48,55 @@ import { plural } from "@/lib/format/plural";
 import { computeCandidateKpis } from "@/lib/client/candidate-kpi";
 
 const searchSchema = z.object({
- q: fallback(z.string(), "").default(""),
- position: fallback(z.string(), "").default(""),
- stage: fallback(z.string(), "all").default("all"),
- fit: fallback(z.string(), "all").default("all"),
- critical: fallback(z.string(), "all").default("all"),
- // Unfiltered by default: a filtered-by-default list made "All candidates"
- // links look broken. "Awaiting your review" is one click away as a chip.
- review: fallback(z.string(), "all").default("all"),
- availability: fallback(z.string(), "all").default("all"),
- minExp: fallback(z.string(), "").default(""),
- location: fallback(z.string(), "").default(""),
- sort: fallback(z.string(), "score").default("score"),
- view: fallback(z.enum(["list", "compare", "board"]), "list").default("list"),
- org: fallback(z.string().uuid().optional(), undefined),
- // Canonical KPI drill-through key. Mirrors client-kpi.server predicates:
- // "top" → isTopMatch (band ∈ exceptional|top|strong)
- // "interview_pipeline" → isInInterview (stage ∈ interview_process|offer OR active interview)
- filter: fallback(z.enum(["all", "top", "interview_pipeline"]), "all").default("all"),
+  q: fallback(z.string(), "").default(""),
+  position: fallback(z.string(), "").default(""),
+  stage: fallback(z.string(), "all").default("all"),
+  fit: fallback(z.string(), "all").default("all"),
+  critical: fallback(z.string(), "all").default("all"),
+  // Unfiltered by default: a filtered-by-default list made "All candidates"
+  // links look broken. "Awaiting your review" is one click away as a chip.
+  review: fallback(z.string(), "all").default("all"),
+  availability: fallback(z.string(), "all").default("all"),
+  minExp: fallback(z.string(), "").default(""),
+  location: fallback(z.string(), "").default(""),
+  sort: fallback(z.string(), "score").default("score"),
+  view: fallback(z.enum(["list", "compare", "board"]), "list").default("list"),
+  org: fallback(z.string().uuid().optional(), undefined),
+  // Canonical KPI drill-through key. Mirrors client-kpi.server predicates:
+  // "top" → isTopMatch (band ∈ exceptional|top|strong)
+  // "interview_pipeline" → isInInterview (stage ∈ interview_process|offer OR active interview)
+  filter: fallback(z.enum(["all", "top", "interview_pipeline"]), "all").default("all"),
   // Unicorn-only shortcut: candidates at or above 95.
   // Rule lives in scoring/bands.ts.
- unicorn: fallback(z.string(), "0").default("0"),
- // Comma-separated match IDs for shareable comparison links.
- compare: fallback(z.string(), "").default(""),
+  unicorn: fallback(z.string(), "0").default("0"),
+  // Comma-separated match IDs for shareable comparison links.
+  compare: fallback(z.string(), "").default(""),
 });
-
-
 
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: true, width: "7xl" });
 export const Route = createFileRoute("/_authenticated/client/candidates/")({
-	pendingMs: 150,
-	pendingComponent: RoutePending,
-  errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.candidates.index.tsx"),
+  pendingMs: 150,
+  pendingComponent: RoutePending,
+  errorComponent: makeRouteErrorComponent(
+    "client",
+    "src/routes/_authenticated/client.candidates.index.tsx",
+  ),
   notFoundComponent: makeRouteNotFoundComponent("client"),
- validateSearch: zodValidator(searchSchema),
- head: () => ({
- meta: [
- { title: "Candidates · Client workspace" },
- { name: "robots", content: "noindex" },
- ],
- }),
- component: CandidatesPage,
+  validateSearch: zodValidator(searchSchema),
+  head: () => ({
+    meta: [{ title: "Candidates · Client workspace" }, { name: "robots", content: "noindex" }],
+  }),
+  component: CandidatesPage,
 });
 
 function CandidatesPage() {
- const search = Route.useSearch();
- const navigate = Route.useNavigate();
- const ctxFn = useServerFn(getClientContext);
- const listFn = useServerFn(getClientCandidates);
- const overviewFn = useServerFn(loadClientOverview);
- const positionsFn = useServerFn(getClientPositions);
- const orgSearch = useClientOrgSearch();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const ctxFn = useServerFn(getClientContext);
+  const listFn = useServerFn(getClientCandidates);
+  const overviewFn = useServerFn(loadClientOverview);
+  const positionsFn = useServerFn(getClientPositions);
+  const orgSearch = useClientOrgSearch();
 
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -108,11 +114,11 @@ function CandidatesPage() {
   });
   const { data: overview, isFetching: kpisLoading } = overviewQuery;
 
- const { data: positions = [] } = useQuery({
- queryKey: ["client-positions-filter", orgId],
- queryFn: () => positionsFn({ data: { orgId: orgId! } }),
- enabled: !!orgId,
- });
+  const { data: positions = [] } = useQuery({
+    queryKey: ["client-positions-filter", orgId],
+    queryFn: () => positionsFn({ data: { orgId: orgId! } }),
+    enabled: !!orgId,
+  });
 
   const {
     data: rowsRaw = [],
@@ -123,7 +129,14 @@ function CandidatesPage() {
     error: rowsError,
     refetch,
   } = useQuery({
-    queryKey: ["client-candidates", orgId, search.position, search.stage, search.fit, search.filter],
+    queryKey: [
+      "client-candidates",
+      orgId,
+      search.position,
+      search.stage,
+      search.fit,
+      search.filter,
+    ],
     queryFn: () =>
       withQueryTimeout(
         listFn({
@@ -145,43 +158,40 @@ function CandidatesPage() {
   // still in flight, while the candidate itself still read "Hired".
   const rowKpis = useMemo(() => {
     if (rowsStatus !== "success") return undefined;
-    return computeCandidateKpis(
-      rowsRaw as ClientCandidateDTO[],
-      overview?.kpis?.hires,
-    );
+    return computeCandidateKpis(rowsRaw as ClientCandidateDTO[], overview?.kpis?.hires);
   }, [rowsRaw, rowsStatus, overview?.kpis?.hires]);
 
   // The overview query is still used for the workspace timestamp and as a fallback
   // while the candidate list is in its first load.
   const mergedKpis = rowKpis ?? overview?.kpis;
 
- useEffect(() => {
- const onRefresh = () => refetch();
- window.addEventListener("client:refresh", onRefresh);
- return () => window.removeEventListener("client:refresh", onRefresh);
- }, [refetch]);
+  useEffect(() => {
+    const onRefresh = () => refetch();
+    window.addEventListener("client:refresh", onRefresh);
+    return () => window.removeEventListener("client:refresh", onRefresh);
+  }, [refetch]);
 
- // The workspace lookup gates the list and the KPI tiles. If it fails, both
- // must show a reason and a Retry — never a skeleton and never a zeroed tile.
- const gate = orgGate(ctxQuery, orgId);
- const hasRows = (rowsRaw as ClientCandidateDTO[]).length > 0;
- const listStuck = useStuckAfter(!hasRows && !gate.failed && !isError);
- const listPanel = panelState({
- gate,
- hasData: hasRows,
- isFetching: isFetching || isLoading,
- isError,
- error: rowsError,
- stuck: listStuck,
- });
+  // The workspace lookup gates the list and the KPI tiles. If it fails, both
+  // must show a reason and a Retry — never a skeleton and never a zeroed tile.
+  const gate = orgGate(ctxQuery, orgId);
+  const hasRows = (rowsRaw as ClientCandidateDTO[]).length > 0;
+  const listStuck = useStuckAfter(!hasRows && !gate.failed && !isError);
+  const listPanel = panelState({
+    gate,
+    hasData: hasRows,
+    isFetching: isFetching || isLoading,
+    isError,
+    error: rowsError,
+    stuck: listStuck,
+  });
   const kpiStuck = useStuckAfter(!mergedKpis && !gate.failed && !isError);
   const kpiPanel = panelState({
-  gate,
-  hasData: mergedKpis !== undefined,
-  isFetching: isLoading || isFetching,
-  isError: isError,
-  error: rowsError,
-  stuck: kpiStuck,
+    gate,
+    hasData: mergedKpis !== undefined,
+    isFetching: isLoading || isFetching,
+    isError: isError,
+    error: rowsError,
+    stuck: kpiStuck,
   });
   const retryAll = async () => {
     if (gate.failed) await gate.retry();
@@ -189,41 +199,51 @@ function CandidatesPage() {
     await overviewQuery.refetch();
   };
 
+  // Availability values are derived from the authorized set only — never a fixed
+  // list, so the filter can't hint at candidates the client cannot see.
+  const availabilityOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (rowsRaw as ClientCandidateDTO[])
+            .map((c) => c.candidate.availability?.trim())
+            .filter((v): v is string => !!v),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [rowsRaw],
+  );
 
- // Availability values are derived from the authorized set only — never a fixed
- // list, so the filter can't hint at candidates the client cannot see.
- const availabilityOptions = useMemo(
- () =>
- Array.from(
- new Set(
- (rowsRaw as ClientCandidateDTO[])
- .map((c) => c.candidate.availability?.trim())
- .filter((v): v is string => !!v),
- ),
- ).sort((a, b) => a.localeCompare(b)),
- [rowsRaw],
- );
+  // Client-side filter + sort applied to the sanitized DTOs. The predicates
+  // live in one tested module so the chips and the KPI drill-throughs cannot
+  // drift from the tile definitions.
+  const filtered = useMemo(
+    () => filterAndSortCandidates(rowsRaw as ClientCandidateDTO[], search),
+    [rowsRaw, search],
+  );
 
- // Client-side filter + sort applied to the sanitized DTOs. The predicates
- // live in one tested module so the chips and the KPI drill-throughs cannot
- // drift from the tile definitions.
- const filtered = useMemo(
-  () => filterAndSortCandidates(rowsRaw as ClientCandidateDTO[], search),
-  [rowsRaw, search],
- );
-
- // Bounded pagination — clamp render to a fixed page size so no unbounded lists ship.
- const PAGE_SIZE = 24;
- const [page, setPage] = useState(1);
- useEffect(() => {
- setPage(1);
- }, [search.q, search.position, search.stage, search.fit, search.critical, search.review, search.availability, search.minExp, search.location, search.sort, search.filter, search.unicorn, orgId]);
- const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
- const currentPage = Math.min(page, totalPages);
- const paged = filtered.slice(
- (currentPage - 1) * PAGE_SIZE,
- currentPage * PAGE_SIZE,
- );
+  // Bounded pagination — clamp render to a fixed page size so no unbounded lists ship.
+  const PAGE_SIZE = 24;
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [
+    search.q,
+    search.position,
+    search.stage,
+    search.fit,
+    search.critical,
+    search.review,
+    search.availability,
+    search.minExp,
+    search.location,
+    search.sort,
+    search.filter,
+    search.unicorn,
+    orgId,
+  ]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   // Comparison state — seed from ?compare= (highest priority), or from local
   // storage ONLY when the URL explicitly reopens the comparison view. A fresh
@@ -267,12 +287,11 @@ function CandidatesPage() {
     }
   }, [compareIds, orgId]);
 
-
-
   useEffect(() => {
     // Drop any selection that is no longer client-visible (tenant switch, filter change to hidden rows).
     // EXCEPT if we just loaded the page and are initializing from storage/URL.
-    if (!rowsRaw || (rowsRaw as ClientCandidateDTO[]).length === 0 || initialCompare.length > 0) return;
+    if (!rowsRaw || (rowsRaw as ClientCandidateDTO[]).length === 0 || initialCompare.length > 0)
+      return;
 
     setCompareIds((ids) => {
       if (ids.length === 0) return ids;
@@ -300,15 +319,13 @@ function CandidatesPage() {
     }
   }, [orgId]);
 
-
-
- const selectedCandidates = useMemo(
- () =>
- compareIds
- .map((id) => (rowsRaw as ClientCandidateDTO[]).find((r) => r.match_id === id))
- .filter(Boolean) as ClientCandidateDTO[],
- [compareIds, rowsRaw],
- );
+  const selectedCandidates = useMemo(
+    () =>
+      compareIds
+        .map((id) => (rowsRaw as ClientCandidateDTO[]).find((r) => r.match_id === id))
+        .filter(Boolean) as ClientCandidateDTO[],
+    [compareIds, rowsRaw],
+  );
 
   // Bulk CV download targets — only the ticked candidates. Both Compare and
   // Download stay disabled until 2–4 candidates are selected.
@@ -331,252 +348,257 @@ function CandidatesPage() {
     return null;
   }, [selectedCandidates.length]);
 
- const compareCheck = compareEligibility(selectedCandidates);
- const crossPosition = !compareCheck.ok && selectedCandidates.length >= 2;
+  const compareCheck = compareEligibility(selectedCandidates);
+  const crossPosition = !compareCheck.ok && selectedCandidates.length >= 2;
 
- const setF = (patch: Partial<typeof search>) =>
- navigate({ search: { ...search, ...patch } as never });
+  const setF = (patch: Partial<typeof search>) =>
+    navigate({ search: { ...search, ...patch } as never });
 
- // Board edit rights mirror the role board exactly: viewers get a read-only
- // board, and support mode never mutates a client's pipeline.
- const boardCanEdit =
-  !isSupportView &&
-  (ctx?.active?.role === "client_admin" ||
-   ctx?.active?.role === "client_editor" ||
-   ctx?.active?.role === "platform_admin" ||
-   ctx?.active?.role === "operations");
+  // Board edit rights mirror the role board exactly: viewers get a read-only
+  // board, and support mode never mutates a client's pipeline.
+  const boardCanEdit =
+    !isSupportView &&
+    (ctx?.active?.role === "client_admin" ||
+      ctx?.active?.role === "client_editor" ||
+      ctx?.active?.role === "platform_admin" ||
+      ctx?.active?.role === "operations");
 
- const activeFilters = [
- search.position && {
- key: "position",
- // While the role list is still loading we say "this role" — never a UUID.
- label: `Role: ${
- (positions as Array<{ id: string; title: string }>).find((p) => p.id === search.position)?.title ?? "this role"
- }`,
- },
- search.stage !== "all" && {
- key: "stage",
- label: STAGE_OPTIONS.find((s) => s.key === search.stage)?.label,
- },
- search.fit !== "all" && {
- key: "fit",
- label: FIT_OPTIONS.find((s) => s.key === search.fit)?.label,
- },
- search.critical !== "all" && {
- key: "critical",
- label: CRITICAL_OPTIONS.find((o) => o.key === search.critical)?.label,
- },
- search.review !== "all" && {
- key: "review",
- label: REVIEW_OPTIONS.find((o) => o.key === search.review)?.label,
- },
- search.availability !== "all" && {
- key: "availability",
- label: `Availability: ${search.availability}`,
- },
- search.minExp && { key: "minExp", label: `${search.minExp}+ years experience` },
- search.location && { key: "location", label: `Location: ${search.location}` },
- search.q && { key: "q", label: `Search: ${search.q}` },
- ].filter(Boolean) as { key: string; label: string }[];
+  const activeFilters = [
+    search.position && {
+      key: "position",
+      // While the role list is still loading we say "this role" — never a UUID.
+      label: `Role: ${
+        (positions as Array<{ id: string; title: string }>).find((p) => p.id === search.position)
+          ?.title ?? "this role"
+      }`,
+    },
+    search.stage !== "all" && {
+      key: "stage",
+      label: STAGE_OPTIONS.find((s) => s.key === search.stage)?.label,
+    },
+    search.fit !== "all" && {
+      key: "fit",
+      label: FIT_OPTIONS.find((s) => s.key === search.fit)?.label,
+    },
+    search.critical !== "all" && {
+      key: "critical",
+      label: CRITICAL_OPTIONS.find((o) => o.key === search.critical)?.label,
+    },
+    search.review !== "all" && {
+      key: "review",
+      label: REVIEW_OPTIONS.find((o) => o.key === search.review)?.label,
+    },
+    search.availability !== "all" && {
+      key: "availability",
+      label: `Availability: ${search.availability}`,
+    },
+    search.minExp && { key: "minExp", label: `${search.minExp}+ years experience` },
+    search.location && { key: "location", label: `Location: ${search.location}` },
+    search.q && { key: "q", label: `Search: ${search.q}` },
+  ].filter(Boolean) as { key: string; label: string }[];
 
- const clearFilters = () =>
- navigate({
- search: {
- ...search,
- q: "",
- position: "",
- stage: "all",
- fit: "all",
- critical: "all",
- review: "all",
- availability: "all",
- minExp: "",
- location: "",
- filter: "all",
- unicorn: "0",
- } as never,
- });
+  const clearFilters = () =>
+    navigate({
+      search: {
+        ...search,
+        q: "",
+        position: "",
+        stage: "all",
+        fit: "all",
+        critical: "all",
+        review: "all",
+        availability: "all",
+        minExp: "",
+        location: "",
+        filter: "all",
+        unicorn: "0",
+      } as never,
+    });
 
- // If the decision-first default hides everything, fall back to all candidates
- // once — a client should never land on an empty list when rows exist.
- const relaxed = useRef(false);
- useEffect(() => {
- if (relaxed.current) return;
- if (search.review !== "awaiting") { relaxed.current = true; return; }
- const rows = rowsRaw as ClientCandidateDTO[];
- if (rows.length === 0) return;
- relaxed.current = true;
- if (!rows.some((c) => c.stage === "delivered")) {
- navigate({ search: { ...search, review: "all" } as never, replace: true });
- }
- // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [rowsRaw]);
+  // If the decision-first default hides everything, fall back to all candidates
+  // once — a client should never land on an empty list when rows exist.
+  const relaxed = useRef(false);
+  useEffect(() => {
+    if (relaxed.current) return;
+    if (search.review !== "awaiting") {
+      relaxed.current = true;
+      return;
+    }
+    const rows = rowsRaw as ClientCandidateDTO[];
+    if (rows.length === 0) return;
+    relaxed.current = true;
+    if (!rows.some((c) => c.stage === "delivered")) {
+      navigate({ search: { ...search, review: "all" } as never, replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowsRaw]);
 
- return (
-  <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-28">
+  return (
+    <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-28">
+      {/* Header */}
+      <header className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Candidates</h1>
 
-  {/* Header */}
-  <header className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-    <div className="min-w-0">
-      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Candidates</h1>
-      <p className="text-sm text-muted-foreground mt-1">
-        Review, compare, and progress the candidates delivered for your open roles.
-
-      </p>
-
-      <VisibilityNote className="mt-2" />
-    </div>
-    <div className="flex flex-col items-stretch gap-2 sm:shrink-0 sm:items-end">
-      <Button
-        size="sm"
-        onClick={() => setCompareOpen(true)}
-        disabled={!compareCheck.ok}
-        title={compareCheck.reason ?? undefined}
-      >
-        {/* Counts render only from a comparable selection — "Compare 1 side
+          <VisibilityNote className="mt-2" />
+        </div>
+        <div className="flex flex-col items-stretch gap-2 sm:shrink-0 sm:items-end">
+          <Button
+            size="sm"
+            onClick={() => setCompareOpen(true)}
+            disabled={!compareCheck.ok}
+            title={compareCheck.reason ?? undefined}
+          >
+            {/* Counts render only from a comparable selection — "Compare 1 side
             by side" is not a thing (audit S-19/C-08). */}
-        Compare {selectedCandidates.length >= COMPARE_MIN ? `${selectedCandidates.length} ` : ""}side by side
-      </Button>
-      <BulkCvDownloadButton
-        targets={cvTargets}
-        label={
-          selectedCandidates.length >= 2
-            ? `Download ${plural(selectedCandidates.length, "CV", "CVs")} (ZIP)`
-            : "Download CVs (ZIP)"
-        }
-        disabledReason={bulkDownloadDisabledReason}
+            Compare{" "}
+            {selectedCandidates.length >= COMPARE_MIN ? `${selectedCandidates.length} ` : ""}side by
+            side
+          </Button>
+          <BulkCvDownloadButton
+            targets={cvTargets}
+            label={
+              selectedCandidates.length >= 2
+                ? `Download ${plural(selectedCandidates.length, "CV", "CVs")} (ZIP)`
+                : "Download CVs (ZIP)"
+            }
+            disabledReason={bulkDownloadDisabledReason}
+          />
+          <div className="text-xs text-muted-foreground sm:text-right">
+            {overview?.last_updated && <div>Updated {formatDate(overview.last_updated)}</div>}
+          </div>
+        </div>
+      </header>
+
+      <HiringSnapshot
+        kpis={mergedKpis}
+        loading={kpiPanel.loading}
+        isError={kpiPanel.isError}
+        error={kpiPanel.error}
+        onRetry={retryAll}
+        retrying={kpisLoading || gate.retrying}
+        orgSearch={orgSearch}
+        awaitingDecision={rowKpis?.awaiting_decision ?? overview?.kpis?.awaiting_decision}
       />
-      <div className="text-xs text-muted-foreground sm:text-right">
-        {overview?.last_updated && (
-          <div>Updated {formatDate((overview.last_updated))}</div>
-        )}
-        <div>Select {COMPARE_MIN}–{COMPARE_MAX} candidates on one role</div>
-      </div>
-    </div>
-  </header>
 
-  <HiringSnapshot
-    kpis={mergedKpis}
-    loading={kpiPanel.loading}
-    isError={kpiPanel.isError}
-    error={kpiPanel.error}
-    onRetry={retryAll}
-    retrying={kpisLoading || gate.retrying}
-    orgSearch={orgSearch}
-    awaitingDecision={rowKpis?.awaiting_decision ?? overview?.kpis?.awaiting_decision}
-  />
+      <CandidatesFiltersPanel
+        search={search}
+        setF={setF}
+        positions={positions}
+        availabilityOptions={availabilityOptions}
+        activeFilters={activeFilters}
+        clearFilters={clearFilters}
+        orgId={orgId}
+        ctxRole={ctx?.active?.role}
+        onApplySavedView={(f) => navigate({ search: { ...search, ...f } as never })}
+        resultCount={filtered.length}
+        totalCount={(rowsRaw as ClientCandidateDTO[]).length}
+      />
 
-  <CandidatesFiltersPanel
-    search={search}
-    setF={setF}
-    positions={positions}
-    availabilityOptions={availabilityOptions}
-    activeFilters={activeFilters}
-    clearFilters={clearFilters}
-    orgId={orgId}
-    ctxRole={ctx?.active?.role}
-    onApplySavedView={(f) => navigate({ search: { ...search, ...f } as never })}
-    resultCount={filtered.length}
-    totalCount={(rowsRaw as ClientCandidateDTO[]).length}
-  />
-
-  {/* Applications still in assessment, stated above the rows. The empty
+      {/* Applications still in assessment, stated above the rows. The empty
       state says this too, but only when there is nothing to show — so a
       workspace with one delivered candidate and eleven in review read as
       "1 candidate" and nothing else (audit #4, item 49). */}
-  {!listPanel.loading && !listPanel.isError && filtered.length > 0 && (
-    <InReviewStrip orgId={orgId} positionId={search.position || undefined} />
-  )}
+      {!listPanel.loading && !listPanel.isError && filtered.length > 0 && (
+        <InReviewStrip orgId={orgId} positionId={search.position || undefined} />
+      )}
 
- {/* Results — loading, failure and "none approved yet" are distinct states */}
-  {listPanel.loading ? (
-  <div className="rounded-xl border bg-card p-4 space-y-3">
-   {Array.from({ length: 6 }).map((_, i) => (
-    <Skeleton key={i} className="h-12 w-full rounded-lg" />
-   ))}
-  </div>
- ) : listPanel.isError ? (
- <QueryErrorCard
-  title={gate.noWorkspace ? "No workspace is attached to this account" : "We couldn't load your candidates"}
-  error={listPanel.error}
-  onRetry={retryAll}
-  retrying={isFetching || gate.retrying}
-  />
-  ) : filtered.length === 0 ? (
-  <CandidatesEmptyState
-             hasCandidates={(rowsRaw as ClientCandidateDTO[]).length > 0}
-             workspaceDelivered={overview?.kpis?.delivered ?? 0}
-             activeFilters={activeFilters}
-             onClear={clearFilters}
-             orgId={orgId}
-             positionId={search.position || undefined}
-           />
-   ) : search.view === "board" && orgId ? (
-            /* Same rows, same filters — only the presentation changes. */
-             <CandidatesBoardView
-               rows={filtered as ClientCandidateDTO[]}
-               orgId={orgId}
-               queryKey={["client-candidates", orgId, search.position, search.stage, search.filter]}
-               canEdit={boardCanEdit}
-               refetch={refetch}
-             />
-   ) : (
-            <CompactList
-              rows={paged}
-              orgId={orgId}
-              orgSearch={orgSearch}
-              compareIds={compareIds}
-              onToggleCompare={toggleCompare}
-            />
-   )}
+      {/* Results — loading, failure and "none approved yet" are distinct states */}
+      {listPanel.loading ? (
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : listPanel.isError ? (
+        <QueryErrorCard
+          title={
+            gate.noWorkspace
+              ? "No workspace is attached to this account"
+              : "We couldn't load your candidates"
+          }
+          error={listPanel.error}
+          onRetry={retryAll}
+          retrying={isFetching || gate.retrying}
+        />
+      ) : filtered.length === 0 ? (
+        <CandidatesEmptyState
+          hasCandidates={(rowsRaw as ClientCandidateDTO[]).length > 0}
+          workspaceDelivered={overview?.kpis?.delivered ?? 0}
+          activeFilters={activeFilters}
+          onClear={clearFilters}
+          orgId={orgId}
+          positionId={search.position || undefined}
+        />
+      ) : search.view === "board" && orgId ? (
+        /* Same rows, same filters — only the presentation changes. */
+        <CandidatesBoardView
+          rows={filtered as ClientCandidateDTO[]}
+          orgId={orgId}
+          queryKey={[
+            "client-candidates",
+            orgId,
+            search.position,
+            search.stage,
+            search.fit,
+            search.filter,
+          ]}
+          canEdit={boardCanEdit}
+          refetch={refetch}
+        />
+      ) : (
+        <CompactList
+          rows={paged}
+          orgId={orgId}
+          orgSearch={orgSearch}
+          compareIds={compareIds}
+          onToggleCompare={toggleCompare}
+        />
+      )}
 
- {/* Bounded pagination */}
- {search.view !== "board" && filtered.length > PAGE_SIZE && (
- <nav
- aria-label="Candidates pagination"
- className="mt-4 flex items-center justify-between gap-3 text-sm"
- >
- <div className="text-xs text-muted-foreground tabular-nums">
- Showing {(currentPage - 1) * PAGE_SIZE + 1}–
- {Math.min(currentPage * PAGE_SIZE, filtered.length)} of{" "}
- {filtered.length}
- </div>
- <div className="flex items-center gap-2">
- <Button
- size="sm"
- variant="outline"
- onClick={() => setPage((p) => Math.max(1, p - 1))}
- disabled={currentPage <= 1}
- >
- Previous
- </Button>
- <span className="text-xs text-muted-foreground tabular-nums">
- Page {currentPage} of {totalPages}
- </span>
- <Button
- size="sm"
- variant="outline"
- onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
- disabled={currentPage >= totalPages}
- >
- Next
- </Button>
- </div>
- </nav>
- )}
+      {/* Bounded pagination */}
+      {search.view !== "board" && filtered.length > PAGE_SIZE && (
+        <nav
+          aria-label="Candidates pagination"
+          className="mt-4 flex items-center justify-between gap-3 text-sm"
+        >
+          <div className="text-xs text-muted-foreground tabular-nums">
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+            {Math.min(currentPage * PAGE_SIZE, filtered.length)} of {filtered.length}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+            >
+              Previous
+            </Button>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              Page {currentPage} of {totalPages}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+            >
+              Next
+            </Button>
+          </div>
+        </nav>
+      )}
 
- {isFetching && (rowsRaw as ClientCandidateDTO[]).length > 0 && (
- <div className="mt-3 text-xs text-muted-foreground">Refreshing…</div>
- )}
+      {isFetching && (rowsRaw as ClientCandidateDTO[]).length > 0 && (
+        <div className="mt-3 text-xs text-muted-foreground">Refreshing…</div>
+      )}
 
-
-  <CompareSheet
-  open={compareOpen && compareCheck.ok}
-  onOpenChange={setCompareOpen}
-  candidates={selectedCandidates}
-  />
-
- </div>
- );
+      <CompareSheet
+        open={compareOpen && compareCheck.ok}
+        onOpenChange={setCompareOpen}
+        candidates={selectedCandidates}
+      />
+    </div>
+  );
 }
-
