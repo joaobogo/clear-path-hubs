@@ -49,8 +49,7 @@ export function PositionFactsBlock({
       ? intakeCtx["target_days_to_offer"]
       : null;
 
-  const hasFacts =
-    !!placementLine || dealBreakersList.length > 0 || interviewStages.length > 0;
+  const hasFacts = !!placementLine || dealBreakersList.length > 0 || interviewStages.length > 0;
 
   return (
     <>
@@ -146,11 +145,7 @@ export function PositionSettingsBlock({
           onChanged={() => void onRefetch()}
         />
         {orgId && !hasClosure && (
-          <CloseRoleDialog
-            orgId={orgId}
-            positionId={position.id}
-            positionTitle={position.title}
-          />
+          <CloseRoleDialog orgId={orgId} positionId={position.id} positionTitle={position.title} />
         )}
       </div>
     </section>
@@ -179,9 +174,7 @@ export function PositionHeader({
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-            {position.title}
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{position.title}</h1>
           <Badge variant="secondary">{clientRoleStatusLabel(clientStatus)}</Badge>
         </div>
         <div className="mt-1 text-sm text-muted-foreground">
@@ -194,19 +187,19 @@ export function PositionHeader({
             formatEnumLabel(position.employment_type) || undefined,
             formatEnumLabel(position.seniority) || undefined,
           ]
-            .filter((part, i, all): part is string =>
-              !!part && all.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === i,
+            .filter(
+              (part, i, all): part is string =>
+                !!part && all.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === i,
             )
             .join(" · ")}
         </div>
         {supportReadOnly ? (
           <div className="mt-2 text-xs text-muted-foreground">
-            Kanban movement is disabled while viewing this workspace as a
-            TaaSFlow administrator.
+            Read-only: viewing as TaaSFlow staff.
           </div>
         ) : !canEdit ? (
           <div className="mt-2 text-xs text-muted-foreground">
-            Read-only view — you do not have edit permission for this workspace.
+            Read-only: you don&apos;t have edit permission here.
           </div>
         ) : null}
       </div>

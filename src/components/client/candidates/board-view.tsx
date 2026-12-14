@@ -64,6 +64,7 @@ export function CandidatesBoardView({
   queryKey,
   canEdit,
   refetch,
+  showRole = true,
 }: {
   /** The already filtered + sorted rows shown by the list. */
   rows: ClientCandidateDTO[];
@@ -71,6 +72,8 @@ export function CandidatesBoardView({
   queryKey: readonly unknown[];
   canEdit: boolean;
   refetch: () => unknown;
+  /** Off on a single role's page, where every card is the same role. */
+  showRole?: boolean;
 }) {
   const [dragOver, setDragOver] = useState<MatchStage | null>(null);
   const [declining, setDeclining] = useState<{ matchId: string; name: string | null } | null>(null);
@@ -120,7 +123,7 @@ export function CandidatesBoardView({
         movePending={move.isPending}
         pendingMatchId={move.isPending ? (move.variables?.matchId ?? null) : null}
         attemptMove={attemptMove}
-        showRole
+        showRole={showRole}
         emptyHint="No candidates here"
       />
       <DeclineReasonDialog

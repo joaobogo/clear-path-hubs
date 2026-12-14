@@ -3,6 +3,8 @@ import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import type { RequirementRow } from "@/lib/client-fit-presentation";
 import { getEvidenceCounts, MUST_HAVE_MEASURE_LABELS } from "./client/evidence-counts";
 import { resolveRequirementStatus } from "./client/requirement-status";
+import { laneFor } from "./client-pipeline-lane";
+import { sortCandidates } from "./client-candidate-list-filter";
 
 export const COMPARE_MIN = 2;
 export const COMPARE_MAX = 4;
@@ -89,7 +91,6 @@ export function buildCompareMatrix(candidates: ClientCandidateDTO[]): CompareMat
         verbatim: !!quoted,
       };
     });
-
 
     return {
       key,
@@ -180,6 +181,20 @@ export function defaultCompareSelection(candidates: ClientCandidateDTO[]): strin
   return best.slice(0, COMPARE_MAX).map((c) => c.match_id);
 }
 
+/** Lanes where a comparison still helps a decision. */
+const COMPARABLE_LANES = new Set(["delivered", "shortlisted", "interview_process", "offer"]);
+
+/**
+ * The role page's pre-selection: the best-scored candidates still in play on
+ * one role, best first, capped at `limit`. Fewer than COMPARE_MIN means there
+ * is nothing to compare, so nothing is pre-selected.
+ */
+export function topCompareSelection(rows: ClientCandidateDTO[], limit = 3): string[] {
+  const active = rows.filter((c) => COMPARABLE_LANES.has(laneFor(c) ?? ""));
+  const picked = sortCandidates(active, "score").slice(0, Math.min(limit, COMPARE_MAX));
+  return picked.length >= COMPARE_MIN ? picked.map((c) => c.match_id) : [];
+}
+
 // ─── Role-page side-by-side compare (max three columns) ─────────────────────
 //
 // Deliberately narrower than CompareSheet: same fields for every candidate,
@@ -216,7 +231,9 @@ const ROLE_STAGE_LABELS: Record<string, string> = {
 };
 
 function txt(v: unknown): string {
-  return String(v ?? "").replace(/\s+/g, " ").trim();
+  return String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function roleStageLabel(stage: string): string {
@@ -227,7 +244,11 @@ function roleStageLabel(stage: string): string {
 function mustHaveLabels(c: ClientCandidateDTO, met: boolean): string[] {
   return c.requirement_rows
     .filter((r) => r.importance === "must_have")
-    .filter((r) => (met ? r.status === "met" || r.status === "partial" : r.status !== "met" && r.status !== "partial"))
+    .filter((r) =>
+      met
+        ? r.status === "met" || r.status === "partial"
+        : r.status !== "met" && r.status !== "partial",
+    )
     .map((r) => (met && r.status === "partial" ? `${txt(r.label)} (partly)` : txt(r.label)))
     .filter(Boolean);
 }
@@ -264,9 +285,7 @@ export function buildRoleComparison(input: ClientCandidateDTO[]): RoleComparison
         const labels = c.requirement_rows
           .filter((r) => r.importance === "must_have" && r.status === "met")
           .map((r) => r.label);
-        return labels.length
-          ? labels
-          : [`${counts.must_met} of ${counts.must_total} fully met`];
+        return labels.length ? labels : [`${counts.must_met} of ${counts.must_total} fully met`];
       },
     },
     {
@@ -311,7 +330,9 @@ export function buildRoleComparison(input: ClientCandidateDTO[]): RoleComparison
       matchId: c.match_id,
       name: c.candidate.display_name,
       subtitle:
-        [txt(c.candidate.current_role), txt(c.candidate.current_company)].filter(Boolean).join(" · ") ||
+        [txt(c.candidate.current_role), txt(c.candidate.current_company)]
+          .filter(Boolean)
+          .join(" · ") ||
         txt(c.candidate.headline) ||
         null,
     })),

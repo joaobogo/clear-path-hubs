@@ -1,31 +1,18 @@
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
 import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
 import { getClientContext } from "@/lib/client-context.functions";
-import { type MatchStage } from "@/lib/client-match-stage";
-import {
-  TIMEZONE_BAND_LABELS,
-  SPONSORSHIP_LABELS,
-} from "@/lib/express-intake-schema";
-import { useStageMove } from "@/lib/client/use-stage-move";
-import { DeclineReasonDialog } from "@/components/client/decline-reason-dialog";
 
 import { confirmRoleBlueprint } from "@/lib/client-positions.functions";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { useSupportView } from "@/lib/support-view";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ChevronDown } from "lucide-react";
 import { RoleMessagesPanel } from "@/components/client/role-messages-panel";
-
 
 import { InfoRequestList } from "@/components/client/info-requests";
 import { RoleClosureRecord } from "@/components/client/close-role-dialog";
@@ -36,24 +23,20 @@ import { LiveUpdatedChip } from "@/components/client/live-updated-chip";
 import { PositionDetailPending } from "@/components/client/position-detail/pending";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { ViewerReadOnlyNotice } from "@/components/client/states";
-import { STAGE_GRAPH } from "@/components/client/position-detail/constants";
-import { SummaryTile } from "@/components/client/position-detail/summary-tile";
 import { PositionHeader } from "@/components/client/position-detail/header";
 import { PositionHandoffView } from "@/components/client/position-detail/handoff-view";
 import { RoleStatusSection } from "@/components/client/position-detail/role-status-section";
-import { EvidencePanels } from "@/components/client/position-detail/evidence-panels";
+import { RoleCandidates } from "@/components/client/position-detail/role-candidates";
+import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
+import { RoleBlueprint } from "@/components/product/role-blueprint";
 import { RoleStoryPanel } from "@/components/client/position-detail/role-story";
 import { useDetailCrumb } from "@/lib/workspace/crumb-label";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 import { positionDetailQuery } from "@/lib/client-position-detail-query";
 
-
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
-    meta: [
-      { title: "Role · Client workspace" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Role · Client workspace" }, { name: "robots", content: "noindex" }],
   }),
   // Prefetch the primary payload before first paint. The workspace context is
   // already in cache from the /client layout loader, so this is one request.
@@ -77,7 +60,10 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id")({
     </SkeletonTimeout>
   ),
   notFoundComponent: () => <div className="p-8">Role not found.</div>,
-  errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.positions.$id.tsx"),
+  errorComponent: makeRouteErrorComponent(
+    "client",
+    "src/routes/_authenticated/client.positions.$id.tsx",
+  ),
   component: PositionDetailPage,
 });
 
@@ -141,8 +127,6 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
     invalidateKeys: [queryKey, ["client-overview", orgId], ["client-positions", orgId]],
   });
 
-  const [declining, setDeclining] = useState<{ matchId: string; name: string | null } | null>(null);
-
   const confirmBlueprintFn = useServerFn(confirmRoleBlueprint);
   const confirmBlueprint = useMutation({
     mutationFn: () => confirmBlueprintFn({ data: { orgId: orgId!, positionId: id } }),
@@ -152,20 +136,6 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
     },
     onError: (e: unknown) =>
       toastError(e, { fallback: "We couldn't record that. Please try again." }),
-  });
-
-  // The one client-side stage-move path, shared with the Candidates board.
-  const move = useStageMove({
-    orgId,
-    queryKey,
-    getMatches: (cached: AnyRow) => (cached?.matches as AnyRow[] | undefined) ?? [],
-    refetch,
-    invalidateKeys: [
-      kpiCacheKeys.client.overview(orgId),
-      kpiCacheKeys.client.positions(orgId),
-      kpiCacheKeys.client.candidates(orgId),
-      kpiCacheKeys.client.interviews(orgId),
-    ],
   });
 
   // Published before any early return / throw so hook order stays stable.
@@ -182,7 +152,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       ctx?.active?.role === "platform_admin" ||
       ctx?.active?.role === "operations");
 
-  const { position, matches, activity, summary } = data;
+  const { position, activity, summary } = data;
 
   // ── Handoff after a hire ────────────────────────────────────────────────────
   // With a confirmed hire on the role, the search view is replaced by what
@@ -201,88 +171,17 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
     );
   }
 
-  const attemptMove = (matchId: string, from: MatchStage, to: MatchStage) => {
-    if (from === to) return;
-    const allowed = STAGE_GRAPH[from] ?? [];
-    if (!allowed.includes(to)) {
-      toast.error(
-        `Cannot move from ${from.replace("_", " ")} to ${to.replace("_", " ")}.`,
-      );
-      return;
-    }
-    if (to === "not_moving_forward") {
-      // A decline is a real answer to a person: it always carries a structured
-      // reason from the shared catalogue, never a free-text prompt.
-      const m = (matches as AnyRow[]).find((r) => r.id === matchId);
-      setDeclining({ matchId, name: (m?.candidate_name as string) ?? null });
-      return;
-    }
-
-    move.mutate({ matchId, toStage: to });
-  };
-
-  /**
-   * Placement and authorisation, read back from what the client actually stated
-   * at intake. Nothing is inferred: a missing answer simply does not show.
-   */
-  const placementLine = (() => {
-    const ictx = (position.intake_context ?? {}) as Record<string, unknown>;
-    const auth = (position.work_authorization ?? {}) as Record<string, unknown>;
-    const parts: string[] = [];
-    const days = Number(ictx.onsite_days ?? 0);
-    if (position.work_model === "hybrid" && days > 0) {
-      parts.push(`${days} day${days === 1 ? "" : "s"} on site each week`);
-    }
-    if (position.work_model === "remote") {
-      if (ictx.remote_anywhere_in_country === true) parts.push("Anywhere in the country");
-      const tz = Array.isArray(ictx.remote_timezones) ? (ictx.remote_timezones as string[]) : [];
-      if (tz.length > 0) {
-        parts.push(`Timezones: ${tz.map((t) => TIMEZONE_BAND_LABELS[t] ?? t).join(", ")}`);
-      }
-    }
-    const sponsorship =
-      typeof auth.sponsorship_available === "boolean"
-        ? auth.sponsorship_available
-        : typeof ictx.sponsorship_available === "string"
-          ? ictx.sponsorship_available === "yes"
-          : null;
-    if (sponsorship !== null) {
-      parts.push(SPONSORSHIP_LABELS[sponsorship ? "yes" : "no"]);
-    }
-    return parts.join(" · ");
-  })();
-
-  const actionRequired: Array<{ label: string; href?: string; search?: Record<string, string> }> = [];
-  if (summary.delivered > 0) {
-    actionRequired.push({
-      label: `${summary.delivered} new candidate${summary.delivered === 1 ? "" : "s"} to review`,
-      href: "/client/candidates",
-      search: { position: id, stage: "delivered" },
-    });
-  }
-  if (summary.offers > 0) {
-    actionRequired.push({
-      label: `${summary.offers} offer${summary.offers === 1 ? "" : "s"} awaiting response`,
-      href: "/client/candidates",
-      search: { position: id, stage: "offer", view: "board" },
-    });
-  }
-  if (position.status === "needs_clarification") {
-    actionRequired.push({
-      label: "TaaSFlow needs clarification from your team",
-      href: `/client/positions/${id}`,
-      search: { tab: "brief" },
-    });
-  }
+  // The few numbers that matter on a role (D6). Same summary the Roles list
+  // and Overview read, so the counts agree everywhere (F1).
+  const inProgress =
+    summary.delivered + summary.shortlisted + summary.interviewing + summary.offers;
+  const waitingOnYou = summary.delivered + summary.offers;
+  const needsClarification = position.status === "needs_clarification";
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* Breadcrumb */}
       <div className="flex items-center justify-between gap-3">
-        <Link
-          to="/client/positions"
-          className="text-sm text-muted-foreground hover:underline"
-        >
+        <Link to="/client/positions" className="text-sm text-muted-foreground hover:underline">
           ← All roles
         </Link>
         <LiveUpdatedChip updatedAt={live.updatedAt} />
@@ -298,7 +197,6 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       {/* One-screen recap of the finished search. */}
       {closure && !closure.paused && recap && <RoleRecapPanel recap={recap} />}
 
-      {/* 1. Header */}
       <PositionHeader
         position={position}
         orgId={orgId}
@@ -318,114 +216,98 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       </div>
 
-      <RoleStatusSection
-        progress={data.progress}
-        pipelineLine={summary.pipeline_line}
-      />
+      {needsClarification && (
+        <div className="flex items-center gap-2 rounded-xl border taas-bd-warning taas-bg-warning-soft px-4 py-3 text-sm">
+          <AlertCircle className="h-4 w-4 shrink-0 taas-fg-warning" aria-hidden />
+          <span>TaaSFlow needs clarification from your team on this role.</span>
+        </div>
+      )}
 
-      {/* 2. Hiring summary */}
-      <section aria-label="Hiring summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryTile
-          label="Openings"
-          value={summary.openings}
-          hint={summary.openings > 1 ? "Multiple hires expected" : "Single hire"}
+      <RoleStatusSection progress={data.progress} pipelineLine={summary.pipeline_line} />
+
+      <section aria-label="Role numbers" className="grid grid-cols-3 gap-3">
+        <RoleNumber
+          label="Waiting on you"
+          value={waitingOnYou}
+          tone={waitingOnYou > 0 ? "warning" : "default"}
         />
-        <SummaryTile
+        <RoleNumber label="In progress" value={inProgress} />
+        <RoleNumber
           label="Hired"
           value={summary.hires}
-          hint={`${summary.remaining} remaining`}
-        />
-        <SummaryTile
-          label="In progress"
-          value={
-            summary.delivered +
-            summary.shortlisted +
-            summary.interviewing +
-            summary.offers
-          }
-          hint="Candidates · shortlisted · interviewing · offers"
-        />
-        <SummaryTile
-          label="Candidates delivered"
-          value={matches.length}
-          hint="Candidates released to you"
+          suffix={summary.openings > 1 ? `of ${summary.openings}` : undefined}
         />
       </section>
 
-      {/* 3. Action Required */}
-      {actionRequired.length > 0 && (
-        <section
-          aria-label="Action required"
-          className="rounded-xl border taas-bd-warning taas-bg-warning-soft p-4"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <AlertCircle className="h-4 w-4 taas-fg-warning " />
-            <h2 className="text-sm font-semibold">Action required</h2>
-          </div>
-          <ul className="space-y-1.5 text-sm">
-            {actionRequired.map((a, i) => (
-              <li key={i} className="text-foreground/90">
-                •{" "}
-                {a.href ? (
-                  <Link
-                    to={a.href as never}
-                    search={a.search as never}
-                    className="hover:text-primary hover:underline"
-                  >
-                    {a.label}
-                  </Link>
-                ) : (
-                  a.label
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Role brief — the source of truth for this role, and where it is edited */}
-      <EvidencePanels
+      <RoleCandidates
         orgId={orgId}
         positionId={id}
+        orgSearch={orgSearchParam ?? undefined}
+        canEdit={canEdit}
+      />
+
+      {/* Shown only while the generated brief is waiting on the client. */}
+      <GeneratedBlueprintPanel
         position={position}
-        activity={activity}
-        onConfirmBlueprint={() => confirmBlueprint.mutate()}
-        confirmingBlueprint={confirmBlueprint.isPending}
+        audience="client"
+        editTo={{ to: "/client/positions/$id/edit", params: { id } }}
+        onConfirm={() => confirmBlueprint.mutate()}
+        confirming={confirmBlueprint.isPending}
       />
 
-      {/* Requirement coverage — collapsed by default to keep this page readable */}
-      {data.story && (
-        <RoleStoryPanel story={data.story} positionId={id} org={orgSearchParam} hideCoverage />
-      )}
+      {/* Reference material, one click away: the brief and the score spread. */}
+      <details
+        id="role-details"
+        className="group scroll-mt-24 rounded-xl border bg-card"
+        open={needsClarification || undefined}
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
+          Details
+          <ChevronDown
+            className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <div className="space-y-4 border-t px-4 py-4">
+          <RoleBlueprint position={position} activity={activity} defaultOpen />
+          {data.story && (
+            <RoleStoryPanel story={data.story} positionId={id} org={orgSearchParam} hideCoverage />
+          )}
+        </div>
+      </details>
 
-
-      {/* 9. Messages — one thread per role */}
-      {orgId && (
-        <RoleMessagesPanel
-          orgId={orgId}
-          positionId={position.id}
-          positionTitle={position.title as string | undefined}
-          canPost={canEdit}
-        />
-      )}
-
-
-      <DeclineReasonDialog
-        open={!!declining}
-        onOpenChange={(v) => !v && setDeclining(null)}
-        candidateName={declining?.name ?? null}
-        pending={move.isPending}
-        onConfirm={({ reasonCode, note }) => {
-          if (!declining) return;
-          move.mutate({
-            matchId: declining.matchId,
-            toStage: "not_moving_forward",
-            reasonCode,
-            reason: note || undefined,
-          });
-          setDeclining(null);
-        }}
+      <RoleMessagesPanel
+        orgId={orgId}
+        positionId={position.id}
+        positionTitle={position.title as string | undefined}
+        canPost={canEdit}
       />
+    </div>
+  );
+}
+
+function RoleNumber({
+  label,
+  value,
+  suffix,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  suffix?: string;
+  tone?: "default" | "warning";
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-4 py-3 ${
+        tone === "warning" ? "taas-bd-warning taas-bg-warning-soft" : "bg-card"
+      }`}
+    >
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-2xl font-semibold tabular-nums">
+        {value}
+        {suffix && <span className="ml-1 text-sm font-normal text-muted-foreground">{suffix}</span>}
+      </div>
     </div>
   );
 }
