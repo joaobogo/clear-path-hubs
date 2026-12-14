@@ -4,6 +4,8 @@ import { IntroVideoPanel } from "@/components/client/intro-video-panel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
+import { clientStatusLabel } from "@/lib/vocabulary";
 import { ViewerReadOnlyNotice } from "@/components/client/states";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -43,7 +45,6 @@ import {
   CandidateHeader,
   CollapsibleSection,
   ContactBlock,
-  JumpNav,
 } from "@/components/client/candidate-detail/shared";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -162,6 +163,27 @@ function CandidateDetailPage() {
     window.requestAnimationFrame(() =>
       document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
     );
+  }, [id]);
+  // In-page links such as "Review evidence" (#sec-evidence) open their tab.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const TAB_FOR_HASH: Record<string, string> = {
+      "#sec-facts": "facts",
+      "#sec-score": "score",
+      "#sec-evidence": "evidence",
+      "#sec-confirm": "confirm",
+    };
+    const onHash = () => {
+      const tab = TAB_FOR_HASH[window.location.hash];
+      if (!tab) return;
+      setActiveTab(tab);
+      window.requestAnimationFrame(() =>
+        document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
+      );
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, [id]);
   const openInterviewGuide = () => {
     setActiveTab("interview");
@@ -387,116 +409,182 @@ function CandidateDetailPage() {
         <ViewerReadOnlyNotice className="mt-4" area="deciding on this candidate" />
       )}
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8">
-          {/* A short recruiter introduction, when one is attached. Nothing about an
-     unpublished candidate reaches the client — including their video. */}
-          {assessmentVisible && (
-            <IntroVideoPanel
-              matchId={candidate.match_id}
-              video={candidate.intro_video}
-              candidateName={candidate.candidate.display_name}
-            />
-          )}
-          {/* 2 — THE VERDICT */}
-          {!assessmentVisible ? (
-            <div className="rounded-xl border bg-muted/30 p-5">
-              <h2 className="text-lg font-semibold">Assessment in review</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                We're finishing this candidate's assessment. The fit verdict, the evidence behind it
-                and their introduction appear here once our team approves and publishes them.
-              </p>
-            </div>
-          ) : verdictTrusted ? (
-            <div id="sec-fit" className="scroll-mt-24 space-y-3">
-              <FitHero candidate={candidate} />
-              {/* Why they fit, in three evidence-backed lines (v2 profile order). */}
-              <TopSignals candidate={candidate} showChecks={false} />
-              {candidate.stage !== "hired" && candidate.stage !== "not_moving_forward" && (
-                <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
-              )}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground">
-              We are still reconciling the evidence for this candidate. The fit assessment below is
-              based on the initial screening.
-            </div>
-          )}
-
-          {assessmentVisible && (
-            <JumpNav
-              items={[
-                { id: "sec-facts", label: "Pay & availability" },
-                { id: "sec-score", label: "Score" },
-                { id: "sec-evidence", label: "Evidence" },
-                ...(candidate.stage !== "hired"
-                  ? [{ id: "sec-confirm", label: "Confirm in interview" }]
-                  : []),
-                { id: "sec-profile", label: "Profile" },
-              ]}
-            />
-          )}
-
-          {/* 4 — THE DEAL-BREAKER FACTS: pay and availability decide as many rejections
-      as the evidence does, so they are answered before the long read rather
-      than being buried inside a tab further down. */}
-          {/* Availability renders nothing without a date or a time zone; the pay panel
-      then takes the full width instead of sitting beside an empty cell. */}
-          <div
-            id="sec-facts"
-            className={cn(
-              "scroll-mt-24 grid grid-cols-1 gap-4",
-              (candidate.candidate.availability || candidate.candidate.timezone) &&
-                "lg:grid-cols-2",
-            )}
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
+          {/* Real tabs, Summary first (fix brief B5): the profile ran about
+              10,500px on a phone when every section was stacked. */}
+          <Tabs
+            id="sec-profile"
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="scroll-mt-24"
           >
-            {compQuery.isError ? (
-              <QueryErrorCard
-                compact
-                title="We couldn't load compensation figures"
-                error={compQuery.error}
-                onRetry={() => void compQuery.refetch()}
-                retrying={compQuery.isFetching}
+            <div className="relative">
+              <TabsList className="flex w-full justify-start overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <TabsTrigger value="summary">Summary</TabsTrigger>
+                <TabsTrigger value="facts">Pay &amp; availability</TabsTrigger>
+                {assessmentVisible && <TabsTrigger value="score">Score</TabsTrigger>}
+                {assessmentVisible && <TabsTrigger value="evidence">Evidence</TabsTrigger>}
+                {assessmentVisible && candidate.stage !== "hired" && (
+                  <TabsTrigger value="confirm">Confirm in interview</TabsTrigger>
+                )}
+                <TabsTrigger value="profile">Profile</TabsTrigger>
+                <TabsTrigger value="interview">Interview</TabsTrigger>
+              </TabsList>
+              {/* Fade edge: more tabs to scroll to on a phone. */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
               />
-            ) : (
-              <CompensationPanel signal={compSignal} loading={compPending} />
-            )}
-            <AvailabilityPanel candidate={candidate} />
-          </div>
-
-          {/* 5 — THE NUMBER EXPLAINED, then the evidence behind it. v2 puts the
-      pay and availability facts first; the breakdown opens the evidence. */}
-          {assessmentVisible && (
-            <div id="sec-score" className="scroll-mt-24">
-              <ScoreBreakdown candidate={candidate} hideRequirementRows />
             </div>
-          )}
 
-          {/* 5 — THE EVIDENCE: requirements listed once, with coverage folded in */}
-          {assessmentVisible && (
-            <div id="sec-evidence" className="scroll-mt-24 space-y-4">
-              <WhyThisCandidate candidate={candidate} withCoverage />
-            </div>
-          )}
-
-          {/* 6 — WHAT TO CONFIRM: hidden once the hiring decision is made */}
-          {assessmentVisible && candidate.stage !== "hired" && (
-            <div id="sec-confirm" className="scroll-mt-24">
-              <WhatNeedsValidation
+            <TabsContent value="summary" className="mt-4 space-y-4">
+              {/* A short recruiter introduction, when one is attached. Nothing
+                  about an unpublished candidate reaches the client. */}
+              {assessmentVisible && (
+                <IntroVideoPanel
+                  matchId={candidate.match_id}
+                  video={candidate.intro_video}
+                  candidateName={candidate.candidate.display_name}
+                />
+              )}
+              {!assessmentVisible ? (
+                <div className="rounded-xl border bg-muted/30 p-5">
+                  <h2 className="text-lg font-semibold">Assessment in review</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    We're finishing this candidate's assessment. The fit verdict, the evidence
+                    behind it and their introduction appear here once our team approves and
+                    publishes them.
+                  </p>
+                </div>
+              ) : (
+                <div id="sec-fit" className="scroll-mt-24 space-y-3">
+                  <FitHero candidate={candidate} />
+                  {/* Why they fit, in three evidence-backed lines. */}
+                  <TopSignals candidate={candidate} showChecks={false} />
+                  {candidate.stage !== "hired" && candidate.stage !== "not_moving_forward" && (
+                    <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
+                  )}
+                </div>
+              )}
+              {/* Contact: in the summary below 1200px; the right card has it above. */}
+              <ContactBlock
                 candidate={candidate}
-                title="To confirm in the interview"
-                preferredLimit={2}
-                onInterviewGuideClick={() => setActiveTab("interview")}
+                instanceId="contact-mobile"
+                className="xl:hidden"
               />
-            </div>
-          )}
+            </TabsContent>
 
-          {/* CONTACT (mobile keeps it in the main flow, after the evidence) */}
-          <ContactBlock candidate={candidate} instanceId="contact-mobile" className="lg:hidden" />
+            <TabsContent value="facts" className="mt-4">
+              {/* Availability renders nothing without a date or a time zone; the
+                  pay panel then takes the full width. */}
+              <div
+                id="sec-facts"
+                className={cn(
+                  "grid grid-cols-1 gap-4",
+                  (candidate.candidate.availability || candidate.candidate.timezone) &&
+                    "lg:grid-cols-2",
+                )}
+              >
+                {compQuery.isError ? (
+                  <QueryErrorCard
+                    compact
+                    title="We couldn't load compensation figures"
+                    error={compQuery.error}
+                    onRetry={() => void compQuery.refetch()}
+                    retrying={compQuery.isFetching}
+                  />
+                ) : (
+                  <CompensationPanel signal={compSignal} loading={compPending} />
+                )}
+                <AvailabilityPanel candidate={candidate} />
+              </div>
+            </TabsContent>
+
+            {assessmentVisible && (
+              <TabsContent value="score" className="mt-4" id="sec-score">
+                <ScoreBreakdown candidate={candidate} hideRequirementRows />
+              </TabsContent>
+            )}
+
+            {assessmentVisible && (
+              <TabsContent value="evidence" className="mt-4 space-y-4" id="sec-evidence">
+                <WhyThisCandidate candidate={candidate} withCoverage />
+              </TabsContent>
+            )}
+
+            {assessmentVisible && candidate.stage !== "hired" && (
+              <TabsContent value="confirm" className="mt-4" id="sec-confirm">
+                <WhatNeedsValidation
+                  candidate={candidate}
+                  title="To confirm in the interview"
+                  preferredLimit={2}
+                  onInterviewGuideClick={() => setActiveTab("interview")}
+                />
+              </TabsContent>
+            )}
+
+            <TabsContent value="profile" className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+                <div className="lg:col-span-3">
+                  <ExperienceTimeline candidate={candidate} />
+                </div>
+                <div className="lg:col-span-2">
+                  <SkillsAndEducation candidate={candidate} />
+                </div>
+              </div>
+              {candidate.screening_answers.some((a) => (a.answer ?? "").trim().length > 0) && (
+                <CollapsibleSection title="Screening answers">
+                  <dl className="space-y-3 text-sm">
+                    {candidate.screening_answers.map((a, i) => (
+                      <div key={i}>
+                        <dt className="text-xs font-medium text-muted-foreground">{a.question}</dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap">{a.answer || "Not provided"}</dd>
+                        {a.source_label && (
+                          <dd className="mt-0.5 text-xs text-muted-foreground">{a.source_label}</dd>
+                        )}
+                      </div>
+                    ))}
+                  </dl>
+                </CollapsibleSection>
+              )}
+            </TabsContent>
+
+            <TabsContent value="interview" className="mt-4 space-y-4">
+              <InterviewGuide candidate={candidate} />
+              <div className="rounded-xl border bg-card p-4">
+                <h2 className="text-sm font-semibold">After the interview</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Interviews are arranged directly between you and the candidate, outside TaaSFlow.
+                  Use <strong>Add feedback</strong> in the stage actions to record what you learned,
+                  and move the card on the candidates board to track where things stand.
+                </p>
+                <Button asChild variant="outline" size="sm" className="mt-3">
+                  <Link to="/client/candidates" search={{ view: "board" } as never}>
+                    Open the board →
+                  </Link>
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* RIGHT RAIL — stage actions, contact and next step stay in view */}
-        <aside className="space-y-4 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
+        <aside className="space-y-4 xl:col-span-4 xl:sticky xl:top-20 xl:self-start">
+          {/* Score and stage beside the primary action from 1200px (fix brief B5). */}
+          {assessmentVisible && (
+            <div className="hidden items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 xl:flex">
+              <CandidateScoreBadge
+                score={candidate.score}
+                fitLabel={candidate.fit_label}
+                cvOnly={candidate.cv_only}
+                hideEvidenceChip
+              />
+              <span className="truncate text-sm text-muted-foreground">
+                {clientStatusLabel(candidate.stage)}
+              </span>
+            </div>
+          )}
           <ActionArea
             actions={actions}
             readOnly={readOnly}
@@ -526,7 +614,7 @@ function CandidateDetailPage() {
           <ContactBlock
             candidate={candidate}
             instanceId="contact-desktop"
-            className="hidden lg:block"
+            className="hidden xl:block"
           />
 
           <NextStepNote stage={candidate.stage} stageEnteredAt={candidate.stage_entered_at} />
@@ -548,68 +636,6 @@ function CandidateDetailPage() {
           />
         </aside>
       </div>
-
-      {/* BELOW THE FOLD — two tabs, everything else lives inside them. */}
-      <Tabs
-        id="sec-profile"
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="mt-8 scroll-mt-24"
-      >
-        <TabsList className="flex w-full flex-wrap justify-start">
-          <TabsTrigger value="summary">Summary &amp; evidence</TabsTrigger>
-          <TabsTrigger value="interview">Interview</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="summary" className="mt-4 space-y-4">
-          {/* Compensation and availability used to open this tab; they now sit above it
-    in "sec-facts", answered before the reader commits to the long read. */}
-
-          {/* Row 1 — Career experience (wider) beside Skills, education and languages */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
-              <ExperienceTimeline candidate={candidate} />
-            </div>
-            <div className="lg:col-span-2">
-              <SkillsAndEducation candidate={candidate} />
-            </div>
-          </div>
-
-          {candidate.screening_answers.some((a) => (a.answer ?? "").trim().length > 0) && (
-            <CollapsibleSection title="Screening answers">
-              <dl className="space-y-3 text-sm">
-                {candidate.screening_answers.map((a, i) => (
-                  <div key={i}>
-                    <dt className="text-xs font-medium text-muted-foreground">{a.question}</dt>
-                    <dd className="mt-0.5 whitespace-pre-wrap">{a.answer || "Not provided"}</dd>
-                    {a.source_label && (
-                      <dd className="mt-0.5 text-xs text-muted-foreground">{a.source_label}</dd>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </CollapsibleSection>
-          )}
-          {/* Links live in the Contact card only. */}
-        </TabsContent>
-
-        <TabsContent value="interview" className="mt-4 space-y-4">
-          <InterviewGuide candidate={candidate} />
-          <div className="rounded-xl border bg-card p-4">
-            <h2 className="text-sm font-semibold">After the interview</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Interviews are arranged directly between you and the candidate, outside TaaSFlow. Use{" "}
-              <strong>Add feedback</strong> in the stage actions to record what you learned, and
-              move the card on the candidates board to track where things stand.
-            </p>
-            <Button asChild variant="outline" size="sm" className="mt-3">
-              <Link to="/client/candidates" search={{ view: "board" } as never}>
-                Open the board →
-              </Link>
-            </Button>
-          </div>
-        </TabsContent>
-      </Tabs>
 
       {/* MOBILE ACTION BAR — visible only on small screens */}
       {!readOnly && actions.primary && candidate.stage !== "hired" && (
