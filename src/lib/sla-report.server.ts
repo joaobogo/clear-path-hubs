@@ -32,15 +32,30 @@ export function dayMetric(args: {
   now: number;
 }): SlaMetric {
   const { state, variance } = evaluate(args.dueAt, args.actualAt, args.now);
-  const varianceDays = variance === null ? null : variance / (24 * 60 * 60 * 1000);
-  const elapsedDays = args.actualAt ? diffDays(args.baselineAt, args.actualAt) : null;
+  // A delivery dated before the clock started (a candidate already in hand at
+  // launch) counts as day 0, and the variance is measured from that same
+  // figure, so "0 days" and "17 days early" can never sit side by side
+  // against a 5-day promise (fix brief A5).
+  const elapsedDays = args.actualAt ? Math.max(0, diffDays(args.baselineAt, args.actualAt)) : null;
+  const windowDays = diffDays(args.baselineAt, args.dueAt);
+  const varianceDays =
+    variance === null
+      ? null
+      : elapsedDays !== null
+        ? elapsedDays - windowDays
+        : variance / (24 * 60 * 60 * 1000);
   return {
     key: args.key,
     label: args.label,
     promise: args.promise,
     dueAt: args.dueAt,
     actualAt: args.actualAt,
-    actual: elapsedDays === null ? "not yet" : elapsedDays === 0 ? "Same day as launch" : amountLabel(elapsedDays, "days"),
+    actual:
+      elapsedDays === null
+        ? "not yet"
+        : elapsedDays === 0
+          ? "Same day as launch"
+          : amountLabel(elapsedDays, "days"),
     actualValue: elapsedDays,
     varianceValue: varianceDays,
     varianceUnit: "days",

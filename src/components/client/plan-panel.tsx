@@ -185,6 +185,15 @@ export function PlanPanel({
   const subscriptions = catalogue.filter((p) => p.kind === "subscription");
   const packages = catalogue.filter((p) => p.kind === "package");
   const currentTier = subscriptions.find((p) => p.priceId === sub?.priceId)?.tier ?? 0;
+  // A client already on a plan is changing it, not buying one (fix brief A5).
+  const hasPlan = !!sub || !!allowance || !!plan?.label;
+  // One line on what the current plan includes, read from the catalogue or
+  // the plan record — never written per surface.
+  const includesLine =
+    catalogue.find((p) => p.priceId === sub?.priceId)?.summary ??
+    (allowance?.rolesTotal
+      ? `Includes ${allowance.rolesTotal} ${allowance.rolesTotal === 1 ? "role" : "roles"}.`
+      : null);
 
   const returnUrl =
     typeof window === "undefined"
@@ -280,6 +289,9 @@ export function PlanPanel({
                 {planKindLabel({ subscription: sub, allowance })}
               </div>
             )}
+            {includesLine && (
+              <div className="mt-1 text-xs text-muted-foreground">{includesLine}</div>
+            )}
             {!sub && allowance?.source !== "package" && !plan?.label && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Your team will confirm your commercial setup — ask them any time.
@@ -342,7 +354,7 @@ export function PlanPanel({
       {canMutate && (
         <div className="mt-5 space-y-4 border-t pt-5">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">{sub ? "Change plan" : "Buy a plan"}</h3>
+            <h3 className="text-sm font-semibold">{hasPlan ? "Change plan" : "Buy a plan"}</h3>
             <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
               {showAll ? "Hide options" : "See options"}
             </Button>

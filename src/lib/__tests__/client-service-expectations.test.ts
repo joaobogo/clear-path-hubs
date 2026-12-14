@@ -68,7 +68,7 @@ describe("buildServiceExpectations", () => {
     ]);
     const out = buildServiceExpectations({ plan: null, commitments: [commitment()], measured });
     const first = out.rows.find((r) => r.key === "first_candidate")!;
-    expect(first.performance).toContain("Met on 1 of 1 role");
+    expect(first.performance).toBe("Met · first candidate in 2 days");
     expect(first.sampleNote).toContain("1 role");
   });
 
@@ -92,13 +92,21 @@ describe("buildServiceExpectations", () => {
     });
     expect(out.planLabel).toBe("Multi Role");
     expect(out.rows.find((r) => r.key === "included_roles")!.promised).toBe("5 roles included");
-    expect(out.rows.find((r) => r.key === "included_roles")!.performance).toBe("2 of 5 used so far");
+    expect(out.rows.find((r) => r.key === "included_roles")!.performance).toBe(
+      "2 of 5 used so far",
+    );
     expect(out.rows.find((r) => r.key === "plan_term")!.commitment).toBe("Allowance valid until");
   });
 
   it("describes a subscription allowance as concurrent, not cumulative", () => {
     const out = buildServiceExpectations({
-      plan: { label: "Bronze", rolesTotal: 3, rolesUsed: 1, source: "subscription", expiresAt: null },
+      plan: {
+        label: "Bronze",
+        rolesTotal: 3,
+        rolesUsed: 1,
+        source: "subscription",
+        expiresAt: null,
+      },
       commitments: [],
     });
     expect(out.rows.find((r) => r.key === "included_roles")!.promised).toBe(
@@ -109,9 +117,7 @@ describe("buildServiceExpectations", () => {
 
 describe("commitment wording is shared with the Overview scorecard", () => {
   it("names every commitment identically on both surfaces", () => {
-    const rollup = rollupCommitments([
-      role([metric("first_candidate"), metric("full_shortlist")]),
-    ]);
+    const rollup = rollupCommitments([role([metric("first_candidate"), metric("full_shortlist")])]);
     const out = buildServiceExpectations({
       plan: null,
       commitments: [commitment()],

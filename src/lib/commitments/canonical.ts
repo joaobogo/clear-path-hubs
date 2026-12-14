@@ -11,7 +11,7 @@
  *
  * Pure: no DB, no network, no clock beyond what is passed in.
  */
-import { amountLabel, roundHalf, varianceLabel, type RoleSla, type SlaMetric } from "@/lib/sla";
+import { amountLabel, roundHalf, type RoleSla, type SlaMetric } from "@/lib/sla";
 
 export type CommitmentKey = SlaMetric["key"];
 
@@ -99,17 +99,25 @@ export function rollupCommitments(roles: RoleSla[]): Record<CommitmentKey, Commi
     let performance: string | null = null;
     let note = NOTHING_DUE_YET;
     if (decided.length > 0) {
-      const parts: string[] = [];
-      parts.push(`Met on ${met} of ${decided.length} ${plural(decided.length, "role")}`);
+      // One number per commitment (fix brief A5): the outcome and how long it
+      // took. The signed variance stays on the rollup for the scorecard but is
+      // not repeated in this line.
+      const outcome =
+        decided.length === 1
+          ? met === 1
+            ? "Met"
+            : "Missed"
+          : `Met on ${met} of ${decided.length} ${plural(decided.length, "role")}`;
+      const what = key === "first_candidate" ? "first candidate" : "shortlist";
       if (actualAverage !== null) {
-        parts.push(`${amountLabel(roundHalf(actualAverage), unit)} average`);
+        const took = roundHalf(actualAverage);
+        const span = took === 0 ? "on launch day" : `in ${amountLabel(took, unit)}`;
+        performance = `${outcome} · ${what} ${decided.length === 1 ? span : `${span} on average`}`;
+      } else {
+        performance = outcome;
       }
-      if (averageVariance !== null && Math.abs(roundHalf(averageVariance)) >= 0.1) {
-        parts.push(`${varianceLabel(averageVariance, unit)} on average`);
-      }
-      performance = parts.join(" · ");
       note = `Measured across ${decided.length} ${plural(decided.length, "role")} on this plan`;
-    } else if (metrics.some(m => m.state === "at_risk")) {
+    } else if (metrics.some((m) => m.state === "at_risk")) {
       performance = "At risk";
       note = "We owe you movement";
     }

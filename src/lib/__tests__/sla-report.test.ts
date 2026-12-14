@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  amountLabel,
-  diffDays,
-  varianceLabel,
-  type RoleSla,
-  type SlaMetric,
-} from "@/lib/sla";
+import { amountLabel, diffDays, varianceLabel, type RoleSla, type SlaMetric } from "@/lib/sla";
 import { dayMetric, emptySummary, summarise } from "@/lib/sla-report.server";
 import { COMMITMENT_LABEL, rollupCommitments } from "@/lib/commitments/canonical";
 
@@ -145,10 +139,28 @@ describe("SLA commitment arithmetic", () => {
     ];
     const rollup = rollupCommitments(roles);
     const first = rollup.first_candidate;
-    expect(first.performance).toContain("Met on 1 of 1 role");
-    expect(first.performance).toContain("0 days average");
-    expect(first.performance).toContain("5 days early on average");
+    expect(first.performance).toBe("Met · first candidate on launch day");
     expect(first.averageVariance).toBe(-5);
+  });
+
+  it("counts a delivery dated before launch as day 0, never more days early than the promise", () => {
+    // Fix brief A5: "0 days average · 17.4 days early" against a 5-day promise.
+    const roles: RoleSla[] = [buildRole("A", baseline, { firstCandidate: { actualDays: -12.4 } })];
+    const metric = roles[0]!.metrics.find((m) => m.key === "first_candidate")!;
+    expect(metric.actualValue).toBe(0);
+    expect(metric.varianceValue).toBeCloseTo(-5, 5);
+    const rollup = rollupCommitments(roles);
+    expect(rollup.first_candidate.performance).toBe("Met · first candidate on launch day");
+  });
+
+  it("states one outcome and one figure across several roles", () => {
+    const roles: RoleSla[] = [
+      buildRole("A", baseline, { firstCandidate: { actualDays: 2 } }),
+      buildRole("B", baseline, { firstCandidate: { actualDays: 4 } }),
+    ];
+    const line = rollupCommitments(roles).first_candidate.performance;
+    expect(line).toBe("Met on 2 of 2 roles · first candidate in 3 days on average");
+    expect(line).not.toMatch(/early|late/);
   });
 
   it("exposes a sensible empty summary", () => {
