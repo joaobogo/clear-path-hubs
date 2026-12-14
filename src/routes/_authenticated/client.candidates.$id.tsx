@@ -28,7 +28,6 @@ import { DecisionDialog, type DecisionPayload } from "@/components/client/decisi
 import { QueryErrorCard } from "@/components/client/query-error";
 import { makeWorkspacePending } from "@/components/workspace/pending-states";
 import { useRouteRealtime } from "@/hooks/use-route-realtime";
-import { LiveUpdatedChip } from "@/components/client/live-updated-chip";
 import { readStaleStateError } from "@/lib/decision-concurrency";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { useDetailCrumb } from "@/lib/workspace/crumb-label";
@@ -136,7 +135,7 @@ function CandidateDetailPage() {
   // Deep decision surface: a teammate or our team may move this candidate
   // while the page is open. Refresh in place and say so, rather than swapping
   // the panel silently.
-  const live = useRouteRealtime({
+  useRouteRealtime({
     scope: "client-candidate",
     orgId: orgId ?? null,
     invalidateKeys: [
@@ -379,7 +378,6 @@ function CandidateDetailPage() {
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:pb-8 lg:pt-8">
       <div className="flex items-center justify-between gap-3">
         <BackLink />
-        <LiveUpdatedChip updatedAt={live.updatedAt} />
       </div>
 
       {/* 1 — IDENTITY */}

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- pre-existing loose candidate payload types */
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -7,7 +8,6 @@ import {
   ExternalLink,
   Linkedin,
   Lock as LockIcon,
-
   MapPin,
 } from "lucide-react";
 import { DownloadCvButton } from "@/components/download-cv-button";
@@ -19,16 +19,11 @@ import { UnicornMarker } from "@/components/unicorn-marker";
 import { VisibilityNote } from "@/components/client/visibility-note";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { clientStageLabel } from "@/lib/client-stage-labels";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
-import { formatDateTime } from "@/lib/format/datetime";
+import { formatDate } from "@/lib/format/datetime";
 import { getEvidenceCounts } from "@/lib/client/evidence-counts";
 
 export function BackLink() {
@@ -62,11 +57,13 @@ export function CandidateHeader({
           <CandidateScoreBadge
             score={candidate.score}
             fitLabel={candidate.fit_label}
-            evidence={{ 
-              supported: candidate.coverage.met, 
-              total: candidate.coverage.total,
-              rows: candidate.requirement_rows 
-            } as any}
+            evidence={
+              {
+                supported: candidate.coverage.met,
+                total: candidate.coverage.total,
+                rows: candidate.requirement_rows,
+              } as any
+            }
             cvOnly={candidate.cv_only}
             rechecking={candidate.freshness?.state === "stale"}
             humanReviewed={candidate.human_review?.reviewed === true}
@@ -90,20 +87,23 @@ export function CandidateHeader({
                 </TooltipTrigger>
                 <TooltipContent>
                   <p className="max-w-xs">
-                    We&apos;re verifying quotes from this candidate&apos;s background — statuses can only improve.
+                    We&apos;re verifying quotes from this candidate&apos;s background — statuses can
+                    only improve.
                   </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
         </div>
-        {c.headline && (
-          <p className="mt-1 text-base text-muted-foreground">
-            {c.headline}
+        {c.headline && <p className="mt-1 text-base text-muted-foreground">{c.headline}</p>}
+        <div className="mt-2">
+          <DealbreakerWarnings warnings={candidate.dealbreaker_warnings} score={candidate.score} />
+        </div>
+        {candidate.client_notes?.map((note) => (
+          <p key={note} className="mt-2 text-sm text-foreground">
+            {note}
           </p>
-        )}
-        <div className="mt-2"><DealbreakerWarnings warnings={candidate.dealbreaker_warnings} score={candidate.score} /></div>
-        {candidate.client_notes?.map((note) => <p key={note} className="mt-2 text-sm text-foreground">{note}</p>)}
+        ))}
         {candidate.human_review?.statement && (
           <p className="mt-1 text-sm text-primary">{candidate.human_review.statement}</p>
         )}
@@ -128,13 +128,9 @@ export function CandidateHeader({
             </Link>
           )}
           {(c.current_role || c.current_company) && (
-            <span>
-              {[c.current_role, c.current_company].filter(Boolean).join(" @ ")}
-            </span>
+            <span>{[c.current_role, c.current_company].filter(Boolean).join(" @ ")}</span>
           )}
-          {c.years_experience != null && (
-            <span>{c.years_experience}+ yrs experience</span>
-          )}
+          {c.years_experience != null && <span>{c.years_experience}+ yrs experience</span>}
           {c.location && (
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" aria-hidden />
@@ -149,11 +145,10 @@ export function CandidateHeader({
               {c.availability}
             </span>
           )}
-
         </div>
         {candidate.last_updated && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Last updated {formatDateTime(candidate.last_updated)}
+            Last updated {formatDate(candidate.last_updated)}
           </p>
         )}
       </div>
@@ -194,8 +189,22 @@ export function ContactBlock({
   ].filter((l): l is { label: string; url: string } => Boolean(l.url));
 
   const rows: Array<{ label: string; value: React.ReactNode }> = [
-    { label: "Email", value: c.email ? <a className="text-primary hover:underline" href={`mailto:${c.email}`}>{c.email}</a> : null },
-    { label: "Phone", value: c.phone ? <a className="text-primary hover:underline" href={`tel:${c.phone}`}>{c.phone}</a> : null },
+    {
+      label: "Email",
+      value: c.email ? (
+        <a className="text-primary hover:underline" href={`mailto:${c.email}`}>
+          {c.email}
+        </a>
+      ) : null,
+    },
+    {
+      label: "Phone",
+      value: c.phone ? (
+        <a className="text-primary hover:underline" href={`tel:${c.phone}`}>
+          {c.phone}
+        </a>
+      ) : null,
+    },
     {
       label: "LinkedIn",
       value: c.links.linkedin ? (
@@ -242,18 +251,13 @@ export function ContactBlock({
       label: "Languages",
       value:
         candidate.languages.length > 0
-          ? candidate.languages
-              .map((l) => (l.level ? `${l.name} (${l.level})` : l.name))
-              .join(", ")
+          ? candidate.languages.map((l) => (l.level ? `${l.name} (${l.level})` : l.name)).join(", ")
           : null,
     },
   ];
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={cn("rounded-xl border bg-card p-4", className)}
-    >
+    <section aria-labelledby={headingId} className={cn("rounded-xl border bg-card p-4", className)}>
       <h2 id={headingId} className="text-sm font-semibold">
         Contact
       </h2>
@@ -284,7 +288,6 @@ export function ContactBlock({
   );
 }
 
-
 export function SectionCard({
   title,
   icon,
@@ -306,9 +309,7 @@ export function SectionCard({
             {icon}
             {title}
           </h2>
-          {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-          )}
+          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
       </header>
@@ -334,7 +335,12 @@ export function Metric({
   }[tone];
   return (
     <div className="rounded-md border p-3">
-      <div className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", bg)}>
+      <div
+        className={cn(
+          "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+          bg,
+        )}
+      >
         {label}
       </div>
       <div className="mt-1 text-lg font-semibold tabular-nums">{value}</div>
@@ -390,9 +396,7 @@ export function CollapsibleSection({
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <span className="min-w-0">
           <span className="text-sm font-semibold">{title}</span>
-          {summary && (
-            <span className="ml-2 text-xs text-muted-foreground">{summary}</span>
-          )}
+          {summary && <span className="ml-2 text-xs text-muted-foreground">{summary}</span>}
         </span>
         <ChevronDown
           className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"

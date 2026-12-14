@@ -19,7 +19,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { NOTIFICATIONS_QUERY_KEY } from "@/components/notification-bell";
 import { useDashboardRealtime } from "@/hooks/use-realtime-refresh";
 import { clientBusinessRefreshKeys } from "@/lib/kpis/cache-keys";
-import { LiveUpdatedChip } from "@/components/client/live-updated-chip";
 import { SupportViewBanner } from "@/components/support-view-banner";
 import { DegradedModeBanner } from "@/components/client/degraded-mode-banner";
 
@@ -447,7 +446,10 @@ function ClientCoordinator({ orgId }: { orgId: string }) {
     orgId,
     invalidateKeys: CLIENT_REFRESH_KEYS,
   });
-  return (
-    <LiveUpdatedChip updatedAt={live.updatedAt} className="fixed bottom-4 right-4 z-40 shadow-sm" />
-  );
+  // Keeps every client screen in sync. The floating "Updated just now" pill
+  // only reported a background fetch and sat over buttons on phones (fix
+  // brief A4), so the refresh is silent; each page states its own last
+  // pipeline change.
+  void live;
+  return null;
 }

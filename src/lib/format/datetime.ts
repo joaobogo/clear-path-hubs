@@ -68,7 +68,7 @@ function formatter(zone: string, options: Intl.DateTimeFormatOptions): Intl.Date
 }
 
 /** F4: Standardised on 05 Aug 2026 */
-const DATE_ONLY_OPTS = { day: "2-digit", month: "short", year: "numeric" } as const;
+const DATE_ONLY_OPTS = { day: "numeric", month: "short", year: "numeric" } as const;
 
 /**
  * Standardised date-time for audit logs and lists.
@@ -86,7 +86,7 @@ const DATE_ONLY_OPTS = { day: "2-digit", month: "short", year: "numeric" } as co
  * times become local AND labelled; until then they are at least unambiguous.
  */
 const DATE_TIME_OPTS = {
-  day: "2-digit",
+  day: "numeric",
   month: "short",
   year: "numeric",
   hour: "2-digit",
@@ -251,34 +251,39 @@ export function formatPeriod(period: string | null | undefined, fallback = "Not 
   if (!period) return fallback;
 
   const trimmed = period.trim();
-  const ymRange = trimmed.match(
-    /^(\d{4}-\d{2})\s*[–-—]\s*(present|now|current|\d{4}-\d{2})$/i,
-  );
+  const ymRange = trimmed.match(/^(\d{4}-\d{2})\s*[–-—]\s*(present|now|current|\d{4}-\d{2})$/i);
   if (ymRange) {
     const start = ymRange[1]!;
     const endRaw = ymRange[2]!.toLowerCase();
-    const end = endRaw === "present" || endRaw === "now" || endRaw === "current" ? "Present" : endRaw;
+    const end =
+      endRaw === "present" || endRaw === "now" || endRaw === "current" ? "Present" : endRaw;
     const startDate = new Date(`${start}-15T00:00:00Z`);
-    const formatted =
-      Number.isNaN(startDate.getTime()) ? start : normalizeMonth(MONTH_YEAR_UTC.format(startDate));
+    const formatted = Number.isNaN(startDate.getTime())
+      ? start
+      : normalizeMonth(MONTH_YEAR_UTC.format(startDate));
     if (end === "Present") return `${formatted} – Present`;
     const endDate = new Date(`${end}-15T00:00:00Z`);
-    const formattedEnd =
-      Number.isNaN(endDate.getTime()) ? end : normalizeMonth(MONTH_YEAR_UTC.format(endDate));
+    const formattedEnd = Number.isNaN(endDate.getTime())
+      ? end
+      : normalizeMonth(MONTH_YEAR_UTC.format(endDate));
     return `${formatted} – ${formattedEnd}`;
   }
 
   const parts = trimmed.split(/\s*[–-—]\s*/);
   if (parts.length === 1) {
     const date = toDate(parts[0]);
-    return date ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date)) : parts[0];
+    return date
+      ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date))
+      : parts[0];
   }
 
   const formatted = parts.map((p) => {
     const pTrim = p.trim();
     if (pTrim.toLowerCase() === "present") return "Present";
     const date = toDate(pTrim);
-    return date ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date)) : pTrim;
+    return date
+      ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date))
+      : pTrim;
   });
 
   return formatted.join(" – ");
@@ -286,7 +291,12 @@ export function formatPeriod(period: string | null | undefined, fallback = "Not 
 
 /** Calendar-day difference between two dates in the workspace timezone. */
 export function calendarDayDiff(a: Date, b: Date): number {
-  const fmt = { timeZone: WORKSPACE_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" } as const;
+  const fmt = {
+    timeZone: WORKSPACE_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  } as const;
   const parseLocal = (d: Date) => {
     const s = new Intl.DateTimeFormat(APP_LOCALE, fmt).format(d);
     const [day, month, year] = s.split("/");
@@ -298,8 +308,5 @@ export function calendarDayDiff(a: Date, b: Date): number {
 }
 
 export function looksLikeIsoTimestamp(value: unknown): boolean {
-  return (
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value.trim())
-  );
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value.trim());
 }

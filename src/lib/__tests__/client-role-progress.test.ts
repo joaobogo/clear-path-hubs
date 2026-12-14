@@ -61,7 +61,6 @@ describe("computeRoleProgress", () => {
     expect(p.steps[1].state).toBe("current");
   });
 
-
   it("freezes paused and closed roles", () => {
     expect(
       computeRoleProgress({ status: "paused", briefedAt: "2026-01-01T00:00:00Z" }).caption,
@@ -81,7 +80,7 @@ describe("computeRoleProgress", () => {
 
   it("formats dates from other years with the year", () => {
     expect(formatStageDate("2025-11-04T00:00:00Z", new Date("2026-01-01T00:00:00Z"))).toBe(
-      "03 Nov 2025",
+      "3 Nov 2025",
     );
     expect(formatStageDate(null)).toBe("");
   });

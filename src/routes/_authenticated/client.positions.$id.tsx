@@ -18,7 +18,6 @@ import { InfoRequestList } from "@/components/client/info-requests";
 import { RoleClosureRecord } from "@/components/client/close-role-dialog";
 import { RoleRecapPanel } from "@/components/client/role-recap";
 import { useRouteRealtime } from "@/hooks/use-route-realtime";
-import { LiveUpdatedChip } from "@/components/client/live-updated-chip";
 
 import { PositionDetailPending } from "@/components/client/position-detail/pending";
 import { QueryErrorCard } from "@/components/client/query-error";
@@ -121,7 +120,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
 
   // This role is a shared surface. When a candidate on it moves elsewhere, the
   // board refreshes itself and says so instead of reshuffling under the cursor.
-  const live = useRouteRealtime({
+  useRouteRealtime({
     scope: "client-position",
     orgId,
     positionId: id,
@@ -190,7 +189,6 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         <Link to="/client/positions" className="text-sm text-muted-foreground hover:underline">
           ← All roles
         </Link>
-        <LiveUpdatedChip updatedAt={live.updatedAt} />
       </div>
 
       {!canEdit && !support.readOnly ? (
