@@ -176,7 +176,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   // and Overview read, so the counts agree everywhere (F1).
   const inProgress =
     summary.delivered + summary.shortlisted + summary.interviewing + summary.offers;
-  const waitingOnYou = summary.delivered + summary.offers;
+  // Same predicate as Overview and the Roles list: delivered, not yet decided.
+  const waitingOnYou = Number(data.kpis?.awaiting_decision ?? summary.delivered);
   const needsClarification = position.status === "needs_clarification";
 
   return (

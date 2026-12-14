@@ -36,7 +36,6 @@ import {
   MessageSquare,
   Building2,
   Gauge,
-  BarChart3,
   Plus,
 } from "lucide-react";
 import { WorkspaceShell, type WorkspaceNavItem } from "@/components/workspace/workspace-shell";
@@ -88,7 +87,7 @@ export const Route = createFileRoute("/_authenticated/client")({
 
 type NavDef = WorkspaceNavItem & { everyone: boolean };
 
-// Four primary destinations (Overview, Roles, Candidates, Messages, Account)
+// Five primary destinations (Overview, Roles, Candidates, Messages, Account)
 // carry the whole client job; everything else is demoted into "More" or into
 // tabs inside those pages (see CLIENT_SECTION_GROUPS). Nothing was deleted and
 // no URL changed — demotion only, so every bookmark still resolves.
@@ -124,13 +123,6 @@ const TABS: NavDef[] = [
     icon: MessageSquare,
     everyone: true,
     hint: "Threads, inbox, all messages",
-  },
-  {
-    to: "/client/executive",
-    label: "Insights",
-    icon: BarChart3,
-    everyone: true,
-    hint: "Hiring intelligence and reports",
   },
   {
     to: "/client/account",

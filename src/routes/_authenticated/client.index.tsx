@@ -1,5 +1,8 @@
 import { createFileRoute, useNavigate, useSearch, Link } from "@tanstack/react-router";
-import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
+import {
+  makeRouteErrorComponent,
+  makeRouteNotFoundComponent,
+} from "@/components/workspace/route-states";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { InfoRequestsPanel } from "@/components/client/info-requests";
 import { WeeklyUpdateCard } from "@/components/client/weekly-update-card";
@@ -21,8 +24,9 @@ import { VisibilityNote } from "@/components/client/visibility-note";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { SlaScorecard } from "@/components/client/sla-scorecard";
-import { DensityToggle } from "@/components/client/density-toggle";
-import { useDensity } from "@/lib/use-density";
+import { OverviewRoleCards, bestScoreByRole } from "@/components/client/overview/role-cards";
+import { getClientCandidates } from "@/lib/client-candidates.functions";
+import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { HiringHealthLine } from "@/components/client/hiring-health-line";
 import { applyOverdueAndRiskSignals } from "@/lib/client-hiring-health";
 import { DecisionQueue } from "@/components/client/decision-queue";
@@ -38,12 +42,10 @@ import { relTime } from "@/components/client/overview/utils";
 import { PAYMENTS_ENABLED } from "@/config/commerce";
 import { formatDateTime } from "@/lib/format/datetime";
 
-
-
 const RoutePending = makeWorkspacePending({ shape: "kpis", kpis: true, width: "7xl" });
 export const Route = createFileRoute("/_authenticated/client/")({
-	pendingMs: 150,
-	pendingComponent: RoutePending,
+  pendingMs: 150,
+  pendingComponent: RoutePending,
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.index.tsx"),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   head: () => ({
@@ -56,10 +58,6 @@ export const Route = createFileRoute("/_authenticated/client/")({
 type Any = any;
 
 function OverviewPage() {
-  // User comes from the auth guard's router context — no network (A-15).
-  const { user } = Route.useRouteContext();
-  const selfId = user?.id ?? null;
-  const { density, compact, setDensity } = useDensity(selfId);
   const ctxFn = useServerFn(getClientContext);
   const overviewFn = useServerFn(loadClientOverview);
   const orgSearch = useClientOrgSearch();
@@ -86,6 +84,19 @@ function OverviewPage() {
   });
   const { data, refetch, isFetching, isError, error, dataUpdatedAt } = overviewQuery;
 
+  // Best score per role, from the same candidate list the Candidates page
+  // shows, so a role's best score reads the same number on both screens.
+  const candidatesFn = useServerFn(getClientCandidates);
+  const candidatesQuery = useQuery({
+    queryKey: ["client-candidates", orgId, "overview-best"],
+    queryFn: () => withQueryTimeout(candidatesFn({ data: { orgId: orgId! } })),
+    enabled: !!orgId,
+  });
+  const bestByRole = useMemo(
+    () => bestScoreByRole((candidatesQuery.data ?? []) as ClientCandidateDTO[]),
+    [candidatesQuery.data],
+  );
+
   const pendingRolesFn = useServerFn(listPendingPaymentRoles);
   const pendingRolesQuery = useQuery({
     queryKey: ["client", "pending-payment-roles", orgId],
@@ -93,7 +104,6 @@ function OverviewPage() {
     enabled: !!orgId && PAYMENTS_ENABLED,
   });
   const pendingRoles = pendingRolesQuery.data?.roles ?? [];
-
 
   // Roles that can't be approved yet because the brief is missing details.
   const rolesNeedingDetailsFn = useServerFn(listRolesNeedingDetails);
@@ -142,7 +152,6 @@ function OverviewPage() {
       qc.invalidateQueries({ queryKey: ["client", "roles-needing-details", orgId] }),
       qc.invalidateQueries({ queryKey: ["client-context", orgSearch ?? null] }),
     ]);
-
 
   // One readiness summary for the four independent queries on this page.
   const readiness = panelReadiness([
@@ -244,19 +253,14 @@ function OverviewPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 sm:py-8 space-y-8" data-density={density}>
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 sm:py-8 space-y-8">
       <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className="truncate text-2xl sm:text-3xl font-semibold tracking-tight">
             {data?.org?.name ?? "Overview"}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            What needs you, and what we do next.
-          </p>
-
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <DensityToggle density={density} onChange={setDensity} />
           <Button
             variant="ghost"
             size="sm"
@@ -270,14 +274,17 @@ function OverviewPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate({ to: "/client/candidates", search: (prev: any) => ({ ...prev, stage: "delivered" }) } as any)}
+            onClick={() =>
+              navigate({
+                to: "/client/candidates",
+                search: (prev: Any) => ({ ...prev, stage: "delivered" }),
+              } as Any)
+            }
           >
             Review candidates
           </Button>
-
         </div>
       </header>
-
 
       {/* One aggregate signal for the four independent panels on this page. */}
       <DegradedPanelsBanner retrying={readiness.retrying} panels={readiness.signals} />
@@ -291,8 +298,8 @@ function OverviewPage() {
             <>
               <AlertTriangle className="h-4 w-4 shrink-0 taas-fg-warning" aria-hidden />
               <span className="flex-1">
-                Filtered to a role that is no longer on this workspace, so everything below is
-                empty for that reason — not because nothing needs you.
+                Filtered to a role that is no longer on this workspace, so everything below is empty
+                for that reason — not because nothing needs you.
               </span>
             </>
           ) : (
@@ -309,7 +316,11 @@ function OverviewPage() {
 
       {overviewPanel.isError && (
         <QueryErrorCard
-          title={gate.noWorkspace ? "No workspace is attached to this account" : "We couldn't load your overview"}
+          title={
+            gate.noWorkspace
+              ? "No workspace is attached to this account"
+              : "We couldn't load your overview"
+          }
           error={overviewPanel.error}
           onRetry={retryAll}
           retrying={isFetching || gate.retrying}
@@ -354,7 +365,21 @@ function OverviewPage() {
 
           {/* ── FIRST VIEWPORT: what needs your attention now ── */}
           <div className="space-y-6">
-            {/* 1 · WHAT NEEDS ME RIGHT NOW — the one decision block, first */}
+            {/* Three numbers, nothing else from Insights (D6). Org-wide, so
+                they step aside while a role filter narrows the page. */}
+            {!selectedRole && kpis && (
+              <section aria-label="Workspace numbers" className="grid grid-cols-3 gap-3">
+                <OverviewNumber label="Open roles" value={kpis.active_positions} />
+                <OverviewNumber
+                  label="Waiting on you"
+                  value={kpis.awaiting_decision}
+                  tone={kpis.awaiting_decision > 0 ? "warning" : "default"}
+                />
+                <OverviewNumber label="Hires this year" value={(kpis as Any).hires_ytd ?? 0} />
+              </section>
+            )}
+
+            {/* 1 · WHAT NEEDS ME RIGHT NOW — at most three, one button each */}
             <DecisionQueue
               rows={queue}
               meta={(data as Any)?.decision_queue_meta ?? null}
@@ -364,41 +389,41 @@ function OverviewPage() {
               orgId={orgId ?? null}
               orgSearch={orgSearch ?? null}
               inReviewByTaasflow={(kpis as Any)?.in_review_by_taasflow ?? 0}
+              limit={3}
             />
 
             {/* Missing brief details block sourcing — answerable in place */}
             <InfoRequestsPanel orgId={orgId} onAnswered={() => refetch()} />
 
-            <div className="space-y-4">
-              <HiringHealthLine
-                notCurrent={pipelineNotCurrent}
-                notCurrentReason={readiness.reasonFor("Hiring overview")}
-                health={health}
-                activitySummary={(data as Any)?.activity_summary}
-                loading={overviewPanel.loading}
-                isError={overviewPanel.isError}
-                onRetry={retryAll}
-                canSubmit={canSubmit}
-                org={orgSearch ?? null}
-              />
-
-              {blockedSummary && (
-                <div
-                  className="flex items-center justify-between gap-3 rounded-xl border taas-bd-danger taas-bg-danger-soft px-4 py-3 text-sm font-medium"
-                  role="alert"
-                >
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 taas-fg-danger" aria-hidden="true" />
-                    <span>{blockedSummary.label}</span>
-                  </div>
-                  <Button size="sm" variant="outline" asChild className="h-8 border-destructive/20 hover:bg-destructive/10">
-                    <Link to={blockedSummary.href}>Resolve</Link>
-                  </Button>
+            {blockedSummary && (
+              <div
+                className="flex items-center justify-between gap-3 rounded-xl border taas-bd-danger taas-bg-danger-soft px-4 py-3 text-sm font-medium"
+                role="alert"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 taas-fg-danger" aria-hidden="true" />
+                  <span>{blockedSummary.label}</span>
                 </div>
-              )}
-            </div>
-          </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  asChild
+                  className="h-8 border-destructive/20 hover:bg-destructive/10"
+                >
+                  <Link to={blockedSummary.href}>Resolve</Link>
+                </Button>
+              </div>
+            )}
 
+            {/* 2 · ONE CARD PER OPEN ROLE — a click opens the role and its best candidates */}
+            <OverviewRoleCards
+              roles={visibleRoles}
+              best={bestByRole}
+              loading={overviewPanel.loading}
+              isError={overviewPanel.isError}
+              totalOpen={selectedRole ? null : (kpis?.active_positions ?? null)}
+            />
+          </div>
 
           {/* ── BELOW THE FOLD: system detail, controls, filters, context ── */}
           <Collapsible className="space-y-6">
@@ -415,9 +440,20 @@ function OverviewPage() {
               </button>
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-6 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+              <HiringHealthLine
+                notCurrent={pipelineNotCurrent}
+                notCurrentReason={readiness.reasonFor("Hiring overview")}
+                health={health}
+                activitySummary={(data as Any)?.activity_summary}
+                loading={overviewPanel.loading}
+                isError={overviewPanel.isError}
+                onRetry={retryAll}
+                canSubmit={canSubmit}
+                org={orgSearch ?? null}
+              />
+
               {/* PROMISE VS ACTUAL */}
               <SlaScorecard orgId={orgId} positionId={selectedRole || undefined} />
-
 
               {/* Role / agent / status filter row */}
               <div className="flex items-center gap-3 pt-2">
@@ -464,7 +500,6 @@ function OverviewPage() {
               <RoleStatusList
                 roles={visibleRoles}
                 loading={overviewPanel.loading}
-                compact={compact}
                 isError={overviewPanel.isError}
                 filtered={Boolean(selectedRole)}
               />
@@ -481,7 +516,6 @@ function OverviewPage() {
                 latest={latest}
               />
 
-
               {/* WHAT CHANGED + weekly update */}
               <section className="grid gap-4 lg:grid-cols-5">
                 <div className="lg:col-span-3">
@@ -493,9 +527,7 @@ function OverviewPage() {
                     weekActivity={(data as Any)?.week_activity ?? null}
                   />
                 </div>
-                <div className="lg:col-span-2">
-                  {orgId && <WeeklyUpdateCard orgId={orgId} />}
-                </div>
+                <div className="lg:col-span-2">{orgId && <WeeklyUpdateCard orgId={orgId} />}</div>
               </section>
 
               <VisibilityNote />
@@ -504,7 +536,6 @@ function OverviewPage() {
                 <p className="pt-2 text-xs text-muted-foreground">
                   Read {relTime(new Date(dataUpdatedAt).toISOString())} ·{" "}
                   {formatDateTime(new Date(dataUpdatedAt).toISOString())}
-
                   {data?.last_updated
                     ? ` · newest activity ${formatDateTime(data.last_updated)}`
                     : ""}
@@ -518,3 +549,23 @@ function OverviewPage() {
   );
 }
 
+function OverviewNumber({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  tone?: "default" | "warning";
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-4 py-3 ${
+        tone === "warning" ? "taas-bd-warning taas-bg-warning-soft" : "bg-card"
+      }`}
+    >
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}

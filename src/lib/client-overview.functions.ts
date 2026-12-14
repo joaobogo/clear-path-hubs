@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 const QUEUE_DISPLAY_LIMIT = 10;
 import { POSITION_STATUSES_HIRING } from "@/lib/vocabulary";
 import { excludeTestRecords } from "@/lib/client/test-record-filter";
+import { hiresYearToDate } from "@/lib/hires/confirmed";
 import { CLIENT_RELEVANT_ACTIONS } from "@/lib/client-activity-actions";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -13,14 +14,10 @@ import { z } from "zod";
 import { CLIENT_PERMISSIONS, type ClientPermission } from "@/lib/authz";
 import { computeRoleLaunchState } from "@/lib/role-launch.server";
 import { DECLINE_REASONS } from "@/lib/client-decision-reasons";
-import {
-  DEAL_BREAKER_REASON_CODES,
-  normalizeDealBreakers,
-} from "@/lib/client-deal-breakers";
+import { DEAL_BREAKER_REASON_CODES, normalizeDealBreakers } from "@/lib/client-deal-breakers";
 
 import {
   CLIENT_CANDIDATE_SELECT,
-
   loadKpiRows,
   loadRoleStageDates,
   computeKpis,
@@ -38,10 +35,7 @@ import {
 } from "@/lib/client-pipeline-language";
 import { computeRoleProgress } from "@/lib/client-role-progress";
 import { countLanes } from "@/lib/client-pipeline-lane";
-import {
-  PROCESSING_STATES_BLOCKED,
-  PROCESSING_STATES_IN_PROGRESS,
-} from "@/lib/vocabulary";
+import { PROCESSING_STATES_BLOCKED, PROCESSING_STATES_IN_PROGRESS } from "@/lib/vocabulary";
 import { computeClientRoleStatus } from "@/lib/client-role-status";
 import { computeRoleRisk } from "@/lib/client-role-risk";
 import { computeHiringHealth } from "@/lib/client-hiring-health";
@@ -205,7 +199,10 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       const { data: cards } = await s
         .from("interview_scorecards")
         .select("interview_id")
-        .in("interview_id", completedInterviews.map(i => i.id));
+        .in(
+          "interview_id",
+          completedInterviews.map((i) => i.id),
+        );
       for (const c of (cards as AnyRow[]) ?? []) {
         scoredInterviewIds.add(c.interview_id as string);
       }
@@ -237,22 +234,28 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       missing_feedback: interviewsAwaitingFeedback.length,
       in_review_by_taasflow: ((inReviewRes as AnyRow)?.count as number | null) ?? 0,
       blocked_by_taasflow: ((blockedRes as AnyRow)?.count as number | null) ?? 0,
+      // Same reader and rule as Insights' "Hires · YTD" (dashboard v2, D6).
+      hires_ytd: hiresYearToDate(
+        await (
+          await import("@/lib/kpis/confirmed-hires.server")
+        ).loadConfirmedHires(context.supabase, data.orgId),
+      ),
     };
 
-
-    
     // Summary of activity for the header
     // P-02: Removed "roles filled" count to avoid confusion with "open roles".
     const activity_summary = null;
 
-
     const blocksCount = openItemsResponse.blockedRoles.length;
     const firstBlock = openItemsResponse.blockedRoles[0];
-    const blocked_summary = blocksCount > 0 ? {
-      count: blocksCount,
-      label: `${blocksCount} block${blocksCount === 1 ? '' : 's'} · ${firstBlock.reason} for ${firstBlock.title}`,
-      href: firstBlock.href,
-    } : null;
+    const blocked_summary =
+      blocksCount > 0
+        ? {
+            count: blocksCount,
+            label: `${blocksCount} block${blocksCount === 1 ? "" : "s"} · ${firstBlock.reason} for ${firstBlock.title}`,
+            href: firstBlock.href,
+          }
+        : null;
 
     // ── Hiring health line ──────────────────────────────────────────────────
     // One judgement plus three figures. Every input is a recorded date or a
@@ -303,17 +306,12 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // "What's new" — matches delivered in the past 7 days.
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const new_this_week = rows.filter(
-      (r) =>
-        r.delivered_at != null &&
-        new Date(r.delivered_at).getTime() >= sevenDaysAgo,
+      (r) => r.delivered_at != null && new Date(r.delivered_at).getTime() >= sevenDaysAgo,
     ).length;
-
 
     // ── Detail Accordion ────────────────────────────────────────────────────
     // Internal system instrumentation (System status, agent controls, activity)
     // removed from the client surface to keep it focused on talent operations.
-
-
 
     // "What happens next" — per-position next milestone, only active positions.
     const rowsByPosition = new Map<string, KpiRow[]>();
@@ -352,10 +350,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       const posRows = rowsByPosition.get(p.id) ?? [];
       let next = "Awaiting first candidates";
       if (posRows.some((r) => r.stage === "offer")) next = "Offer response";
-      else if (posRows.some((r) => r.stage === "interview_process"))
-        next = "Interview outcome";
+      else if (posRows.some((r) => r.stage === "interview_process")) next = "Interview outcome";
       else if (posRows.some((r) => r.stage === "shortlisted")) next = "Move to interview stage";
-
       else if (posRows.some((r) => r.stage === "delivered")) next = "Review new candidates";
 
       const dates = overviewStageDates.get(p.id as string) ?? {
@@ -438,12 +434,12 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // used by the headers and the "Your open items" strip, EXCEPT for feedback
     // which now uses the shared canonical query to ensure counts match exactly.
     const otherQueueItems: QueueItem[] = openItemsResponse.items
-      .filter(item => item.kind !== 'missing_feedback')
+      .filter((item) => item.kind !== "missing_feedback")
       .map((item) => {
-        let kind: QueueKind = 'decision';
-        if (item.kind === 'offer') kind = 'offer';
-        else if (item.kind === 'info_request') kind = 'info_request';
-        else if (item.kind === 'interview') kind = 'interview';
+        let kind: QueueKind = "decision";
+        if (item.kind === "offer") kind = "offer";
+        else if (item.kind === "info_request") kind = "info_request";
+        else if (item.kind === "interview") kind = "interview";
 
         return {
           key: `${item.kind}:${item.id}`,
@@ -462,23 +458,31 @@ export const loadClientOverview = createServerFn({ method: "GET" })
           overdue: item.overdue,
           due_label: openItemDueLabel(item, nowMs),
           waiting_since: item.waiting_since ?? null,
-          action: item.kind === "info_request" ? "Answer" : 
-                  item.kind === "pending_decision" ? "Review" :
-                  item.kind === "offer" ? "View" : "Confirm",
+          action:
+            item.kind === "info_request"
+              ? "Answer"
+              : item.kind === "pending_decision"
+                ? "Review"
+                : item.kind === "offer"
+                  ? "View"
+                  : "Confirm",
           to: item.href,
         };
       });
 
     const feedbackQueueItems: QueueItem[] = interviewsAwaitingFeedback.map((iv) => ({
       key: `missing_feedback:${iv.interview_id}`,
-      kind: 'feedback',
+      kind: "feedback",
       concerns: `Give interview feedback for ${iv.candidate_name}`,
       role_title: iv.position_title,
       position_id: iv.position_id,
       subject_id: iv.interview_id,
       due_at: iv.prompt_from,
       overdue: !!iv.prompt_from && new Date(iv.prompt_from).getTime() < nowMs,
-      due_label: iv.prompt_from ? openItemDueLabel({ due_at: iv.prompt_from } as any, nowMs) : "Due soon",
+      due_label: iv.prompt_from
+        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          openItemDueLabel({ due_at: iv.prompt_from } as any, nowMs)
+        : "Due soon",
       waiting_since: iv.happened_at,
       action: "Feedback",
       to: `/client/candidates/${iv.candidate_match_id}`,
@@ -503,7 +507,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
           .map((ms) => new Date(ms).toISOString())[0] ?? null,
     };
     const completedList = completedInterviews.filter((iv) => {
-      const happened = (iv.completed_at as string | null) ?? (iv.scheduled_at as string | null) ?? null;
+      const happened =
+        (iv.completed_at as string | null) ?? (iv.scheduled_at as string | null) ?? null;
       if (!happened) return false;
       return new Date(happened).getTime() < nowMs;
     });
@@ -609,13 +614,10 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     ]);
 
     const latestMatches = (latestMatchesRes as AnyRow).data as AnyRow[] | null;
-    const latest_candidates = (
-      await hydrateClientCandidateProfiles(latestMatches as AnyRow[])
-    )
+    const latest_candidates = (await hydrateClientCandidateProfiles(latestMatches as AnyRow[]))
       .map(toClientCandidateDTO)
       .sort((a: AnyRow, b: AnyRow) => {
-        const scoreOf = (c: AnyRow) =>
-          typeof c.score === "number" ? c.score : -Infinity;
+        const scoreOf = (c: AnyRow) => (typeof c.score === "number" ? c.score : -Infinity);
         return scoreOf(b) - scoreOf(a);
       });
 
@@ -643,13 +645,13 @@ export const loadClientOverview = createServerFn({ method: "GET" })
             .in("user_id", senderIds)
             .eq("status", "active"),
         ]);
-        
+
         const { resolveStaffPersona } = await import("./staff-persona.server");
         const staffRoles = new Set(["platform_admin", "operations"]);
 
         for (const p of (senderProfiles as AnyRow[] | undefined) ?? []) {
           const id = p.auth_user_id as string;
-          const m = (memberships as AnyRow[] | undefined)?.find(mem => mem.user_id === id);
+          const m = (memberships as AnyRow[] | undefined)?.find((mem) => mem.user_id === id);
           const isStaff = m ? staffRoles.has(m.role) : false;
           const persona = resolveStaffPersona({
             name: p.full_name as string | null,
@@ -676,7 +678,6 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       }
     }
 
-
     const events = (eventsRes as AnyRow).data as AnyRow[] | undefined;
     const lastEvent = (events as AnyRow[] | undefined)?.[0];
     const last_updated: string | null =
@@ -692,7 +693,6 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         // organisation perfectly well (audit #4, M15). Ask the org itself.
         name: orgName ?? activePositionsList[0]?.organizations?.name ?? "Your workspace",
       },
-
 
       active_positions: activePositions,
       activity_summary,
@@ -714,5 +714,4 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       },
       last_updated,
     };
-
   });

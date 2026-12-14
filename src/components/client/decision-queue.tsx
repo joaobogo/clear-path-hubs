@@ -33,7 +33,7 @@ export type QueueMeta = {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "";
-  return formatDate((iso));
+  return formatDate(iso);
 }
 
 function waitingLabel(days: number | null): string {
@@ -249,6 +249,7 @@ export function DecisionQueue({
   orgId,
   orgSearch,
   inReviewByTaasflow = 0,
+  limit,
 }: {
   rows: QueueRow[];
   meta: QueueMeta | null | undefined;
@@ -259,8 +260,11 @@ export function DecisionQueue({
   orgSearch?: string | null;
   /** Applications TaaSFlow is assessing that the client cannot see yet. */
   inReviewByTaasflow?: number;
+  /** Show at most this many items until the client asks for the rest. */
+  limit?: number;
 }) {
   const { hidden, pending, markHandled, undo } = useHandled(orgId);
+  const [showAll, setShowAll] = React.useState(false);
   const search = orgSearch ? { org: orgSearch } : undefined;
 
   const visible = rows.filter((r) => !hidden.has(r.key) && pending?.key !== r.key);
@@ -344,6 +348,14 @@ export function DecisionQueue({
     );
   }
 
+  const overdueClusters = clusterQueue(overdue);
+  const upcomingClusters = clusterQueue(upcoming);
+  const cap = limit && !showAll ? limit : Infinity;
+  const shownOverdue = overdueClusters.slice(0, cap);
+  const shownUpcoming = upcomingClusters.slice(0, Math.max(0, cap - shownOverdue.length));
+  const hiddenCount =
+    overdueClusters.length + upcomingClusters.length - shownOverdue.length - shownUpcoming.length;
+
   return (
     <section aria-labelledby="queue-heading" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -379,38 +391,39 @@ export function DecisionQueue({
           <span className="font-medium text-foreground">
             {inReviewByTaasflow} application{inReviewByTaasflow === 1 ? "" : "s"}
           </span>{" "}
-          {inReviewByTaasflow === 1 ? "is" : "are"} in review with TaaSFlow right now —
-          nothing for you to do until we publish them.
+          {inReviewByTaasflow === 1 ? "is" : "are"} in review with TaaSFlow right now — nothing for
+          you to do until we publish them.
         </p>
       )}
 
       {pending ? <UndoBar until={pending.until} onUndo={undo} /> : null}
 
-      {overdue.length > 0 && (
+      {shownOverdue.length > 0 && (
         <div className="overflow-hidden rounded-xl border taas-bd-warning">
           <h3 className="flex items-center gap-2 border-b taas-bg-warning-soft px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] taas-fg-warning sm:px-5">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
             Overdue · {overdue.length}
           </h3>
           <ul className="divide-y bg-card">
-            {clusterQueue(overdue).map((c) => (
-              <QueueClusterItem
-                key={c.key}
-                cluster={c}
-                search={search}
-                onHandled={markHandled}
-              />
+            {shownOverdue.map((c) => (
+              <QueueClusterItem key={c.key} cluster={c} search={search} onHandled={markHandled} />
             ))}
           </ul>
         </div>
       )}
 
-      {upcoming.length > 0 && (
+      {shownUpcoming.length > 0 && (
         <ul className={cn("divide-y overflow-hidden rounded-xl border bg-card")}>
-          {clusterQueue(upcoming).map((c) => (
+          {shownUpcoming.map((c) => (
             <QueueClusterItem key={c.key} cluster={c} search={search} onHandled={markHandled} />
           ))}
         </ul>
+      )}
+
+      {hiddenCount > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
+          Show {hiddenCount} more
+        </Button>
       )}
     </section>
   );

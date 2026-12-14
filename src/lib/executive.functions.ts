@@ -10,6 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { isLiveOffer, qualifiesAsHire } from "@/lib/offer-hire";
 import { loadConfirmedHires } from "@/lib/kpis/confirmed-hires.server";
+import { hiresYearToDate } from "@/lib/hires/confirmed";
 import { loadOpenRoles, loadOrgRoles } from "@/lib/kpis/open-roles.server";
 import { loadKpiRows, computeKpis, isAwaitingClientDecision } from "@/lib/client-kpi.server";
 import { NOT_TEST_RECORD } from "@/lib/client/test-record-filter";
@@ -39,15 +40,14 @@ function normalizeRegion(location: string | null | undefined): string {
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
-  return parts.length > 1 ? parts[parts.length - 1] : parts[0] ?? "Unspecified";
+  return parts.length > 1 ? parts[parts.length - 1] : (parts[0] ?? "Unspecified");
 }
 
 function isoWeekStart(d: Date): Date {
   const day = d.getUTCDay();
   const daysFromMon = (day + 6) % 7;
   return new Date(
-    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) -
-      daysFromMon * 86_400_000,
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - daysFromMon * 86_400_000,
   );
 }
 
@@ -85,7 +85,12 @@ export type ExecutiveReport = {
     hint: string;
   }>;
   delivery_velocity: Array<{ week_start: string; label: string; delivered: number }>;
-  shortlist_quality: Array<{ week_start: string; label: string; avg_score: number | null; count: number }>;
+  shortlist_quality: Array<{
+    week_start: string;
+    label: string;
+    avg_score: number | null;
+    count: number;
+  }>;
   finance_summary: {
     hires_30d: number;
     hires_90d: number;
@@ -115,7 +120,6 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     const now = new Date();
     const iso = (d: Date) => d.toISOString();
     const days = (n: number) => new Date(now.getTime() - n * 86_400_000);
-    const yearStart = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
 
     // ── Positions (open by region + pipeline by BU counts) ────────────────
     const { data: positions } = await s
@@ -129,10 +133,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     // 2" above a Roles tab showing zero drafts. Two surfaces, one workspace,
     // two answers.
     const { isQaFixtureTitle } = await import("@/lib/client/test-record-filter");
-    const posRows: AnyRow[] = (positions ?? []).filter(
-      (p: AnyRow) => !isQaFixtureTitle(p.title),
-    );
-
+    const posRows: AnyRow[] = (positions ?? []).filter((p: AnyRow) => !isQaFixtureTitle(p.title));
 
     // ── Matches (pipeline by BU, time-in-stage, blocked) ──────────────────
     const { data: matches } = await s
@@ -162,9 +163,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     const accountRoleIds = new Set<string>(
       (await loadOrgRoles(s, orgId)).map((p: AnyRow) => String(p.id)),
     );
-    const clientPositions = posRows.filter((p: AnyRow) =>
-      accountRoleIds.has(String(p.id)),
-    );
+    const clientPositions = posRows.filter((p: AnyRow) => accountRoleIds.has(String(p.id)));
     const openPositionIds = new Set<string>(
       (await loadOpenRoles(s, orgId)).map((p: AnyRow) => String(p.id)),
     );
@@ -199,9 +198,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     // Insights printed "Shortlisted 5" beside a Candidates tab reading 6
     // (audit #9, item 12).
     const laneByMatch = new Map(kpiRows.map((r) => [String(r.id), laneFor(r)]));
-    const hiredMatchIds = new Set(
-      kpiRows.filter((r) => r.hire_confirmed).map((r) => String(r.id)),
-    );
+    const hiredMatchIds = new Set(kpiRows.filter((r) => r.hire_confirmed).map((r) => String(r.id)));
     const awaitingDecisionMatchIds = new Set(
       kpiRows.filter(isAwaitingClientDecision).map((r) => String(r.id)),
     );
@@ -244,7 +241,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       const bu = ((p?.department as string | null) ?? "").trim() || "Unassigned";
       const v = ensureBu(bu);
       const stage = String(m.stage ?? "");
-      
+
       // P16: Active means candidate is delivered but not yet hired, rejected or withdrawn.
       // We must not double-count by summing stages.
       const isDelivered = !!m.delivered_at;
@@ -279,12 +276,9 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
             0,
       )
       .map((r) =>
-        r.business_unit === "Unassigned"
-          ? { ...r, business_unit: "Not assigned to a team" }
-          : r,
+        r.business_unit === "Unassigned" ? { ...r, business_unit: "Not assigned to a team" } : r,
       )
       .sort((a, b) => b.active_candidates - a.active_candidates);
-
 
     // Time in stage — measured from the stage-entry timestamp the Offers page
     // and the client KPIs read (`candidate_stage_history`, falling back to the
@@ -292,9 +286,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     const activeMatchIds = matchRows
       .filter(
         (m) =>
-          !["hired", "rejected", "withdrawn", "not_moving_forward"].includes(
-            String(m.stage ?? ""),
-          ),
+          !["hired", "rejected", "withdrawn", "not_moving_forward"].includes(String(m.stage ?? "")),
       )
       .map((m) => String(m.id));
     const stageEnteredAt = new Map<string, string>();
@@ -306,7 +298,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       const stageByMatch = new Map<string, string>(
         matchRows.map((m) => [String(m.id), String(m.stage)]),
       );
-      for (const h of ((history as AnyRow[]) ?? [])) {
+      for (const h of (history as AnyRow[]) ?? []) {
         const mid = String(h.candidate_match_id);
         if (stageByMatch.get(mid) !== h.to_stage) continue;
         const at = h.created_at as string | null;
@@ -321,7 +313,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       // Same lane rule as every other stage-shaped figure, so "Interviewing"
       // here cannot disagree with the Interviewing tile.
       const stage = laneByMatch.get(String(m.id)) ?? String(m.stage ?? "unassigned");
-      // P16: Exclude terminal stages from "Time in stage" buckets so the sum 
+      // P16: Exclude terminal stages from "Time in stage" buckets so the sum
       // matches the active population and avoids double-counting.
       if (["hired", "rejected", "withdrawn", "not_moving_forward"].includes(stage)) continue;
       const enteredIso = stageEnteredAt.get(String(m.id)) ?? (m.delivered_at as string | null);
@@ -343,12 +335,10 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
           avg_days: Math.round(avg * 10) / 10,
           // A percentile needs a real spread behind it. Under five candidates
           // it just repeats the average, so it is withheld.
-          p90_days:
-            arr.length >= 5 ? Math.round(sorted[p90Idx] * 10) / 10 : null,
+          p90_days: arr.length >= 5 ? Math.round(sorted[p90Idx] * 10) / 10 : null,
         };
       })
       .sort((a, b) => b.avg_days - a.avg_days);
-
 
     // ── Bottlenecks ───────────────────────────────────────────────────────
     // Counts HIDDEN candidates by definition, so it reads the unfiltered rows.
@@ -359,12 +349,13 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
     ).length;
     // Processing happens before publish, so most of these rows are still
     // hidden — this reads the unfiltered set on purpose.
-    const stuckProcessing = allMatchRows.filter((m) =>
-      ["queued", "processing", "extracting", "scoring"].includes(
-        String(m.processing_state ?? ""),
-      ) &&
-      m.updated_at &&
-      now.getTime() - new Date(m.updated_at).getTime() > 24 * 3600_000,
+    const stuckProcessing = allMatchRows.filter(
+      (m) =>
+        ["queued", "processing", "extracting", "scoring"].includes(
+          String(m.processing_state ?? ""),
+        ) &&
+        m.updated_at &&
+        now.getTime() - new Date(m.updated_at).getTime() > 24 * 3600_000,
     ).length;
     // Only roles that genuinely have no search count as waiting on intake: a
     // role whose search is live, or that already has candidates, is set up even
@@ -442,9 +433,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       label: weekLabel(w.start),
       delivered: matchRows.filter(
         (m) =>
-          m.delivered_at &&
-          new Date(m.delivered_at) >= w.start &&
-          new Date(m.delivered_at) < w.end,
+          m.delivered_at && new Date(m.delivered_at) >= w.start && new Date(m.delivered_at) < w.end,
       ).length,
     }));
 
@@ -458,7 +447,7 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
         .from("score_runs")
         .select(`id, completed_at, ${PUBLISHED_SCORE_COLUMNS}`)
         .in("id", approvedRunIds);
-      runById = new Map((runs as AnyRow[] | null ?? []).map((r) => [r.id, r]));
+      runById = new Map(((runs as AnyRow[] | null) ?? []).map((r) => [r.id, r]));
     }
     const shortlist_quality = weeks.map((w) => {
       const scores: number[] = [];
@@ -502,20 +491,15 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       const d = hireDate(h);
       return d != null && d >= days(90);
     }).length;
-    const hires_ytd = confirmedHireRows.filter((h) => {
-      const d = hireDate(h);
-      return d != null && d >= yearStart;
-    }).length;
+    const hires_ytd = hiresYearToDate(confirmedHireRows, now);
 
     const { data: allOffers } = await s
       .from("hire_records")
       .select("status, salary_amount, salary_currency, sent_at")
       .eq("organization_id", orgId);
     const hireRows: AnyRow[] = allOffers ?? [];
-    
-    const openOfferRows = hireRows.filter((o) =>
-      isLiveOffer(String(o.status)),
-    );
+
+    const openOfferRows = hireRows.filter((o) => isLiveOffer(String(o.status)));
 
     const currencyOf = (rows: AnyRow[]): string | null => {
       const c = rows.find((r) => r.salary_currency)?.salary_currency;
@@ -536,9 +520,8 @@ export const getExecutiveReport = createServerFn({ method: "GET" })
       return Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
     };
 
-    const projectedRate =
-      delivery_velocity.slice(-4).reduce((s, w) => s + w.delivered, 0) / 4;
-    
+    const projectedRate = delivery_velocity.slice(-4).reduce((s, w) => s + w.delivered, 0) / 4;
+
     const withComp = (rows: AnyRow[]) =>
       rows.filter((r) => {
         const n = Number(r.salary_amount);

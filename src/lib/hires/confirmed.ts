@@ -11,9 +11,7 @@ export function isConfirmedHire(status: string | null | undefined): boolean {
   return qualifiesAsHire(String(status ?? ""));
 }
 
-export function selectConfirmedHires<T extends { status: string }>(
-  rows: readonly T[],
-): T[] {
+export function selectConfirmedHires<T extends { status: string }>(rows: readonly T[]): T[] {
   return rows.filter((r) => isConfirmedHire(r.status));
 }
 
@@ -21,6 +19,19 @@ export function countConfirmedHires(
   rows: readonly { status: string }[] | null | undefined,
 ): number {
   return selectConfirmedHires(rows ?? []).length;
+}
+
+/**
+ * Confirmed hires dated this calendar year (UTC), by the record's hire date.
+ * The one definition behind every "hires this year" figure.
+ */
+export function hiresYearToDate(
+  rows: readonly { hired_at: string | null }[],
+  now: Date = new Date(),
+): number {
+  const yearStart = Date.UTC(now.getUTCFullYear(), 0, 1);
+  return rows.filter((h) => h.hired_at != null && new Date(h.hired_at).getTime() >= yearStart)
+    .length;
 }
 
 type OfferShape = {
