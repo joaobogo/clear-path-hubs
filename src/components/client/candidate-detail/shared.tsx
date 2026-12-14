@@ -266,7 +266,7 @@ export function ContactBlock({
         {rows.map((r) => (
           <div key={r.label} className="grid grid-cols-[5.5rem_1fr] gap-2">
             <dt className="text-xs text-muted-foreground">{r.label}</dt>
-            <dd className="min-w-0 truncate">
+            <dd className="min-w-0 [overflow-wrap:anywhere]">
               {r.value || <span className="text-muted-foreground">Not provided</span>}
             </dd>
           </div>

@@ -125,7 +125,7 @@ function QueueRowItem({
   onHandled: () => void;
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-5">
+    <li className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto] px-4 py-3 sm:px-5">
       <Link
         to={row.to as never}
         search={search as never}
@@ -133,10 +133,10 @@ function QueueRowItem({
         aria-label={`${row.type_label} — ${row.concerns}, ${row.role_title}. ${row.action}.`}
       >
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="truncate text-[15px] font-semibold leading-snug group-hover:text-primary">
+          <span className="text-[15px] font-semibold leading-snug group-hover:text-primary sm:truncate">
             {row.concerns}
           </span>
-          <span className="truncate text-sm text-muted-foreground">· {row.role_title}</span>
+          <span className="text-sm text-muted-foreground sm:truncate">· {row.role_title}</span>
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:text-[13px]">
           <span className="font-medium text-foreground">{row.type_label}</span>
@@ -154,7 +154,7 @@ function QueueRowItem({
             weight. "Done" only hides the row, so it reads as a quiet link. */}
         <Link to={row.to as never} search={search as never} aria-label={row.action}>
           <Button size="sm" className="h-9 gap-1 text-xs">
-            <span className="hidden sm:inline">{row.action}</span>
+            <span>{row.action}</span>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </Link>
@@ -195,13 +195,13 @@ function QueueClusterItem({
 
   return (
     <li className="px-4 py-3 sm:px-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <span className="truncate text-[15px] font-semibold leading-snug">
+            <span className="text-[15px] font-semibold leading-snug sm:truncate">
               {count} candidates are waiting on you
             </span>
-            <span className="truncate text-sm text-muted-foreground">· {lead.role_title}</span>
+            <span className="text-sm text-muted-foreground sm:truncate">· {lead.role_title}</span>
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:text-[13px]">
             <span className="font-medium text-foreground">{cluster.type_label}</span>
@@ -214,7 +214,7 @@ function QueueClusterItem({
         <span className="flex shrink-0 items-center gap-2">
           <Link to={lead.to as never} search={search as never} aria-label={lead.action}>
             <Button size="sm" className="h-9 gap-1 text-xs">
-              <span className="hidden sm:inline">{lead.action}</span>
+              <span>{lead.action}</span>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </Link>

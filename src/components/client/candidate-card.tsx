@@ -21,7 +21,6 @@ function cardHeadline(c: ClientCandidateDTO): string {
   });
 }
 
-
 /**
  * Decision-first candidate card for client surfaces.
  *
@@ -61,13 +60,15 @@ export function CandidateCard({
       }`}
     >
       {onToggleCompare && (
-        <label className="absolute right-3 top-3 flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+        // The label is the touch target; the box itself stays a fixed 20x20
+        // (fix brief C: it rendered as a tall stretched pill on a phone).
+        <label className="absolute right-1 top-1 flex min-h-11 items-center gap-1.5 px-2 text-xs text-muted-foreground cursor-pointer select-none">
           <Checkbox
             checked={!!compareSelected}
             disabled={compareDisabled && !compareSelected}
             onCheckedChange={() => onToggleCompare(c.match_id)}
             aria-label={`Compare ${c.candidate.display_name}`}
-            className="touch-target"
+            className="h-5 w-5 shrink-0"
           />
           Compare
         </label>
@@ -86,15 +87,21 @@ export function CandidateCard({
         <p className="mt-0.5 text-xs text-muted-foreground truncate">{cardHeadline(c)}</p>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      {/* One row: score · stage (fix brief C). */}
+      <div className="mt-2 flex min-w-0 items-center gap-2">
         <CandidateScoreBadge
           score={c.score}
           fitLabel={c.fit_label}
           evidence={c.evidence_support}
           unicorn={c.unicorn}
           cvOnly={c.cv_only}
+          hideEvidenceChip
+          className="shrink-0 flex-nowrap"
         />
-        <span className="text-xs text-muted-foreground">{clientStageLabel(c.stage)}</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          <span aria-hidden>· </span>
+          {clientStageLabel(c.stage)}
+        </span>
       </div>
 
       <div className="mt-3">

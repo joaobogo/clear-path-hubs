@@ -656,7 +656,24 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             <div className="truncate text-[11px] text-muted-foreground md:hidden">
               {contextLabel}
             </div>
-            <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+            {/* Phone, client: a detail page reads "← Roles", not a truncated
+                "R… / Senior Full-Sta…" (fix brief C). */}
+            {isClient && crumbs.length > 1 && crumbs[0]?.to && (
+              <Link
+                to={crumbs[0].to}
+                search={linkSearch ? (linkSearch as never) : undefined}
+                className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden"
+              >
+                <span aria-hidden>←</span>
+                {crumbs[0].label}
+              </Link>
+            )}
+            <ol
+              className={cn(
+                "flex min-w-0 items-center gap-1.5 text-sm",
+                isClient && crumbs.length > 1 && crumbs[0]?.to && "hidden md:flex",
+              )}
+            >
               {crumbs.length === 0 ? (
                 <li className="truncate font-medium">{contextLabel}</li>
               ) : (

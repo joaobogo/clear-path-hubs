@@ -101,7 +101,7 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
       <h3 className="text-sm font-semibold">How the number is made up</h3>
       <TooltipProvider>
         {/* taas-stack-table: the three columns stack on a phone. */}
-        <table className="taas-stack-table mt-2 w-full text-sm">
+        <table className="taas-stack-table taas-stack-pairs mt-2 w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <th className="font-medium">Component</th>

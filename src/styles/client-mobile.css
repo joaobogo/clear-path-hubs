@@ -58,6 +58,33 @@
     font-weight: 500;
   }
 
+  /* Pairs variant: first and last cells side by side, the middle cell under
+     them across the row (the score table, fix brief C). */
+  .taas-stack-table.taas-stack-pairs > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .taas-stack-table.taas-stack-pairs > tbody > tr > td {
+    display: block;
+    width: auto;
+  }
+  .taas-stack-table.taas-stack-pairs > tbody > tr > td::before {
+    content: none;
+  }
+  .taas-stack-table.taas-stack-pairs > tbody > tr > td:first-child {
+    font-weight: 500;
+  }
+  .taas-stack-table.taas-stack-pairs > tbody > tr > td:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .taas-stack-table.taas-stack-pairs > tbody > tr > td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
   /* A wrapper that only exists to scroll wide columns must not scroll now. */
   .taas-stack-scroll {
     overflow-x: visible;
@@ -119,7 +146,9 @@
   }
 
   /* Choosing a reason must be easy with a thumb. */
-  [data-client-workspace] :is([data-slot="checkbox"], [data-slot="radio-group-item"], input[type="checkbox"], input[type="radio"]),
+  /* [role="checkbox"]: the Radix checkbox is a <button>, so the 44px rule
+     above stretched the compare box into a tall pill (fix brief C). */
+  [data-client-workspace] :is([data-slot="checkbox"], [role="checkbox"], [data-slot="radio-group-item"], input[type="checkbox"], input[type="radio"]),
   [data-slot="dialog-content"] :is([data-slot="checkbox"], [data-slot="radio-group-item"], input[type="checkbox"], input[type="radio"]) {
     height: 1.25rem;
     width: 1.25rem;

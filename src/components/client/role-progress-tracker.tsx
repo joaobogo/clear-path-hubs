@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 import { Check, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  formatStageDate,
-  type RoleProgress,
-} from "@/lib/client-role-progress";
+import { formatStageDate, type RoleProgress } from "@/lib/client-role-progress";
 
 /**
  * "Where we are" — the single stage tracker for a role.
@@ -29,9 +26,7 @@ export function RoleProgressTracker({
   useEffect(() => {
     if (anomalies.length > 0) {
       // Surfaced for admin repair: the stored dates contradict the stage order.
-      console.warn(
-        `[role-progress] out-of-order stage dates need repair: ${anomalies.join(", ")}`,
-      );
+      console.warn(`[role-progress] out-of-order stage dates need repair: ${anomalies.join(", ")}`);
     }
   }, [anomalies.join(",")]);
 
@@ -40,7 +35,37 @@ export function RoleProgressTracker({
 
   return (
     <div className={cn("w-full", className)} aria-label="Role progress">
-      <ol className="flex items-start gap-1.5">
+      {/* Phone: the current stage only, so labels and dates are never cut
+          ("Offer · since 14 Aug 2026 · step 5 of 5", fix brief C). */}
+      <div className="sm:hidden">
+        <div className="flex gap-1" aria-hidden>
+          {progress.steps.map((step) => (
+            <span
+              key={step.key}
+              className={cn(
+                "h-1.5 flex-1 rounded-full",
+                step.state === "done" && "bg-muted-foreground/35",
+                step.state === "current" &&
+                  (progress.inactive ? "bg-muted-foreground/60" : "bg-primary"),
+                step.state === "upcoming" && "bg-border",
+              )}
+            />
+          ))}
+        </div>
+        <p className={cn("mt-1.5 text-foreground", compact ? "text-[11px]" : "text-xs")}>
+          <span className="font-semibold">{progress.currentLabel}</span>
+          {formatStageDate(progress.currentEnteredAt) && (
+            <span className="text-muted-foreground">
+              {" · since "}
+              {formatStageDate(progress.currentEnteredAt)}
+            </span>
+          )}
+          <span className="text-muted-foreground">
+            {` · step ${progress.currentIndex + 1} of ${progress.steps.length}`}
+          </span>
+        </p>
+      </div>
+      <ol className="hidden items-start gap-1.5 sm:flex">
         {progress.steps.map((step, i) => {
           const date = formatStageDate(step.enteredAt);
           return (
@@ -124,14 +149,8 @@ export function RoleProgressTracker({
         {progress.caption}
       </p>
       {anomalies.length > 0 && (
-        <p
-          className={cn(
-            "mt-1 text-muted-foreground/80",
-            compact ? "text-[9px]" : "text-[10px]",
-          )}
-        >
-          One recorded date is out of order — we've flagged it for your TaaSFlow team to
-          correct.
+        <p className={cn("mt-1 text-muted-foreground/80", compact ? "text-[9px]" : "text-[10px]")}>
+          One recorded date is out of order — we've flagged it for your TaaSFlow team to correct.
         </p>
       )}
     </div>
