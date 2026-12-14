@@ -1,9 +1,4 @@
-import {
-  createFileRoute,
-  Link,
-  Outlet,
-  useRouterState,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   makeRouteErrorComponent,
   makeRouteNotFoundComponent,
@@ -29,26 +24,22 @@ import { SupportViewBanner } from "@/components/support-view-banner";
 import { DegradedModeBanner } from "@/components/client/degraded-mode-banner";
 
 import {
- SupportViewContext,
- type SupportViewState,
- type PermissionPreview,
+  SupportViewContext,
+  type SupportViewState,
+  type PermissionPreview,
 } from "@/lib/support-view";
 import { ClientOnboardingModal } from "@/components/client/onboarding-modal";
 import {
- LayoutDashboard,
- Briefcase,
- Users,
- MessageSquare,
- Building2,
- 	Gauge,
+  LayoutDashboard,
+  Briefcase,
+  Users,
+  MessageSquare,
+  Building2,
+  Gauge,
   BarChart3,
-  Dna,
   Plus,
 } from "lucide-react";
-import {
- WorkspaceShell,
- type WorkspaceNavItem,
-} from "@/components/workspace/workspace-shell";
+import { WorkspaceShell, type WorkspaceNavItem } from "@/components/workspace/workspace-shell";
 import { SectionTabs } from "@/components/workspace/section-tabs";
 import { CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
 import { OrgSwitcher } from "@/components/workspace/org-switcher";
@@ -73,11 +64,11 @@ import { QueryErrorCard } from "@/components/client/query-error";
  * throw away a VALID org because `preview` was junk.
  */
 const searchSchema = z.object({
- org: fallback(z.string().uuid().optional(), undefined),
- preview: fallback(
- z.enum(["client_admin", "client_editor", "client_viewer"]).optional(),
- undefined,
- ),
+  org: fallback(z.string().uuid().optional(), undefined),
+  preview: fallback(
+    z.enum(["client_admin", "client_editor", "client_viewer"]).optional(),
+    undefined,
+  ),
 });
 
 export const Route = createFileRoute("/_authenticated/client")({
@@ -85,10 +76,7 @@ export const Route = createFileRoute("/_authenticated/client")({
   notFoundComponent: makeRouteNotFoundComponent("client"),
   validateSearch: zodValidator(searchSchema),
   head: () => ({
-    meta: [
-      { title: "Client workspace" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Client workspace" }, { name: "robots", content: "noindex" }],
   }),
   // The client layout intentionally has no loader. The workspace shell renders
   // immediately with a stable placeholder; the active org and permission set
@@ -125,14 +113,9 @@ const TABS: NavDef[] = [
     label: "Candidates",
     icon: Users,
     everyone: true,
-    hint: "Shortlist, pipeline",
-  },
-  {
-    to: "/client/talent-pool",
-    label: "Talent pool",
-    icon: Dna,
-    everyone: true,
-    hint: "Your talent network",
+    hint: "Shortlist, pipeline, talent pool",
+    // D9: the talent pool is a tab under Candidates, not its own sidebar entry.
+    alsoMatches: ["/client/talent-pool"],
   },
 
   {
@@ -158,16 +141,13 @@ const TABS: NavDef[] = [
   },
 ];
 
-
-
-
 // Manage-only areas are gated by path, not by whether they appear in the rail —
 // several of them are now tabs inside the Account section.
 const MANAGE_ONLY_LABELS: Record<string, string> = {
-	"/client/account": "Account",
-	"/client/team": "Team",
-	"/client/plan": "Plan & billing",
-	"/client/settings": "Settings",
+  "/client/account": "Account",
+  "/client/team": "Team",
+  "/client/plan": "Plan & billing",
+  "/client/settings": "Settings",
 };
 const MANAGE_ONLY_PATHS = Object.keys(MANAGE_ONLY_LABELS);
 
@@ -208,78 +188,77 @@ function ClientLayout() {
   }, [workspaceTimezone]);
   void appliedTimezone; // re-renders the workspace once the zone is applied
 
- const staffMembershipsElsewhere =
- (data?.isStaff ?? false) &&
- active != null &&
- !data!.organizations.some((o: { id: string }) => o.id === active.organization_id);
+  const staffMembershipsElsewhere =
+    (data?.isStaff ?? false) &&
+    active != null &&
+    !data!.organizations.some((o: { id: string }) => o.id === active.organization_id);
 
- const permissionPreview: PermissionPreview =
- (search.preview as PermissionPreview | undefined) ?? "client_admin";
+  const permissionPreview: PermissionPreview =
+    (search.preview as PermissionPreview | undefined) ?? "client_admin";
 
   // Read-only lookup only. Opening a client workspace never creates a support
   // session — sessions come exclusively from the explicit form on /admin/support
   // with its reason. If no session exists the surface is still labelled
   // read-only, it just has no session reference to show.
- 	const activeSupportSession = useQuery({
- 		queryKey: ["active-support-session", active?.organization_id ?? null],
- 		queryFn: () =>
- 			getActiveSupportSession({
- 				data: { organization_id: active!.organization_id },
- 			}),
- 		enabled: staffMembershipsElsewhere && !!active?.organization_id,
- 		refetchInterval: 60_000,
- 	});
- 	const supportSession = activeSupportSession.data?.session ?? null;
- 	const supportSessionId = supportSession?.id ?? null;
- 	const supportSessionRef =
- 		((supportSession as { trace_id?: string | null } | null)?.trace_id ?? null) ||
- 		(supportSessionId ? supportSessionId.slice(0, 8) : null);
- 	const supportSessionExpiresAt =
- 		(supportSession as { expires_at?: string | null } | null)?.expires_at ?? null;
+  const activeSupportSession = useQuery({
+    queryKey: ["active-support-session", active?.organization_id ?? null],
+    queryFn: () =>
+      getActiveSupportSession({
+        data: { organization_id: active!.organization_id },
+      }),
+    enabled: staffMembershipsElsewhere && !!active?.organization_id,
+    refetchInterval: 60_000,
+  });
+  const supportSession = activeSupportSession.data?.session ?? null;
+  const supportSessionId = supportSession?.id ?? null;
+  const supportSessionRef =
+    ((supportSession as { trace_id?: string | null } | null)?.trace_id ?? null) ||
+    (supportSessionId ? supportSessionId.slice(0, 8) : null);
+  const supportSessionExpiresAt =
+    (supportSession as { expires_at?: string | null } | null)?.expires_at ?? null;
 
+  const supportView: SupportViewState = useMemo(
+    () => ({
+      active: staffMembershipsElsewhere,
+      organizationId: active?.organization_id ?? null,
+      organizationName: active?.name ?? null,
+      mode: "read_only",
+      readOnly: staffMembershipsElsewhere,
+      permissionPreview,
+      sessionId: supportSessionId,
+      sessionRef: supportSessionRef,
+      sessionExpiresAt: supportSessionExpiresAt,
+    }),
+    [
+      staffMembershipsElsewhere,
+      active,
+      permissionPreview,
+      supportSessionId,
+      supportSessionRef,
+      supportSessionExpiresAt,
+    ],
+  );
 
- const supportView: SupportViewState = useMemo(
- () => ({
- active: staffMembershipsElsewhere,
- organizationId: active?.organization_id ?? null,
- organizationName: active?.name ?? null,
- mode: "read_only",
- readOnly: staffMembershipsElsewhere,
- permissionPreview,
- sessionId: supportSessionId,
- sessionRef: supportSessionRef,
- sessionExpiresAt: supportSessionExpiresAt,
- }),
- [
- staffMembershipsElsewhere,
- active,
- permissionPreview,
- supportSessionId,
- supportSessionRef,
- supportSessionExpiresAt,
- ],
- );
+  const effectiveRole = staffMembershipsElsewhere
+    ? permissionPreview
+    : (active?.role ?? "client_viewer");
+  const canManage =
+    effectiveRole === "client_admin" ||
+    effectiveRole === "platform_admin" ||
+    effectiveRole === "operations";
 
- const effectiveRole = staffMembershipsElsewhere
- ? permissionPreview
- : active?.role ?? "client_viewer";
- const canManage =
- effectiveRole === "client_admin" ||
- effectiveRole === "platform_admin" ||
- effectiveRole === "operations";
-
- if (ctxIsError) {
- return (
- <div className="mx-auto max-w-3xl p-8">
- <QueryErrorCard
- title="We couldn't load your workspace"
- error={ctxError}
- onRetry={() => refetchCtx()}
- retrying={ctxIsFetching}
- />
- </div>
- );
- }
+  if (ctxIsError) {
+    return (
+      <div className="mx-auto max-w-3xl p-8">
+        <QueryErrorCard
+          title="We couldn't load your workspace"
+          error={ctxError}
+          onRetry={() => refetchCtx()}
+          retrying={ctxIsFetching}
+        />
+      </div>
+    );
+  }
 
   if (!active) {
     // While the workspace context is still resolving, show the shell immediately
@@ -338,8 +317,8 @@ function ClientLayout() {
             }
           >
             <p className="mt-4 text-xs text-muted-foreground">
-              Already part of a team? Ask the person who set up your workspace to invite
-              your email address.
+              Already part of a team? Ask the person who set up your workspace to invite your email
+              address.
             </p>
           </EmptyState>
         </div>
@@ -347,112 +326,108 @@ function ClientLayout() {
     );
   }
 
+  const deniedTab = MANAGE_ONLY_PATHS.find(
+    (path) => pathname === path || pathname.startsWith(path + "/"),
+  );
+  const permissionDenied = !canManage && !!deniedTab;
 
+  const navItems: WorkspaceNavItem[] = TABS.filter((t) => t.everyone || canManage).map(
+    ({ everyone: _e, ...rest }) => rest,
+  );
+  const linkSearch = supportView.active
+    ? { org: active.organization_id, preview: permissionPreview }
+    : undefined;
 
-
-
- const deniedTab = MANAGE_ONLY_PATHS.find(
- (path) => pathname === path || pathname.startsWith(path + "/"),
- );
- const permissionDenied = !canManage && !!deniedTab;
-
- const navItems: WorkspaceNavItem[] = TABS.filter((t) => t.everyone || canManage).map(
- ({ everyone: _e, ...rest }) => rest,
- );
- const linkSearch = supportView.active
- ? { org: active.organization_id, preview: permissionPreview }
- : undefined;
-
- const topBanner = (
- <>
- <SupportViewBanner />
- {supportView.active && (
- <div className="border-b bg-muted/40 px-4 py-1.5 text-xs">
- <div className="mx-auto flex max-w-6xl items-center gap-3">
- <span className="text-muted-foreground">Preview permission level:</span>
- {(
- ["client_admin", "client_editor", "client_viewer"] as PermissionPreview[]
-        ).map((p) => (
-          <Link
-            key={p}
-            to={pathname}
-            search={{ ...search, preview: p }}
-            replace
-            className={`rounded px-2 py-0.5 capitalize ${
-              permissionPreview === p
-                ? "bg-primary text-primary-foreground"
-                : "hover:bg-muted"
-            }`}
-          >
-            {p.replace("client_", "")}
-          </Link>
-        ))}
- </div>
- </div>
- )}
- </>
- );
-
- const showOnboarding =
- !supportView.active &&
- !!data?.active &&
- (data.onboarding?.dismissed_at ?? null) === null;
-
- return (
- <SupportViewContext.Provider value={supportView}>
- <ClientCoordinator orgId={active.organization_id} />
-    <WorkspaceShell
-  role="client"
-  contextKicker="Workspace"
-  contextLabel={active.name}
-  contextSubLabel={`${effectiveRole.replace(/_/g, " ")}`}
-  accountLabel={data?.onboarding?.display_name?.trim() || "My account"}
-  accountSubLabel={`${effectiveRole.replace(/_/g, " ")}`}
-  navItems={navItems}
-  linkSearch={linkSearch}
-  topBanner={topBanner}
-  primaryAction={
-    canManage && !supportView.readOnly
-      ? { label: "Create role", shortLabel: "New role", to: "/client/positions/new", icon: Plus }
-      : undefined
-  }
-  aboveNav={
-  data && data.organizations.length > 1 ? (
-  <OrgSwitcher
-  activeOrgId={active.organization_id}
-  organizations={data.organizations}
-  />
-  ) : undefined
-  }
-  >
-      {/* The sidebar is the single primary identity: no workspace card here. */}
-      {permissionDenied ? (
-        <PermissionDenied
-          description={`${MANAGE_ONLY_LABELS[deniedTab!] ?? "This area"} is limited to workspace admins, so we're not showing it to you.`}
-          whoToAsk={`Ask an admin in ${active.name} to upgrade your access, or ask them to make the change for you.`}
-          action={{ label: "Back to overview", to: "/client" }}
-        />
-      ) : (
-        // data-client-workspace scopes the phone ergonomics in
-        // styles/client-mobile.css: 44px targets, 14px floor, no side scroll.
-        <div data-client-workspace className="min-w-0">
-          <SectionTabs groups={CLIENT_SECTION_GROUPS} linkSearch={linkSearch} />
-          {/* Tells the user whether to wait or to act when something measured is off. */}
-          <DegradedModeBanner className="mt-4" />
-          <Outlet />
+  const topBanner = (
+    <>
+      <SupportViewBanner />
+      {supportView.active && (
+        <div className="border-b bg-muted/40 px-4 py-1.5 text-xs">
+          <div className="mx-auto flex max-w-6xl items-center gap-3">
+            <span className="text-muted-foreground">Preview permission level:</span>
+            {(["client_admin", "client_editor", "client_viewer"] as PermissionPreview[]).map(
+              (p) => (
+                <Link
+                  key={p}
+                  to={pathname}
+                  search={{ ...search, preview: p }}
+                  replace
+                  className={`rounded px-2 py-0.5 capitalize ${
+                    permissionPreview === p
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted"
+                  }`}
+                >
+                  {p.replace("client_", "")}
+                </Link>
+              ),
+            )}
+          </div>
         </div>
       )}
- {showOnboarding && (
- <ClientOnboardingModal
- orgId={active.organization_id}
- orgName={active.name}
- role={effectiveRole as "client_admin" | "client_editor" | "client_viewer"}
- initialTimezone={data?.onboarding?.timezone ?? null}
- displayName={data?.onboarding?.display_name ?? null}
- />
-  )}
-  </WorkspaceShell>
-  </SupportViewContext.Provider>
+    </>
+  );
+
+  const showOnboarding =
+    !supportView.active && !!data?.active && (data.onboarding?.dismissed_at ?? null) === null;
+
+  return (
+    <SupportViewContext.Provider value={supportView}>
+      <ClientCoordinator orgId={active.organization_id} />
+      <WorkspaceShell
+        role="client"
+        contextKicker="Workspace"
+        contextLabel={active.name}
+        contextSubLabel={`${effectiveRole.replace(/_/g, " ")}`}
+        accountLabel={data?.onboarding?.display_name?.trim() || "My account"}
+        accountSubLabel={`${effectiveRole.replace(/_/g, " ")}`}
+        navItems={navItems}
+        linkSearch={linkSearch}
+        topBanner={topBanner}
+        primaryAction={
+          canManage && !supportView.readOnly
+            ? {
+                label: "Create role",
+                shortLabel: "New role",
+                to: "/client/positions/new",
+                icon: Plus,
+              }
+            : undefined
+        }
+        aboveNav={
+          data && data.organizations.length > 1 ? (
+            <OrgSwitcher activeOrgId={active.organization_id} organizations={data.organizations} />
+          ) : undefined
+        }
+      >
+        {/* The sidebar is the single primary identity: no workspace card here. */}
+        {permissionDenied ? (
+          <PermissionDenied
+            description={`${MANAGE_ONLY_LABELS[deniedTab!] ?? "This area"} is limited to workspace admins, so we're not showing it to you.`}
+            whoToAsk={`Ask an admin in ${active.name} to upgrade your access, or ask them to make the change for you.`}
+            action={{ label: "Back to overview", to: "/client" }}
+          />
+        ) : (
+          // data-client-workspace scopes the phone ergonomics in
+          // styles/client-mobile.css: 44px targets, 14px floor, no side scroll.
+          <div data-client-workspace className="min-w-0">
+            <SectionTabs groups={CLIENT_SECTION_GROUPS} linkSearch={linkSearch} />
+            {/* Tells the user whether to wait or to act when something measured is off. */}
+            <DegradedModeBanner className="mt-4" />
+            <Outlet />
+          </div>
+        )}
+        {showOnboarding && (
+          <ClientOnboardingModal
+            orgId={active.organization_id}
+            orgName={active.name}
+            role={effectiveRole as "client_admin" | "client_editor" | "client_viewer"}
+            initialTimezone={data?.onboarding?.timezone ?? null}
+            displayName={data?.onboarding?.display_name ?? null}
+          />
+        )}
+      </WorkspaceShell>
+    </SupportViewContext.Provider>
   );
 }
 
@@ -468,19 +443,19 @@ const CLIENT_REFRESH_KEYS = [
   NOTIFICATIONS_QUERY_KEY,
 ] as const;
 
-
 function ClientCoordinator({ orgId }: { orgId: string }) {
- // The auth guard already verified the user and returned it as router
- // context — a per-mount getUser() here was one of 16 identical
- // /auth/v1/user round-trips on a single page load (audit A-15).
- const { user } = Route.useRouteContext();
- const userId = user?.id ?? null;
- const live = useDashboardRealtime({
-   userId,
-   audience: "client",
-   orgId,
-   invalidateKeys: CLIENT_REFRESH_KEYS,
- });
- return <LiveUpdatedChip updatedAt={live.updatedAt} className="fixed bottom-4 right-4 z-40 shadow-sm" />;
+  // The auth guard already verified the user and returned it as router
+  // context — a per-mount getUser() here was one of 16 identical
+  // /auth/v1/user round-trips on a single page load (audit A-15).
+  const { user } = Route.useRouteContext();
+  const userId = user?.id ?? null;
+  const live = useDashboardRealtime({
+    userId,
+    audience: "client",
+    orgId,
+    invalidateKeys: CLIENT_REFRESH_KEYS,
+  });
+  return (
+    <LiveUpdatedChip updatedAt={live.updatedAt} className="fixed bottom-4 right-4 z-40 shadow-sm" />
+  );
 }
-

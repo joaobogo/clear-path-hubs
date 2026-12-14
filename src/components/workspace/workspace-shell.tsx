@@ -1,19 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  HelpCircle,
-  Menu,
-  Search,
-  X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, HelpCircle, Menu, Search, X } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import { activeTab, type SectionTab } from "@/components/workspace/section-tabs";
-import {
-  ADMIN_SECTION_GROUPS,
-  CLIENT_SECTION_GROUPS,
-} from "@/config/workspace-sections";
+import { ADMIN_SECTION_GROUPS, CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
 import { SignOutButton } from "@/components/sign-out-button";
 import {
   DropdownMenu,
@@ -33,6 +23,8 @@ export type WorkspaceNavItem = {
   label: string;
   icon: ComponentType<{ className?: string }>;
   exact?: boolean;
+  /** Other paths this entry owns (a tab that lives at its own URL). */
+  alsoMatches?: string[];
   /** Query search params to preserve on nav (support-view etc.). */
   search?: Record<string, string | undefined>;
   /** Optional section heading this item belongs to (sidebar grouping). */
@@ -43,9 +35,7 @@ export type WorkspaceNavItem = {
   requiresPlatformAdmin?: boolean;
   /** Render visually subordinate to the primary entries (smaller, quieter). */
   subdued?: boolean;
-
 };
-
 
 export type WorkspacePrimaryAction = {
   label: string;
@@ -95,7 +85,6 @@ export type WorkspaceShellProps = {
   headerSlot?: ReactNode;
   children: ReactNode;
 };
-
 
 const COLLAPSED_KEY = "taasflow:sidebar:collapsed";
 
@@ -154,6 +143,16 @@ function titleCase(value: string): string {
     .join(" ");
 }
 
+/** Whether a nav entry owns the current path (itself, a child, or an alias). */
+export function navItemMatches(
+  item: Pick<WorkspaceNavItem, "to" | "exact" | "alsoMatches">,
+  pathname: string,
+): boolean {
+  const under = (to: string) => pathname === to || pathname.startsWith(to + "/");
+  if (item.exact ? pathname === item.to : under(item.to)) return true;
+  return (item.alsoMatches ?? []).some(under);
+}
+
 export function buildBreadcrumbs(
   pathname: string,
   navItems: WorkspaceNavItem[],
@@ -188,8 +187,7 @@ export function buildBreadcrumbs(
   // Show a skeleton crumb rather than a generic entity-type literal.
   // Verb segments like /new are URL grammar, not record names: read them as
   // English against the section they sit under ("Roles / New role").
-  const singular = (label: string) =>
-    label.replace(/ies$/i, "y").replace(/s$/i, "");
+  const singular = (label: string) => label.replace(/ies$/i, "y").replace(/s$/i, "");
   const verbLabel =
     last === "new"
       ? `New ${singular(section.label).toLowerCase()}`
@@ -197,18 +195,16 @@ export function buildBreadcrumbs(
         ? `Edit ${singular(section.label).toLowerCase()}`
         : null;
 
-  const readable = detailLabel ?? verbLabel ?? (
-    isUuid ? (
+  const readable =
+    detailLabel ??
+    verbLabel ??
+    (isUuid ? (
       <span aria-busy="true" className="inline-block h-3.5 w-20 animate-pulse rounded bg-muted" />
     ) : (
       titleCase(last)
-    )
-  );
+    ));
 
-  return [
-    { label: section.label, to: section.to },
-    { label: readable },
-  ];
+  return [{ label: section.label, to: section.to }, { label: readable }];
 }
 
 function NavList({
@@ -247,9 +243,7 @@ function NavList({
           )}
           <ul className="space-y-1" aria-label={group.name ?? undefined}>
             {group.items.map((item) => {
-              const active = item.exact
-                ? pathname === item.to
-                : pathname === item.to || pathname.startsWith(item.to + "/");
+              const active = navItemMatches(item, pathname);
               const search = { ...(linkSearch ?? {}), ...(item.search ?? {}) };
               const hasSearch = Object.keys(search).length > 0;
               return (
@@ -280,7 +274,6 @@ function NavList({
                       collapsed && "justify-center px-2",
                     )}
                   >
-
                     {active && (
                       <span
                         aria-hidden
@@ -301,7 +294,6 @@ function NavList({
     </nav>
   );
 }
-
 
 function ContextHeader({
   kicker,
@@ -405,12 +397,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   const crumbSources = [...sectionTabsAsCrumbSources(role, pathname, search), ...navItems];
   const crumbs = buildBreadcrumbs(pathname, crumbSources, detailLabel);
   const lastCrumb = crumbs[crumbs.length - 1];
-  const currentPage =
-    typeof lastCrumb?.label === "string" ? lastCrumb.label : contextLabel;
+  const currentPage = typeof lastCrumb?.label === "string" ? lastCrumb.label : contextLabel;
   const [searchOpen, setSearchOpen] = useState(false);
   const [railHover, setRailHover] = useState(false);
   const railCollapsed = collapsed && !railHover;
-
 
   const [isMac, setIsMac] = useState(false);
 
@@ -486,10 +476,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             collapsed={railCollapsed}
             linkSearch={linkSearch}
           />
-          <div
-            className="border-t p-2"
-            style={{ borderColor: "var(--taas-shell-sidebar-border)" }}
-          >
+          <div className="border-t p-2" style={{ borderColor: "var(--taas-shell-sidebar-border)" }}>
             <button
               type="button"
               onClick={toggle}
@@ -512,7 +499,6 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           </div>
         </div>
       </aside>
-
 
       {/* Mobile drawer */}
       {mobileOpen && (
@@ -608,7 +594,9 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                 crumbs.map((c, i) => (
                   <li key={i} className="flex min-w-0 items-center gap-1.5">
                     {i > 0 && (
-                      <span aria-hidden className="text-muted-foreground/60">/</span>
+                      <span aria-hidden className="text-muted-foreground/60">
+                        /
+                      </span>
                     )}
                     {c.to && i < crumbs.length - 1 ? (
                       <Link
@@ -619,10 +607,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                         {c.label}
                       </Link>
                     ) : (
-                      <span
-                        aria-current="page"
-                        className="truncate font-medium"
-                      >
+                      <span aria-current="page" className="truncate font-medium">
                         {c.label}
                       </span>
                     )}
@@ -700,9 +685,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuLabel className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-2 truncate">
-                  <span className="truncate font-semibold">
-                    {accountLabel ?? contextLabel}
-                  </span>
+                  <span className="truncate font-semibold">{accountLabel ?? contextLabel}</span>
                   {role && (
                     <span className="shrink-0 rounded-full border bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                       {role === "admin" ? "Staff" : role === "client" ? "Client" : "Candidate"}
@@ -737,11 +720,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 
         {topBanner}
 
-        <main
-          id="workspace-main"
-          className="flex-1"
-          aria-label={currentPage || contextLabel}
-        >
+        <main id="workspace-main" className="flex-1" aria-label={currentPage || contextLabel}>
           <div className="mx-auto w-full max-w-[var(--brand-workspace-width,1440px)] px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-8">
             {children}
           </div>
