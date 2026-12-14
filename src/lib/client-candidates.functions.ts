@@ -11,14 +11,10 @@ import { computeRoleLaunchState } from "@/lib/role-launch.server";
 import { DECLINE_REASONS } from "@/lib/client-decision-reasons";
 import { isStrongFitScore } from "@/lib/scoring/score-counts";
 
-import {
-  DEAL_BREAKER_REASON_CODES,
-  normalizeDealBreakers,
-} from "@/lib/client-deal-breakers";
+import { DEAL_BREAKER_REASON_CODES, normalizeDealBreakers } from "@/lib/client-deal-breakers";
 
 import {
   CLIENT_CANDIDATE_SELECT,
-
   loadKpiRows,
   loadRoleStageDates,
   computeKpis,
@@ -137,11 +133,12 @@ export const getClientCandidates = createServerFn({ method: "GET" })
         const ids = ((profiles as AnyRow[]) ?? []).map((p) => p.id as string);
         // No name/title match: filter to an impossible id so the caller gets a
         // genuine empty list rather than the unfiltered one.
-        q = q.in("candidate_profile_id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
-
+        q = q.in(
+          "candidate_profile_id",
+          ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"],
+        );
       }
     }
-
 
     const { data: rawRows, error } = await q.order("delivered_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -161,13 +158,12 @@ export const getClientCandidates = createServerFn({ method: "GET" })
         .from("client_decisions")
         .select("candidate_match_id")
         .in("candidate_match_id", matchIds);
-      for (const d of ((decisions as AnyRow[]) ?? [])) {
+      for (const d of (decisions as AnyRow[]) ?? []) {
         if (d.candidate_match_id) decidedMatches.add(d.candidate_match_id as string);
       }
     }
-    const { indexConfirmedHires, loadConfirmedHires } = await import(
-      "@/lib/hires/confirmed.server"
-    );
+    const { indexConfirmedHires, loadConfirmedHires } =
+      await import("@/lib/hires/confirmed.server");
     const confirmedHires = indexConfirmedHires(
       await loadConfirmedHires(context.supabase, data.orgId),
     );
@@ -260,7 +256,9 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       applicationId
         ? context.supabase
             .from("application_answers")
-            .select("id, answer, answered_by, candidate_confirmed_at, screening_questions(question, display_order)")
+            .select(
+              "id, answer, answered_by, candidate_confirmed_at, screening_questions(question, display_order)",
+            )
             .eq("application_id", applicationId)
         : Promise.resolve({ data: [] as AnyRow[] }),
       auditIds.length > 0
@@ -312,13 +310,28 @@ export const getClientCandidate = createServerFn({ method: "GET" })
     const profile = (hydratedMatch as AnyRow).candidate_profiles as AnyRow | null;
     const hasList = (v: unknown) => Array.isArray(v) && v.length > 0;
 
+    // The same confirmed-hire read as the list, so the stage badge on this
+    // page and the list row can never disagree about who is hired (F1).
+    const { indexConfirmedHires: indexHires, loadConfirmedHires: loadHires } =
+      await import("@/lib/hires/confirmed.server");
+    const detailHires = indexHires(await loadHires(context.supabase, data.orgId));
+    const detailRow = hydratedMatch as AnyRow;
+    const detailHireConfirmed =
+      detailHires.matchIds.has(String(detailRow.id)) ||
+      detailHires.pairs.has(`${detailRow.position_id}:${detailRow.candidate_profile_id}`);
+
     const matchWithAnswers = {
       ...(hydratedMatch as AnyRow),
+      hire_confirmed: detailHireConfirmed,
       candidate_profiles: profile
         ? {
             ...profile,
-            languages: hasList(profile.languages) ? profile.languages : (parsedFacts?.languages ?? profile.languages),
-            skills: hasList(profile.skills) ? profile.skills : (parsedFacts?.skills ?? profile.skills),
+            languages: hasList(profile.languages)
+              ? profile.languages
+              : (parsedFacts?.languages ?? profile.languages),
+            skills: hasList(profile.skills)
+              ? profile.skills
+              : (parsedFacts?.skills ?? profile.skills),
           }
         : profile,
       evidence_items: evidenceItems,
@@ -336,4 +349,3 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       decisions: dedupeDecisions(((decisions as AnyRow[]) ?? []) as AnyRow[]),
     };
   });
-

@@ -6,15 +6,32 @@
 // supabase client (RLS applies as the caller).
 import { availabilityText, workAuthorizationText } from "@/lib/profile-display";
 import { APP_LOCALE } from "@/lib/format/datetime";
-import { clientDealbreakerWarnings, CLIENT_PUBLICATION_EXCEPTION_SELECT, type DealbreakerWarning } from "@/lib/client/dealbreaker-publication";
+import {
+  clientDealbreakerWarnings,
+  CLIENT_PUBLICATION_EXCEPTION_SELECT,
+  type DealbreakerWarning,
+} from "@/lib/client/dealbreaker-publication";
 import { formatMoneyMajor } from "@/lib/money";
 import { isUnicornMatch, classifyBand, bandToFitLabel } from "@/lib/scoring/bands";
 import { parseLoomLink } from "@/lib/media/loom-link";
 import { isStrongFitBand, isStrongFitScore } from "@/lib/scoring/score-counts";
-import { publishedBand, publishedScore, publishedScoreDisplay, hasVideoIntro, withVideoIntroBonus, scoreVoidedByUnreadableCv, VIDEO_INTRO_BONUS_PTS } from "@/lib/scoring/published-score";
+import {
+  publishedBand,
+  publishedScore,
+  publishedScoreDisplay,
+  hasVideoIntro,
+  withVideoIntroBonus,
+  scoreVoidedByUnreadableCv,
+  VIDEO_INTRO_BONUS_PTS,
+} from "@/lib/scoring/published-score";
 
-import { countLanes, isInLane, rowsInLane } from "@/lib/client-pipeline-lane";
-import { cleanQuote, renderQuote, isTemplatedEvidence, isCandidateHeadline } from "@/lib/evidence/quote-hygiene";
+import { countLanes, isInLane, laneFor, rowsInLane } from "@/lib/client-pipeline-lane";
+import {
+  cleanQuote,
+  renderQuote,
+  isTemplatedEvidence,
+  isCandidateHeadline,
+} from "@/lib/evidence/quote-hygiene";
 
 import {
   buildRequirementRows,
@@ -41,35 +58,29 @@ import {
   normalizeEvaluationMethod,
   type EvaluationMethod,
 } from "@/lib/scoring/evaluation-method";
-import {
-  buildScoreExplanation,
-  type ScoreExplanation,
-} from "@/lib/scoring/score-explanation";
+import { buildScoreExplanation, type ScoreExplanation } from "@/lib/scoring/score-explanation";
 import {
   buildEvidenceCard,
   type EvidenceCard,
   type ClientEvidenceRow,
 } from "@/lib/client-evidence-card";
-import { assessFreshness, mergeStoredStaleness, type Freshness } from "@/lib/scoring/score-freshness";
+import {
+  assessFreshness,
+  mergeStoredStaleness,
+  type Freshness,
+} from "@/lib/scoring/score-freshness";
 import { CALIBRATION_VERSION } from "@/lib/scoring/engine-calibration";
 import { ENGINE_VERSION } from "@/lib/scoring/engine-version";
 import { buildReviewTimeline, type ReviewTimeline } from "@/lib/client/review-timeline";
 import { getEvidenceCounts } from "@/lib/client/evidence-counts";
-import {
-  buildScoreComposition,
-  type ScoreComposition,
-} from "@/lib/scoring/score-composition";
-import {
-  indexConfirmedHires,
-  loadConfirmedHires,
-} from "@/lib/hires/confirmed.server";
+import { buildScoreComposition, type ScoreComposition } from "@/lib/scoring/score-composition";
+import { indexConfirmedHires, loadConfirmedHires } from "@/lib/hires/confirmed.server";
 import { orderCertificationsForRole } from "@/lib/client/certification-order";
 
 /** A run whose requirement verdicts a person reviewed (apply_reviewed_verdicts / human verification). */
 export function isHumanReviewedRun(run: unknown): boolean {
   return (run as { evaluation_method?: unknown } | null)?.evaluation_method === "human_adjusted";
 }
-
 
 /**
  * Quoted passages stored per requirement by the scoring run. These are the
@@ -102,18 +113,11 @@ function assessmentEvidenceItems(coverage: AnyRow | null | undefined): AnyRow[] 
   return out;
 }
 
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
 
-
 export type MatchStage =
-  | "delivered"
-  | "shortlisted"
-  | "interview_process"
-  | "offer"
-  | "hired"
-  | "not_moving_forward";
+  "delivered" | "shortlisted" | "interview_process" | "offer" | "hired" | "not_moving_forward";
 
 /**
  * Every stored word that means "top of the pile", across both vocabularies in
@@ -123,12 +127,7 @@ export type MatchStage =
  * candidates" figure counted zero forever. Band thresholds stay in
  * `scoring/bands.ts`; this is only the label vocabulary.
  */
-export const TOP_FIT_LABELS = [
-  "strong_fit",
-  "exceptional",
-  "top",
-  "excellent",
-] as const;
+export const TOP_FIT_LABELS = ["strong_fit", "exceptional", "top", "excellent"] as const;
 
 export type KpiRow = {
   id: string;
@@ -155,11 +154,6 @@ export type KpiRow = {
   client_decided: boolean;
 };
 
-
-
-
-
-
 export type ClientKpis = {
   delivered: number;
   top: number;
@@ -180,17 +174,10 @@ export type ClientKpis = {
  * RLS also enforces this for viewers, but we filter explicitly so counts match
  * exactly what the client sees.
  */
-export async function loadKpiRows(
-  supabase: AnyRow,
-  orgId: string,
-): Promise<KpiRow[]> {
+export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiRow[]> {
   // Confirmed hires come from the offer records through the one selector, so
   // every KPI built on these rows agrees with the Offers page.
-  const confirmedHires = indexConfirmedHires(
-    await loadConfirmedHires(supabase, orgId),
-  );
-
-
+  const confirmedHires = indexConfirmedHires(await loadConfirmedHires(supabase, orgId));
 
   const { data: matches, error } = await supabase
     .from("candidate_matches")
@@ -199,15 +186,13 @@ export async function loadKpiRows(
        client_decision_due_at, recommendation, contact_released_at, intro_video_url,
        candidate_profiles(full_name),
        score_runs:approved_score_run_id (score, final_score, fit_label, fit_band),
-       organizations!inner(name)`
+       organizations!inner(name)`,
     )
     .eq("organization_id", orgId)
     .eq("client_visibility", "visible")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .eq("is_test_record" as any, false);
   if (error) throw new Error(error.message);
-
-
-
 
   const matchIds = (matches as AnyRow[]).map((m) => m.id);
   const stageEnteredAt = new Map<string, string>();
@@ -225,7 +210,7 @@ export async function loadKpiRows(
     const stageByMatch = new Map<string, string>(
       (matches as AnyRow[]).map((m) => [m.id as string, String(m.stage)]),
     );
-    for (const h of ((history as AnyRow[]) ?? [])) {
+    for (const h of (history as AnyRow[]) ?? []) {
       if (stageByMatch.get(h.candidate_match_id) !== h.to_stage) continue;
       const at = h.created_at as string | null;
       if (!at) continue;
@@ -239,7 +224,7 @@ export async function loadKpiRows(
       .from("client_decisions")
       .select("candidate_match_id")
       .in("candidate_match_id", matchIds);
-    for (const d of ((decisions as AnyRow[]) ?? [])) {
+    for (const d of (decisions as AnyRow[]) ?? []) {
       if (d.candidate_match_id) decidedMatches.add(d.candidate_match_id as string);
     }
 
@@ -276,7 +261,6 @@ export async function loadKpiRows(
   }));
 }
 
-
 /**
  * A "strongest candidate": the approved run's SCORE classifies into `exceptional`
  * through the canonical band table. Stored label/band strings are only
@@ -292,8 +276,6 @@ export function isTopMatch(r: KpiRow): boolean {
   if (r.approved_fit_band != null && words.includes(r.approved_fit_band)) return true;
   return false;
 }
-
-
 
 /**
  * "In the interview lane" — delegated to the canonical lane derivation so this
@@ -314,8 +296,6 @@ export function isInInterview(r: KpiRow): boolean {
 export function isAwaitingClientDecision(r: KpiRow): boolean {
   return r.delivered_at != null && r.stage === "delivered" && !r.client_decided;
 }
-
-
 
 /** Earliest non-null timestamp in a list. */
 function oldest(values: Array<string | null | undefined>): string | null {
@@ -348,17 +328,11 @@ export function computeKpis(
     hires: rows.filter((r) => r.hire_confirmed).length,
     active_positions: activePositions,
     oldest_awaiting_decision_at: oldest(
-      rows
-        .filter(isAwaitingClientDecision)
-        .map((r) => r.delivered_at ?? r.stage_entered_at),
+      rows.filter(isAwaitingClientDecision).map((r) => r.delivered_at ?? r.stage_entered_at),
     ),
-    oldest_offer_at: oldest(
-      rowsInLane(rows, "offer").map((r) => r.stage_entered_at),
-    ),
+    oldest_offer_at: oldest(rowsInLane(rows, "offer").map((r) => r.stage_entered_at)),
   };
 }
-
-
 
 /**
  * Canonical client-safe candidate DTO. Drops PII (email, phone, last name),
@@ -378,8 +352,11 @@ export type ClientCandidateDTO = {
    * rule (delivered, undecided) instead of counting the delivered stage.
    */
   client_decided: boolean;
-  /** True when a confirmed offer record exists — never the pipeline stage. */
-  hire_confirmed: boolean;
+  /**
+   * True when a confirmed offer record exists — never the pipeline stage.
+   * null when the loader did not read the offer records.
+   */
+  hire_confirmed: boolean | null;
   /**
    * Whether an admin has released this candidate's contact details to the
    * employer. The raw CV carries email and phone, so CV download/preview is
@@ -454,7 +431,6 @@ export type ClientCandidateDTO = {
    */
   human_review: { reviewed: boolean; verified_requirements: number; statement: string | null };
 
-
   /**
    * The band is never a bare adjective: this names the method that produced the
    * assessment and lists the criteria with their evidence snippets. When no
@@ -464,7 +440,12 @@ export type ClientCandidateDTO = {
   explanation: ScoreExplanation;
   interview_guide: InterviewQuestion[];
   evidence: Array<{ label: string; snippet: string }>;
-  experience: Array<{ title: string; company: string | null; period: string | null; description: string | null }>;
+  experience: Array<{
+    title: string;
+    company: string | null;
+    period: string | null;
+    description: string | null;
+  }>;
   skills: string[];
   education: Array<{ degree: string | null; institution: string | null; period: string | null }>;
   languages: Array<{ name: string; level: string | null }>;
@@ -526,7 +507,6 @@ export type ClientCandidateDTO = {
   };
 };
 
-
 /** The candidate profile editor's cap (candidate.functions.ts `profileSchema`). */
 const MAX_CLIENT_CERTIFICATIONS = 50;
 
@@ -536,11 +516,7 @@ function normStr(v: unknown): string | null {
   return s.length ? s : null;
 }
 
-function normPeriod(
-  start: unknown,
-  end: unknown,
-  rawPeriod: unknown,
-): string | null {
+function normPeriod(start: unknown, end: unknown, rawPeriod: unknown): string | null {
   const p = normStr(rawPeriod);
   if (p) return p;
   const s = normStr(start);
@@ -555,14 +531,21 @@ function normExperience(raw: unknown): ClientCandidateDTO["experience"] {
   return raw.slice(0, 8).map((e: AnyRow) => ({
     title: String(e?.title ?? e?.role ?? "Role"),
     company: normStr(e?.company ?? e?.employer),
-    period: normPeriod(e?.start ?? e?.start_date, e?.end ?? e?.end_date, e?.period ?? e?.dates ?? e?.duration),
+    period: normPeriod(
+      e?.start ?? e?.start_date,
+      e?.end ?? e?.end_date,
+      e?.period ?? e?.dates ?? e?.duration,
+    ),
     description: normStr(e?.description ?? e?.summary),
   }));
 }
 
 function normSkills(raw: unknown): string[] {
   if (Array.isArray(raw)) {
-    return raw.slice(0, 20).map((s) => (typeof s === "string" ? s : (s?.name ?? String(s)))).filter(Boolean);
+    return raw
+      .slice(0, 20)
+      .map((s) => (typeof s === "string" ? s : (s?.name ?? String(s))))
+      .filter(Boolean);
   }
   return [];
 }
@@ -616,7 +599,6 @@ function normLanguages(raw: unknown): ClientCandidateDTO["languages"] {
 
 const normWorkAuth = workAuthorizationText;
 
-
 /**
  * Compensation, which may be a number or free text ("Competitive").
  *
@@ -628,7 +610,8 @@ const normWorkAuth = workAuthorizationText;
 function formatMoney(v: unknown, currency?: string | null): string | null {
   if (v == null) return null;
   const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d.-]/g, ""));
-  if (!Number.isFinite(n) || n <= 0) return typeof v === "string" && v.trim().length ? v.trim() : null;
+  if (!Number.isFinite(n) || n <= 0)
+    return typeof v === "string" && v.trim().length ? v.trim() : null;
   return formatMoneyMajor(n, currency);
 }
 
@@ -653,7 +636,8 @@ function normCompensationRange(raw: unknown): {
   const min = toNum(r.min ?? r.min_amount ?? r.minimum ?? r.low);
   const max = toNum(r.max ?? r.max_amount ?? r.maximum ?? r.high);
   let role_range: string | null = null;
-  if (min != null && max != null) role_range = `${formatMoney(min, currency)} – ${formatMoney(max, currency)}`;
+  if (min != null && max != null)
+    role_range = `${formatMoney(min, currency)} – ${formatMoney(max, currency)}`;
   else if (min != null) role_range = `From ${formatMoney(min, currency)}`;
   else if (max != null) role_range = `Up to ${formatMoney(max, currency)}`;
   else if (typeof r.display === "string") role_range = r.display;
@@ -792,8 +776,8 @@ const AUDIT_ACTION_LABEL: Record<string, string> = {
   "client.undo_decision": "Decision undone",
   "client.score_refresh_requested": "Re-check of the assessment requested",
   "client.viewed_candidate": "Viewed by your team",
-  "contact_release_revoked": "Contact details access removed",
-  "contact_released": "Contact details released",
+  contact_release_revoked: "Contact details access removed",
+  contact_released: "Contact details released",
   "candidate_match.stage_changed": "Stage changed",
   "candidate_match.publish": "Added to your candidates",
   "interview.scheduled": "Interview recorded",
@@ -896,23 +880,24 @@ function buildAuditTrail(rows: unknown): ClientCandidateDTO["audit_trail"] {
     .slice(0, 20);
 }
 
-
 function normScreeningAnswers(raw: unknown): ClientCandidateDTO["screening_answers"] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((a: AnyRow) => {
-    const q = a?.screening_questions?.question ?? a?.question ?? "";
-    // Through the shared formatter: this hand-rolled branch passed a
-    // string-stored boolean straight through, so a client workspace showed
-    // "true" as the candidate's answer (audit #6, 2.5b). It also fell back to
-    // JSON.stringify, which can only ever print machine output at a client.
-    const ans = a?.answer;
-    const text = ans == null || ans === "" ? "" : formatAnswerValue(ans);
-    return {
-      question: String(q),
-      answer: text === "—" ? "" : text,
-      ...(pendingCandidateConfirmation(a) ? { source_label: RECRUITER_ANSWER_CLIENT_LABEL } : {}),
-    };
-  }).filter((a) => a.question);
+  return raw
+    .map((a: AnyRow) => {
+      const q = a?.screening_questions?.question ?? a?.question ?? "";
+      // Through the shared formatter: this hand-rolled branch passed a
+      // string-stored boolean straight through, so a client workspace showed
+      // "true" as the candidate's answer (audit #6, 2.5b). It also fell back to
+      // JSON.stringify, which can only ever print machine output at a client.
+      const ans = a?.answer;
+      const text = ans == null || ans === "" ? "" : formatAnswerValue(ans);
+      return {
+        question: String(q),
+        answer: text === "—" ? "" : text,
+        ...(pendingCandidateConfirmation(a) ? { source_label: RECRUITER_ANSWER_CLIENT_LABEL } : {}),
+      };
+    })
+    .filter((a) => a.question);
 }
 
 /**
@@ -949,9 +934,16 @@ export const CLIENT_CANDIDATE_SELECT = `id, stage, client_visibility, admin_stat
          applications(id, source, applied_at, created_at),
          score_runs:approved_score_run_id (score, final_score, raw_score, fit_label, fit_band, result, evidence, requirement_coverage, completed_at, engine_version, evaluation_method, input_hash, blueprint_version, contradiction_status, must_have_coverage, preferred_coverage)`;
 
-
 /** Lowest score inside the strongest configured band. Single source of truth. */
 
+function clientStageFromLane(stage: unknown, hireConfirmed: unknown): MatchStage {
+  const raw = String(stage ?? "") as MatchStage;
+  const lane = laneFor({
+    stage: raw,
+    hire_confirmed: hireConfirmed == null ? null : Boolean(hireConfirmed),
+  });
+  return lane ?? raw;
+}
 
 export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
   const cp = row.candidate_profiles ?? {};
@@ -987,25 +979,25 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     (Array.isArray(coverage?.missing) && coverage.missing.length > 0
       ? String(coverage.missing[0])
       : null) ??
-    (Array.isArray(runConcerns) && runConcerns.length > 0
-      ? String(runConcerns[0])
-      : null);
+    (Array.isArray(runConcerns) && runConcerns.length > 0 ? String(runConcerns[0]) : null);
 
   // Contact release is a separate permission, so every quote goes through the
   // same hygiene pass as the criteria rows before it leaves the server.
   // Generic template snippets (skills lists, profile summaries) are not evidence.
-  const evidence: Array<{ label: string; snippet: string }> = Array.isArray(
-    run?.evidence,
-  )
+  const evidence: Array<{ label: string; snippet: string }> = Array.isArray(run?.evidence)
     ? run.evidence
         .slice(0, 8)
         .map((e: AnyRow) => ({
           label: String(e.label ?? e.type ?? "Evidence"),
           snippet: renderQuote(String(e.snippet ?? e.value ?? "")),
         }))
-        .filter((e: { snippet: string }) => e.snippet.length > 0 && !isTemplatedEvidence(e.snippet) && !isCandidateHeadline(e.snippet))
+        .filter(
+          (e: { snippet: string }) =>
+            e.snippet.length > 0 &&
+            !isTemplatedEvidence(e.snippet) &&
+            !isCandidateHeadline(e.snippet),
+        )
     : [];
-
 
   const experience = normExperience(cp.experience);
   const currentRole = experience[0]?.title ?? null;
@@ -1018,13 +1010,18 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
   // about first.
   const certifications = orderCertificationsForRole(
     Array.isArray(cp.certifications)
-      ? (cp.certifications as AnyRow[]).slice(0, MAX_CLIENT_CERTIFICATIONS).map((c) => typeof c === "string"
-        ? { name: c.trim(), issuer: null, date: null }
-        : {
-          name: String(c?.name ?? c?.title ?? "").trim(),
-          issuer: normStr(c?.issuer ?? c?.organization ?? c?.authority),
-          date: normStr(c?.date ?? c?.issued ?? c?.year),
-        }).filter((c) => c.name)
+      ? (cp.certifications as AnyRow[])
+          .slice(0, MAX_CLIENT_CERTIFICATIONS)
+          .map((c) =>
+            typeof c === "string"
+              ? { name: c.trim(), issuer: null, date: null }
+              : {
+                  name: String(c?.name ?? c?.title ?? "").trim(),
+                  issuer: normStr(c?.issuer ?? c?.organization ?? c?.authority),
+                  date: normStr(c?.date ?? c?.issued ?? c?.year),
+                },
+          )
+          .filter((c) => c.name)
       : [],
     pos,
   );
@@ -1048,10 +1045,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
       }
     : { linkedin: null, portfolio: null, github: null, website: null };
 
-  const fit = toFitPresentation(
-    run?.fit_label ?? run?.fit_band ?? null,
-    publishedScore(run),
-  );
+  const fit = toFitPresentation(run?.fit_label ?? run?.fit_band ?? null, publishedScore(run));
 
   // currentRole/currentCompany are already parsed above, which is what the
   // detail page was showing while the list said "Candidate".
@@ -1068,8 +1062,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
   // item 12). Rewritten at read time; a line with nothing actionable is
   // dropped rather than shown as a token.
   const contradictionRows = (run?.result as AnyRow)?.contradiction_rows as
-    | Array<{ question?: string; requirement?: string }>
-    | undefined;
+    Array<{ question?: string; requirement?: string }> | undefined;
   const rawConcerns: string[] = Array.isArray(runConcerns)
     ? runConcerns.map(String)
     : Array.isArray(coverage?.missing)
@@ -1081,7 +1074,9 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     .slice(0, 5);
 
   const requirement_rows = buildRequirementRows(
-    pos ? { requirements: pos.requirements, preferred_requirements: pos.preferred_requirements } : null,
+    pos
+      ? { requirements: pos.requirements, preferred_requirements: pos.preferred_requirements }
+      : null,
     coverage,
     [
       ...(((row as AnyRow).evidence_items as AnyRow[] | null) ?? []),
@@ -1089,10 +1084,17 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     ],
   );
 
-  const coverageSummary = summariseCoverage(requirement_rows, fit, publishedScore(run) ?? coverage?.fit_score ?? null, {
-    must_have_coverage: typeof run?.must_have_coverage === "number" ? run.must_have_coverage : undefined,
-    preferred_coverage: typeof run?.preferred_coverage === "number" ? run.preferred_coverage : undefined,
-  });
+  const coverageSummary = summariseCoverage(
+    requirement_rows,
+    fit,
+    publishedScore(run) ?? coverage?.fit_score ?? null,
+    {
+      must_have_coverage:
+        typeof run?.must_have_coverage === "number" ? run.must_have_coverage : undefined,
+      preferred_coverage:
+        typeof run?.preferred_coverage === "number" ? run.preferred_coverage : undefined,
+    },
+  );
 
   // The published score is the rounded total of the three weighted parts, so the
   // composition panel and the headline number can never disagree.
@@ -1106,7 +1108,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     // received rather than a figure it then has to correct.
     videoBonusPts: hasVideoIntro(row)
       ? ((run as { video_bonus_awarded?: number | null } | null)?.video_bonus_awarded ??
-         VIDEO_INTRO_BONUS_PTS)
+        VIDEO_INTRO_BONUS_PTS)
       : 0,
   });
 
@@ -1119,7 +1121,6 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     availability,
     workAuth,
   });
-
 
   const roleComp = normCompensationRange(pos?.compensation);
   const candExpect = normCandidateExpectation(cp.compensation_preferences);
@@ -1174,7 +1175,6 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     })),
   });
 
-
   // Contact release is now automatic at publish time. Any match that has
   // reached the client workspace (client_visibility = 'visible') carries a
   // contact_released_at timestamp; the client sees full name, email, phone and
@@ -1187,12 +1187,20 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
   return {
     match_id: row.id,
     dealbreaker_warnings: clientDealbreakerWarnings(row),
-    client_notes: (row.candidate_notes ?? []).filter((n: AnyRow) => n.visibility === "client_visible" && typeof n.body === "string").map((n: AnyRow) => n.body),
-    stage: row.stage,
+    client_notes: (row.candidate_notes ?? [])
+      .filter((n: AnyRow) => n.visibility === "client_visible" && typeof n.body === "string")
+      .map((n: AnyRow) => n.body),
+    // The lane, not the raw stage: a candidate parked in `hired` whose offer
+    // record is not confirmed is shown as Offer on every client screen, the
+    // same as the board and every hire count (laneFor; dashboard v2, F1).
+    stage: clientStageFromLane(row.stage, row.hire_confirmed),
     intro_video,
     delivered_at: row.delivered_at ?? null,
     client_decided: Boolean(row.client_decided),
-    hire_confirmed: Boolean(row.hire_confirmed),
+    // null when the caller did not read the offer record: laneFor demotes a
+    // `hired` stage only on an explicit false, so a surface that never loaded
+    // the record must not show a confirmed hire as an open offer.
+    hire_confirmed: row.hire_confirmed == null ? null : Boolean(row.hire_confirmed),
     contact_released: released,
     /**
      * True only when this candidate has actually been published to the
@@ -1241,8 +1249,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
         scored_at: run?.completed_at ?? null,
         scored_input_hash: run?.input_hash ?? null,
         scored_engine_version: run?.engine_version ?? null,
-        scored_calibration_version:
-          (run?.result as AnyRow | null)?.calibration_version ?? null,
+        scored_calibration_version: (run?.result as AnyRow | null)?.calibration_version ?? null,
         // A reviewed run's verdicts were checked by a person, so a newer engine
         // or calibration release does not make it stale: the client was told
         // "Being re-checked" for every reviewed candidate whose base run came
@@ -1304,8 +1311,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     human_review: (() => {
       const res = (run?.result as AnyRow | null) ?? null;
       const reviewed =
-        (run as AnyRow)?.evaluation_method === "human_adjusted" ||
-        Boolean(res?.human_adjustment);
+        (run as AnyRow)?.evaluation_method === "human_adjusted" || Boolean(res?.human_adjustment);
       const verified = Number(res?.verified_evidence?.human_verified ?? 0);
       return {
         reviewed,
@@ -1348,8 +1354,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
       human_reviewed:
         (run as AnyRow)?.evaluation_method === "human_adjusted" ||
         Boolean((run?.result as AnyRow | null)?.human_adjustment),
-      published_at:
-        row.delivered_at ?? (row as AnyRow).submitted_to_client_at ?? null,
+      published_at: row.delivered_at ?? (row as AnyRow).submitted_to_client_at ?? null,
       stage: row.stage ?? null,
     }),
     evidence_card: buildEvidenceCard(
@@ -1365,12 +1370,12 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
       completed_at: run?.completed_at ?? null,
       method: normalizeEvaluationMethod((run as AnyRow)?.evaluation_method),
       method_label: clientMethodLabel((run as AnyRow)?.evaluation_method),
-      category_breakdown: Array.isArray((run?.result as AnyRow)?.category_scores) ? (run.result as AnyRow).category_scores : [],
+      category_breakdown: Array.isArray((run?.result as AnyRow)?.category_scores)
+        ? (run.result as AnyRow).category_scores
+        : [],
     },
   };
 }
-
-
 
 // ─── Role progress ("where we are") ─────────────────────────────────────────
 
@@ -1399,8 +1404,7 @@ export async function loadRoleStageDates(
     }
     return v;
   };
-  const min = (a: string | null, b: string | null | undefined) =>
-    b && (!a || b < a) ? b : a;
+  const min = (a: string | null, b: string | null | undefined) => (b && (!a || b < a) ? b : a);
 
   const scoped = <T>(q: T): T =>
     positionIds && positionIds.length > 0
@@ -1415,7 +1419,7 @@ export async function loadRoleStageDates(
       .select("position_id, started_at, created_at, is_test_record")
       .eq("organization_id", orgId),
   );
-  for (const c of ((campaigns as AnyRow[]) ?? [])) {
+  for (const c of (campaigns as AnyRow[]) ?? []) {
     if (c.is_test_record || !c.position_id) continue;
     const row = take(c.position_id);
     row.sourcing = min(row.sourcing, c.started_at ?? c.created_at);
@@ -1439,7 +1443,7 @@ export async function loadRoleStageDates(
   // an older date than the Offers page for the same candidate.
   const fallbackShortlist = new Map<string, string | null>();
   const fallbackOffer = new Map<string, string | null>();
-  for (const m of ((matches as AnyRow[]) ?? [])) {
+  for (const m of (matches as AnyRow[]) ?? []) {
     if (!m.position_id) continue;
     const row = take(m.position_id);
     row.screening = min(row.screening, m.created_at ?? m.delivered_at);
@@ -1467,7 +1471,7 @@ export async function loadRoleStageDates(
       .eq("organization_id", orgId)
       .in("to_stage", ["shortlisted", "interview_process", "offer", "hired"]),
   );
-  for (const h of ((history as AnyRow[]) ?? [])) {
+  for (const h of (history as AnyRow[]) ?? []) {
     if (!h.position_id) continue;
     const row = take(h.position_id);
     if (h.to_stage === "offer" || h.to_stage === "hired") {
@@ -1487,10 +1491,8 @@ export async function loadRoleStageDates(
     if (!row.offer) row.offer = at;
   }
 
-
   return out;
 }
-
 
 // ─── Verified evidence for shortlist cards ──────────────────────────────────
 
@@ -1513,7 +1515,7 @@ export async function loadClientEvidenceItems(
     )
     .in("candidate_match_id", matchIds);
   if (error) throw new Error(error.message);
-  for (const r of ((data as AnyRow[]) ?? [])) {
+  for (const r of (data as AnyRow[]) ?? []) {
     const key = String(r.candidate_match_id);
     const list = out.get(key) ?? [];
     list.push(r as ClientEvidenceRow);

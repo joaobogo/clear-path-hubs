@@ -63,7 +63,9 @@ describe("position_hiring_company stays confidential", () => {
       }
     };
     walk(join(root, "src"));
-    expect(hits.sort()).toEqual([
+    // The generated database types name every table; they read nothing.
+    const readers = hits.filter((h) => h !== "src/integrations/supabase/types.ts");
+    expect(readers.sort()).toEqual([
       "src/lib/pipeline-runner.server.ts",
       "src/lib/position-hiring-company.functions.ts",
     ]);
