@@ -109,7 +109,9 @@ export function RoleStatusList({
                         <div className="text-muted-foreground">Actual</div>
                         <div className="truncate font-medium text-foreground">
                           {commitment.actualAt
-                            ? formatCommitmentDate(commitment.actualAt)
+                            ? r.shortlist_on_launch
+                              ? `On launch day · ${formatCommitmentDate(commitment.actualAt)}`
+                              : formatCommitmentDate(commitment.actualAt)
                             : "Not yet"}
                         </div>
                       </div>

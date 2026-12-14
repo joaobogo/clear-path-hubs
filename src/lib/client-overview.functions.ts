@@ -442,6 +442,14 @@ export const loadClientOverview = createServerFn({ method: "GET" })
             ).toISOString()
           : null;
 
+      // A shortlist cannot come before the search went live. Demo and imported
+      // records can carry one (31 Jul beside "live since 12 Aug", "17 days
+      // early"), so it reads as delivered on launch day, the same rule the
+      // commitments table applies (sla-report dayMetric; audit 14 Dec, M9).
+      const launchedAt = (commitment?.baseline_at as string | null) ?? dates.sourcing ?? null;
+      const shortlistOnLaunch = !!dates.shortlist && !!launchedAt && dates.shortlist < launchedAt;
+      const shortlistAt = shortlistOnLaunch ? launchedAt : dates.shortlist;
+
       const lastMovementAt = maxIso([
         p.updated_at as string | null,
         ...posRows.map((r) => r.stage_entered_at),
@@ -459,7 +467,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         oldestAwaitingDecisionAt: minIso(awaiting.map((r) => r.delivered_at ?? r.stage_entered_at)),
 
         promisedShortlistBy,
-        shortlistDeliveredAt: dates.shortlist,
+        shortlistDeliveredAt: shortlistAt,
       });
 
       return {
@@ -490,7 +498,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         }),
         last_movement_at: lastMovementAt,
         promised_shortlist_by: promisedShortlistBy,
-        shortlist_delivered_at: dates.shortlist,
+        shortlist_delivered_at: shortlistAt,
+        shortlist_on_launch: shortlistOnLaunch,
         // "At risk" means a problem on our side (a missed promise, a stalled
         // role). A candidate waiting on the client is not that: it is already
         // an overdue item in "What needs you", so it is shown as "Waiting on
