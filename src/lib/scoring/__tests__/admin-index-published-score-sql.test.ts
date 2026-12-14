@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { classifyBand } from "../bands";
 import {
-  SCORE_MAX,
+  VIDEO_BONUS_CEILING,
   VIDEO_INTRO_BONUS_PTS,
   hasVideoIntro,
   publishedBand,
@@ -24,7 +24,8 @@ import {
 
 const root = process.cwd();
 const read = (p: string) => readFileSync(resolve(root, p), "utf8").replace(/\r\n/g, "\n");
-const sql0011 = read("drizzle/migrations/0011_admin_index_published_score.sql");
+// 0018 is 0011 with the video headroom stopping at 99; it is the live definition.
+const sql0011 = read("drizzle/migrations/0018_admin_index_video_bonus_stops_at_99.sql");
 const sql0004 = read("drizzle/migrations/0004_resolve_admin_candidate_override_rankings.sql");
 
 /** The select list of a CREATE OR REPLACE VIEW, split on top-level commas. */
@@ -97,7 +98,7 @@ describe("migration 0011: v_admin_candidate_index published columns", () => {
     expect(headrooms).toHaveLength(2);
     for (const h of headrooms) {
       expect(h.cap).toBe(VIDEO_INTRO_BONUS_PTS);
-      expect(h.max).toBe(SCORE_MAX);
+      expect(h.max).toBe(VIDEO_BONUS_CEILING);
       expect(h.base).toBe(BASE);
     }
   });
@@ -152,7 +153,7 @@ describe("migration 0011: v_admin_candidate_index published columns", () => {
     expect(classifyBand(sqlPublishedScore(67.5, "https://drive.google.com/file/d/x/view"))).toBe(
       "strong",
     );
-    expect(sqlPublishedScore(97, "https://www.loom.com/share/x")).toBe(100);
+    expect(sqlPublishedScore(97, "https://www.loom.com/share/x")).toBe(99);
   });
 
   it("is registered in the drizzle journal after 0010 with a chained snapshot", () => {

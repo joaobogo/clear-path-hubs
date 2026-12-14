@@ -176,28 +176,31 @@ describe("Adiya: run 67.5 + Drive video + override 67.5 on the same run", () => 
 });
 
 describe("the ceiling still holds", () => {
-  it("a 97.5 override with a video publishes 100 in the header, not 102.5", () => {
+  // A video lifts a score to 99 at most: 100 means nothing held it back
+  // (client dashboard audit, 14 Dec 2026, High #6).
+  it("a 97.5 override with a video publishes 99 in the header, not 102.5", () => {
     const run = headerRun("97.50");
-    expect(publishedScore(run)).toBe(100);
+    expect(publishedScore(run)).toBe(99);
     expect(publishedBand(run)).toBe("exceptional");
-    expect((run as { video_bonus_awarded?: number }).video_bonus_awarded).toBe(2.5);
+    expect((run as { video_bonus_awarded?: number }).video_bonus_awarded).toBe(1.5);
   });
 
-  it("the review queue caps a 97.5 with a video at 100", () => {
+  it("the review queue caps a 97.5 with a video at 99", () => {
     expect(reviewRowScore(97.5, adiyaMatch())).toEqual({
-      final_score: 100,
+      final_score: 99,
       score_band: "exceptional",
     });
-    expect(reviewRowScore(97, adiyaMatch()).final_score).toBe(100);
+    expect(reviewRowScore(97, adiyaMatch()).final_score).toBe(99);
   });
 
   it("the toast and history print the award that fits", () => {
-    expect(reviewedAssessmentMessage({ final_score: 97.5, video_bonus: 2.5 })).toBe(
-      "Recorded — new reviewed assessment: evidence 97.5 + video 2.5 = 100/100",
+    expect(reviewedAssessmentMessage({ final_score: 97.5, video_bonus: 1.5 })).toBe(
+      "Recorded — new reviewed assessment: evidence 97.5 + video 1.5 = 99/100",
     );
     expect(evidenceWithVideoLabel(100, true)).toBe("100");
+    expect(evidenceWithVideoLabel(99, true)).toBe("99");
     // Terms stay additive at the stored precision near the ceiling.
-    expect(evidenceWithVideoLabel("97.55", true)).toBe("97.55 + video 2.45 = 100");
+    expect(evidenceWithVideoLabel("97.55", true)).toBe("97.55 + video 1.45 = 99");
   });
 });
 

@@ -127,6 +127,13 @@
       "when": 1794972256580,
       "tag": "0017_capped_dealbreaker_publication_exceptions",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797206400000,
+      "tag": "0018_admin_index_video_bonus_stops_at_99",
+      "breakpoints": true
     }
   ]
 }

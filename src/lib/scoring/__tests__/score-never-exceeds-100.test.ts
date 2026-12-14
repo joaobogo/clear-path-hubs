@@ -71,9 +71,10 @@ describe("the video bonus cannot push a score past the ceiling", () => {
     // 97 with a 5-point bonus receives 3. Awarding the full 5 and capping the
     // total showed "+5" and then took 2 back off on a second line, which is
     // arithmetic nobody should follow to understand their own score.
+    // A video lifts a score to 99 at most: 100 means nothing held it back.
     const run = withVideoIntroBonus({ score: 97, final_score: null }, true);
-    expect(run.score).toBe(SCORE_MAX);
-    expect((run as { video_bonus_awarded?: number }).video_bonus_awarded).toBe(3);
+    expect(run.score).toBe(SCORE_MAX - 1);
+    expect((run as { video_bonus_awarded?: number }).video_bonus_awarded).toBe(2);
   });
 
   it("awards nothing to a run already at the top", () => {
@@ -139,19 +140,33 @@ describe("the breakdown still adds up when the ceiling bites", () => {
   });
 });
 
+describe("100 means nothing held the score back", () => {
+  it("a video lifts 95 to 99, never to 100", () => {
+    const run = withVideoIntroBonus({ score: 95, final_score: null }, true);
+    expect(publishedScore(run)).toBe(99);
+    expect((run as { video_bonus_awarded?: number }).video_bonus_awarded).toBe(4);
+  });
+
+  it("a score just under 100 never rounds up to 100", () => {
+    expect(publishedScoreDisplay({ score: 99.6, final_score: null })).toBe(99);
+    expect(publishedScoreDisplay({ score: 99.4, final_score: null })).toBe(99);
+    expect(publishedScoreDisplay({ score: 100, final_score: null })).toBe(100);
+  });
+});
+
 describe("a capped score can still be decomposed truthfully", () => {
   it("keeps what the parts summed to, so a breakdown need not infer one", () => {
-    // 98 evidence + 10 video = 108, published at 100. A surface that recovers
-    // the evidence figure as (published - bonus) would print 90 and be wrong
-    // about the evidence by 8, while still "adding up".
+    // 98 evidence + video, published at 99 (a video never makes a 100). A
+    // surface that recovers the evidence figure as (published - full bonus)
+    // would print 94 and be wrong about the evidence, while still "adding up".
     const run = withVideoIntroBonus({ score: 98, final_score: null }, true);
-    expect(publishedScore(run)).toBe(100);
-    // 98 + the 2 points that fit. The parts equal the published figure, so a
+    expect(publishedScore(run)).toBe(99);
+    // 98 + the 1 point that fits. The parts equal the published figure, so a
     // breakdown decomposes rather than corrects.
-    expect((run as { score_uncapped?: number | null }).score_uncapped).toBe(100);
+    expect((run as { score_uncapped?: number | null }).score_uncapped).toBe(99);
     const awarded = (run as { video_bonus_awarded?: number }).video_bonus_awarded ?? 0;
-    expect(awarded).toBe(2);
-    expect(100 - awarded, "the evidence figure is the one the engine produced").toBe(98);
+    expect(awarded).toBe(1);
+    expect(99 - awarded, "the evidence figure is the one the engine produced").toBe(98);
   });
 
   it("is absent when no cap was involved, so old arithmetic still holds", () => {
@@ -163,18 +178,23 @@ describe("a capped score can still be decomposed truthfully", () => {
 
 describe("the breakdown reconciles across the whole scale", () => {
   const cases: Array<[string, number, number, number, number, number]> = [
-    ["perfect with video",        1,    1,     1,   100, VIDEO_INTRO_BONUS_PTS],
-    ["near-perfect with video",   1,    0.95,  1,   100, VIDEO_INTRO_BONUS_PTS],
-    ["perfect without video",     1,    1,     1,   100, 0],
-    ["mid with video",            0.75, 0.5,   0.6, 77,  VIDEO_INTRO_BONUS_PTS],
-    ["low without video",         0.3,  0.2,   0.4, 27,  0],
-    ["human adjusted downward",   1,    1,     1,   84,  0],
+    ["perfect with video", 1, 1, 1, 100, VIDEO_INTRO_BONUS_PTS],
+    ["near-perfect with video", 1, 0.95, 1, 100, VIDEO_INTRO_BONUS_PTS],
+    ["perfect without video", 1, 1, 1, 100, 0],
+    ["mid with video", 0.75, 0.5, 0.6, 77, VIDEO_INTRO_BONUS_PTS],
+    ["low without video", 0.3, 0.2, 0.4, 27, 0],
+    ["human adjusted downward", 1, 1, 1, 84, 0],
   ];
 
   for (const [name, mh, pr, sa, displayed, bonus] of cases) {
     it(`${name}: components sum to the headline, and the headline is on the scale`, () => {
       const c = buildScoreComposition({
-        coverage: { must_have: mh, preferred: pr, screening_alignment: sa, category_weights: weights },
+        coverage: {
+          must_have: mh,
+          preferred: pr,
+          screening_alignment: sa,
+          category_weights: weights,
+        },
         result: null,
         displayedScore: displayed,
         videoBonusPts: bonus,

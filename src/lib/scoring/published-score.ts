@@ -17,33 +17,36 @@ import { classifyBand, type ScoreBandKey } from "./bands";
 /** Columns a score-run select needs for the published number to be resolvable. */
 export const PUBLISHED_SCORE_COLUMNS = "score, final_score, fit_label, fit_band";
 
-export type PublishedScoreRun = {
-  score?: number | string | null;
-  final_score?: number | string | null;
-  fit_label?: string | null;
-  fit_band?: string | null;
-  /**
-   * Present when the caller passes a MATCH row (with its run embedded) rather
-   * than a bare run. When it is, the resolver can void the score itself — see
-   * publishedScore.
-   */
-  processing_state?: string | null;
-  processing_error_code?: string | null;
-  /**
-   * The post-bonus total BEFORE the ceiling was applied, set by
-   * withVideoIntroBonus when the cap bit.
-   *
-   * A breakdown has to decompose the published number, and clamping destroys
-   * the information needed to do that: the admin Score tab recovered the
-   * evidence figure as `published - videoBonus`, which after capping turned a
-   * genuine 98 + 10 into "Evidence 90 + intro video 10 = 100". The total added
-   * up and the component was invented. Keeping the uncapped sum here lets a
-   * surface show what the parts really were and label the difference honestly.
-   */
-  score_uncapped?: number | null;
-  /** Points the video introduction actually contributed to this run. */
-  video_bonus_awarded?: number | null;
-} | null | undefined;
+export type PublishedScoreRun =
+  | {
+      score?: number | string | null;
+      final_score?: number | string | null;
+      fit_label?: string | null;
+      fit_band?: string | null;
+      /**
+       * Present when the caller passes a MATCH row (with its run embedded) rather
+       * than a bare run. When it is, the resolver can void the score itself — see
+       * publishedScore.
+       */
+      processing_state?: string | null;
+      processing_error_code?: string | null;
+      /**
+       * The post-bonus total BEFORE the ceiling was applied, set by
+       * withVideoIntroBonus when the cap bit.
+       *
+       * A breakdown has to decompose the published number, and clamping destroys
+       * the information needed to do that: the admin Score tab recovered the
+       * evidence figure as `published - videoBonus`, which after capping turned a
+       * genuine 98 + 10 into "Evidence 90 + intro video 10 = 100". The total added
+       * up and the component was invented. Keeping the uncapped sum here lets a
+       * surface show what the parts really were and label the difference honestly.
+       */
+      score_uncapped?: number | null;
+      /** Points the video introduction actually contributed to this run. */
+      video_bonus_awarded?: number | null;
+    }
+  | null
+  | undefined;
 
 function num(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -88,16 +91,32 @@ export function clampScore(value: number | null): number | null {
  */
 export const VIDEO_INTRO_BONUS_PTS = 5;
 
+/**
+ * The highest figure the video bonus can lift a score to. A perfect 100 means
+ * every requirement was fully met; the audit (14 Dec 2026, High #6) found a
+ * candidate on 95 with two requirements only partly met published as
+ * "100 Exceptional" because a video added the last 5 points. The bonus now
+ * stops one point short, so 100 comes only from the evidence itself.
+ */
+export const VIDEO_BONUS_CEILING = SCORE_MAX - 1;
+
 /** The bonus this run can actually receive, given how close it already is to the top. */
 export function videoBonusFor(baseScore: number | null): number {
   if (baseScore === null || !Number.isFinite(baseScore)) return 0;
-  return Math.max(0, Math.min(VIDEO_INTRO_BONUS_PTS, SCORE_MAX - baseScore));
+  return Math.max(0, Math.min(VIDEO_INTRO_BONUS_PTS, VIDEO_BONUS_CEILING - baseScore));
+}
+
+/**
+ * Whole-number figure for a score. A score below 100 never rounds up to 100:
+ * 99.6 shows as 99, so "100" always means nothing held the score back.
+ */
+export function roundScoreForDisplay(value: number): number {
+  const rounded = Math.round(value);
+  return value < SCORE_MAX && rounded >= SCORE_MAX ? SCORE_MAX - 1 : rounded;
 }
 
 /** True when the match carries a stored intro video link (validated at write). */
-export function hasVideoIntro(
-  row: { intro_video_url?: unknown } | null | undefined,
-): boolean {
+export function hasVideoIntro(row: { intro_video_url?: unknown } | null | undefined): boolean {
   return typeof row?.intro_video_url === "string" && row.intro_video_url.trim().length > 0;
 }
 
@@ -151,7 +170,7 @@ export function publishedScore(run: PublishedScoreRun): number | null {
 /** Whole-number figure for display. Same rounding on every surface. */
 export function publishedScoreDisplay(run: PublishedScoreRun): number | null {
   const value = publishedScore(run);
-  return value === null ? null : Math.round(value);
+  return value === null ? null : roundScoreForDisplay(value);
 }
 
 /** Canonical band for a run: the published number decides. */
@@ -204,10 +223,15 @@ export function withPublishedRun<T extends Record<string, unknown>>(row: T) {
  * wearing "41 · Not recommended" while its state said unreadable (H1).
  */
 export function scoreVoidedByUnreadableCv(
-  match: { processing_state?: string | null; processing_error_code?: string | null } | null | undefined,
+  match:
+    { processing_state?: string | null; processing_error_code?: string | null } | null | undefined,
 ): boolean {
-  return String(match?.processing_state ?? "") === "ocr_required" ||
-    ["cv_employment_history_missing", "cv_missing", "cv_file_missing", "cv_unparsed"].includes(match?.processing_error_code ?? "");
+  return (
+    String(match?.processing_state ?? "") === "ocr_required" ||
+    ["cv_employment_history_missing", "cv_missing", "cv_file_missing", "cv_unparsed"].includes(
+      match?.processing_error_code ?? "",
+    )
+  );
 }
 
 /**
@@ -220,12 +244,23 @@ export function scoreVoidedByUnreadableCv(
  * bonus: the admin header read "68 · Consider" beside a Score tab and list
  * reading "73 · Strong" for the same candidate. Re-fold so the header agrees.
  */
-export function withRecordedOverride<T extends { id?: unknown; score?: unknown; final_score?: unknown }>(
+export function withRecordedOverride<
+  T extends { id?: unknown; score?: unknown; final_score?: unknown },
+>(
   run: T | null | undefined,
-  decisions: readonly { decision_type?: string; score_run_id?: string; approved_score?: number | string | null }[],
+  decisions: readonly {
+    decision_type?: string;
+    score_run_id?: string;
+    approved_score?: number | string | null;
+  }[],
 ): T | null | undefined {
   if (!run) return run;
-  const decision = decisions.find((item) => item.decision_type === "override" && item.score_run_id === run.id && item.approved_score != null);
+  const decision = decisions.find(
+    (item) =>
+      item.decision_type === "override" &&
+      item.score_run_id === run.id &&
+      item.approved_score != null,
+  );
   if (!decision || decision.approved_score == null) return run;
   const next = { ...run, score: decision.approved_score, final_score: decision.approved_score };
   const folded = typeof (run as { video_bonus_awarded?: unknown }).video_bonus_awarded === "number";
@@ -268,7 +303,7 @@ export function evidenceWithVideoLabel(
   if (base === null) return null;
   const bonus = hasVideo ? videoBonusFor(base) : 0;
   if (bonus <= 0) return fmtPoints(base);
-  return `${fmtPoints(base)} + video ${fmtPoints(bonus)} = ${Math.round(clampScore(base + bonus) ?? 0)}`;
+  return `${fmtPoints(base)} + video ${fmtPoints(bonus)} = ${roundScoreForDisplay(clampScore(base + bonus) ?? 0)}`;
 }
 
 /**
@@ -280,13 +315,18 @@ export function evidenceWithVideoLabel(
  */
 export function isReviewedEvidenceDecision(
   decision:
-    | { decision_type?: string | null; score_run_id?: unknown; approved_score?: number | string | null }
+    | {
+        decision_type?: string | null;
+        score_run_id?: unknown;
+        approved_score?: number | string | null;
+      }
     | null
     | undefined,
   run: (NonNullable<PublishedScoreRun> & { id?: unknown }) | null | undefined,
 ): boolean {
   if (!decision || !run || decision.decision_type !== "override") return false;
-  if (decision.score_run_id == null || String(decision.score_run_id) !== String(run.id ?? "")) return false;
+  if (decision.score_run_id == null || String(decision.score_run_id) !== String(run.id ?? ""))
+    return false;
   const approved = num(decision.approved_score);
   const evidence = evidenceScoreOf(run);
   return approved !== null && evidence !== null && Math.abs(approved - evidence) < 0.005;
@@ -315,4 +355,3 @@ export function resolvePublishedRun<T extends { id?: unknown }>(
   }
   return list[0] ?? null;
 }
-

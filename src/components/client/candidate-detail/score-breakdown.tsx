@@ -196,11 +196,13 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
         <span className="tabular-nums">
           {totalPts} points
           {/* Say plainly when the video line is what lifts the total, so a
-              100 never reads as "nothing holds it back" (audit 14 Dec, H6). */}
+              100 never reads as "nothing holds it back" (audit 14 Dec, H6).
+              A video never lifts a score past 99. */}
           {videoBonusPts > 0 && (
             <span className="ml-1 text-xs font-normal text-muted-foreground">
               ({c.totalPts} + {videoBonusPts} video
-              {c.totalPts + videoBonusPts > totalPts ? ", capped at 100" : ""})
+              {c.totalPts + videoBonusPts > totalPts ? ", a video lifts a score to 99 at most" : ""}
+              )
             </span>
           )}
         </span>
