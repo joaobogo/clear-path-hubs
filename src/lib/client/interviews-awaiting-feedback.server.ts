@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- untyped Supabase client, as elsewhere in client/*.server.ts */
 // Canonical source of truth for interviews awaiting feedback.
 // Both the Interviews page and the Home page read from here.
 import { createServerFn } from "@tanstack/react-start";
