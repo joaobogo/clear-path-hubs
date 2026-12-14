@@ -57,6 +57,28 @@ export function advanceFor(stage: MatchStage): AdvanceStep | null {
   )[stage] as AdvanceStep | null;
 }
 
+/** Profile section the Interview tab opens on (see the candidate page). */
+export const INTERVIEW_TAB_HASH = "interview";
+
+/**
+ * The next step for a stage that has no one-click decision. Every stage a
+ * client can see gets one, so the Action column is never empty.
+ */
+export function nextStepLinkFor(stage: MatchStage): { label: string; hash?: string } | null {
+  switch (stage) {
+    case "shortlisted":
+      return { label: "Review" };
+    case "interview_process":
+      return { label: "Give feedback", hash: INTERVIEW_TAB_HASH };
+    case "offer":
+      return { label: "Review" };
+    case "hired":
+      return { label: "View" };
+    default:
+      return null;
+  }
+}
+
 /**
  * One primary action for a candidate card/row: the next sensible decision for
  * the current stage. Mirrors the advance button in DecisionBar so the same
@@ -170,8 +192,25 @@ export function CandidatePrimaryAction({
   }
 
   if (!advance) {
-    // The candidate name already links to the profile; no extra action needed.
-    return null;
+    // No one-click decision at this stage, but the row still names the next
+    // step instead of leaving the Action column blank (dashboard v2, F4).
+    // Interviews and offers happen off-system, so these open the profile:
+    // the Interview tab for feedback, the top of the page otherwise.
+    const next = nextStepLinkFor(shownStage);
+    if (!next) return null;
+    return (
+      <Button asChild size={size} variant="outline">
+        <Link
+          to="/client/candidates/$id"
+          params={{ id: matchId }}
+          search={search.org ? { org: search.org } : undefined}
+          hash={next.hash}
+          preload="intent"
+        >
+          {next.label}
+        </Link>
+      </Button>
+    );
   }
 
   const advanceButton = (
