@@ -8,10 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { buildCompensationSignal, type CompensationSignal } from "@/lib/compensation-signal";
 import { isLiveOffer } from "@/lib/offer-hire";
-import {
-  dedupeLocationParts,
-  normalizeLocationString,
-} from "@/lib/jobs/location-format";
+import { dedupeLocationParts, normalizeLocationString } from "@/lib/jobs/location-format";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
@@ -54,7 +51,8 @@ export const getCompensationSignal = createServerFn({ method: "POST" })
       }
     }
 
-    let offerAmounts: Array<{ amount: number; currency: string | null; period: string | null }> = [];
+    let offerAmounts: Array<{ amount: number; currency: string | null; period: string | null }> =
+      [];
     let totalOfferCount = 0;
     if (m.position_id) {
       const { data: hires } = await context.supabase
@@ -74,13 +72,10 @@ export const getCompensationSignal = createServerFn({ method: "POST" })
         }))
         .filter((h) => Number.isFinite(h.amount) && h.amount > 0);
 
-      const { count } = await context.supabase
-        .from("hire_records")
-        .select("*", { count: "exact", head: true })
-        .eq("organization_id", data.orgId)
-        .eq("position_id", m.position_id)
-        .not("status", "in", `("offer_declined","closed_lost")`);
-      totalOfferCount = count ?? 0;
+      // Same reader as the role page's "offers out", so the Pay tab can say
+      // "1 of 2 offers out" instead of a figure that disagrees (audit 14 Dec, M8).
+      const { countOpenOffers } = await import("@/lib/kpis/candidates-in-play.server");
+      totalOfferCount = await countOpenOffers(context.supabase, data.orgId, m.position_id);
     }
 
     return buildCompensationSignal({

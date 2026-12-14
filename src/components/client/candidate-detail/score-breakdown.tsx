@@ -193,7 +193,17 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
             />
           )}
         </span>
-        <span className="tabular-nums">{totalPts} points</span>
+        <span className="tabular-nums">
+          {totalPts} points
+          {/* Say plainly when the video line is what lifts the total, so a
+              100 never reads as "nothing holds it back" (audit 14 Dec, H6). */}
+          {videoBonusPts > 0 && (
+            <span className="ml-1 text-xs font-normal text-muted-foreground">
+              ({c.totalPts} + {videoBonusPts} video
+              {c.totalPts + videoBonusPts > totalPts ? ", capped at 100" : ""})
+            </span>
+          )}
+        </span>
       </div>
       {listMismatch && (
         <p className="mt-2 text-[11px] text-muted-foreground">

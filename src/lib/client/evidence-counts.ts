@@ -63,15 +63,21 @@ export function getEvidenceCounts(rows: RequirementRow[]): EvidenceCounts {
 }
 
 /**
- * The single canonical requirement-coverage ratio (0..1), identical to the one
- * the candidate profile renders: every declared requirement counts, and partly
- * met requirements count as evidenced. Comparison surfaces MUST use this so
- * they can never contradict the profile.
+ * The single canonical requirement-coverage ratio (0..1): every declared
+ * requirement counts, a fully met one scores one point and a partly met one a
+ * half, the same weighting as must-have coverage. Counting partials in full
+ * read "100% (10/10)" beside a profile listing 2 partly evidenced requirements
+ * (audit 14 Dec, H6). Comparison surfaces MUST use this.
  */
 export function getCoverageRatio(rows: RequirementRow[]): number | null {
   const counts = getEvidenceCounts(rows);
   if (counts.total === 0) return null;
-  return counts.evidenced / counts.total;
+  return (counts.met + counts.partial * 0.5) / counts.total;
+}
+
+/** "8 met · 2 partly", or "10 met" when nothing is partial. */
+export function coverageCountsShort(c: Pick<EvidenceCounts, "met" | "partial">): string {
+  return c.partial > 0 ? `${c.met} met · ${c.partial} partly` : `${c.met} met`;
 }
 
 /** Percentage string for a coverage ratio, one decimal only when needed. */

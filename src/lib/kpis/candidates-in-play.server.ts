@@ -7,10 +7,7 @@
  * rows once, through the organization-scoped reader.
  */
 import { readOrgRows } from "@/lib/kpis/org-read.server";
-import {
-  indexConfirmedHires,
-  loadConfirmedHires,
-} from "@/lib/kpis/confirmed-hires.server";
+import { indexConfirmedHires, loadConfirmedHires } from "@/lib/kpis/confirmed-hires.server";
 import { ACCOUNT_TERMINAL_MATCH_STAGES } from "@/lib/admin-account-view";
 import { laneFor } from "@/lib/client-pipeline-lane";
 
@@ -20,10 +17,7 @@ type AnyRow = any;
 const SELECT = "id, candidate_profile_id, position_id, stage, client_visibility, is_test_record";
 
 /** Client-visible candidate matches for one organization. */
-export async function loadVisibleMatches(
-  supabase: AnyRow,
-  orgId: string,
-): Promise<AnyRow[]> {
+export async function loadVisibleMatches(supabase: AnyRow, orgId: string): Promise<AnyRow[]> {
   return readOrgRows(supabase, orgId, "candidate_matches", SELECT, (q) =>
     q.eq("client_visibility", "visible").eq("is_test_record", false),
   );
@@ -31,17 +25,11 @@ export async function loadVisibleMatches(
 
 export function selectCandidatesInPlay(rows: readonly AnyRow[]): AnyRow[] {
   return rows.filter(
-    (r) =>
-      !(ACCOUNT_TERMINAL_MATCH_STAGES as readonly string[]).includes(
-        String(r.stage ?? ""),
-      ),
+    (r) => !(ACCOUNT_TERMINAL_MATCH_STAGES as readonly string[]).includes(String(r.stage ?? "")),
   );
 }
 
-export async function countCandidatesInPlay(
-  supabase: AnyRow,
-  orgId: string,
-): Promise<number> {
+export async function countCandidatesInPlay(supabase: AnyRow, orgId: string): Promise<number> {
   return selectCandidatesInPlay(await loadVisibleMatches(supabase, orgId)).length;
 }
 
@@ -81,18 +69,25 @@ export function selectOpenOffers<T extends { stage?: unknown }>(
 export async function countOpenOffers(
   supabase: AnyRow,
   orgId: string,
+  /** Narrow to one role: the Pay tab counts the role page's "offers out". */
+  positionId?: string | null,
 ): Promise<number> {
-  const [matches, hires] = await Promise.all([
+  const [allMatches, hires] = await Promise.all([
     loadVisibleMatches(supabase, orgId),
     loadConfirmedHires(supabase, orgId),
   ]);
+  const matches = positionId
+    ? allMatches.filter((r: AnyRow) => String(r.position_id) === positionId)
+    : allMatches;
   const hired = indexConfirmedHires(hires);
   // Match id OR position+profile, the same pairing loadKpiRows and the
   // candidates DTO use. Testing only the match id made a hire recorded
   // against the pair — with a null candidate_match_id — a confirmed hire to
   // every other surface and an open offer to this one.
-  return selectOpenOffers(matches, (r: AnyRow) =>
-    hired.matchIds.has(String(r.id)) ||
-    hired.pairs.has(`${r.position_id}:${r.candidate_profile_id}`),
+  return selectOpenOffers(
+    matches,
+    (r: AnyRow) =>
+      hired.matchIds.has(String(r.id)) ||
+      hired.pairs.has(`${r.position_id}:${r.candidate_profile_id}`),
   ).length;
 }

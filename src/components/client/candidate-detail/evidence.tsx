@@ -413,7 +413,11 @@ export const RequirementRowView = memo(function RequirementRowView({
   const evidence = presentEvidenceList(row.evidence, []).filter((e) =>
     quoteSupports(row.label, e.quote),
   );
-  const shownExplanation = safeExplanation ?? evidence[0]?.quote ?? null;
+  // The summary line is held to the same test: "Fluent written and spoken
+  // English" was shown "LANGUAGES - Portuguese - native." as its summary, not
+  // as a quote, so the quote filter above never saw it (audit 14 Dec, M7).
+  const explanationFits = safeExplanation ? quoteSupports(row.label, safeExplanation) : false;
+  const shownExplanation = (explanationFits ? safeExplanation : null) ?? evidence[0]?.quote ?? null;
 
   return (
     <li className="rounded-md border bg-background/40 p-3">

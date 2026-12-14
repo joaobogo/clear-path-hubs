@@ -10,7 +10,7 @@
  * No numbers are invented here. Anything the run did not store comes back as
  * an empty list so the surface can say so plainly.
  */
-import { getEvidenceCounts } from "./evidence-counts";
+import { coverageSummary, getEvidenceCounts } from "./evidence-counts";
 import { hasRelatedSignal, resolveRequirementStatus } from "./requirement-status";
 import { bandRange, classifyBand } from "@/lib/scoring/bands";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
@@ -353,7 +353,7 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
   const canonical = getEvidenceCounts(rows);
   const criteriaSummary =
     rows.length > 0
-      ? `${canonical.evidenced} of ${canonical.total} requirements evidenced (quoted)${
+      ? `${coverageSummary(canonical)}${
           canonical.related > 0 ? ` — ${canonical.related} possible signals, not quoted` : ""
         }`
       : explanation && explanation.kind === "explained"

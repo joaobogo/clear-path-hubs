@@ -59,10 +59,10 @@ export type CompensationSignal = {
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   "€": "EUR",
-  "$": "USD",
+  $: "USD",
   "£": "GBP",
   "₹": "INR",
-  "kr": "SEK",
+  kr: "SEK",
 };
 
 const PERIOD_WORDS: Array<[RegExp, string]> = [
@@ -111,9 +111,7 @@ export function parseMoneyRange(input: unknown): MoneyRange | null {
   }
 
   const numeric = text.match(/\d[\d.,\s]*k?/gi) ?? [];
-  const amounts = numeric
-    .map((t) => parseAmount(t))
-    .filter((n): n is number => n != null);
+  const amounts = numeric.map((t) => parseAmount(t)).filter((n): n is number => n != null);
 
   if (amounts.length === 0) return null;
   const min = Math.min(...amounts);
@@ -138,7 +136,9 @@ export function rangeFromRecord(raw: unknown): MoneyRange | null {
     const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d.-]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : null;
   };
-  const min = num(r.min ?? r.min_amount ?? r.minimum ?? r.low ?? r.target ?? r.expected ?? r.amount);
+  const min = num(
+    r.min ?? r.min_amount ?? r.minimum ?? r.low ?? r.target ?? r.expected ?? r.amount,
+  );
   const max = num(r.max ?? r.max_amount ?? r.maximum ?? r.high);
   const currency = typeof r.currency === "string" ? r.currency.toUpperCase() : null;
   const period =
@@ -186,10 +186,7 @@ export function formatRange(r: MoneyRange | null): string | null {
 
 // ─── Alignment ──────────────────────────────────────────────────────────────
 
-export function classifyAlignment(
-  role: MoneyRange | null,
-  cand: MoneyRange | null,
-): CompAlignment {
+export function classifyAlignment(role: MoneyRange | null, cand: MoneyRange | null): CompAlignment {
   if (!role || !cand) return "unknown";
   const ask = cand.min ?? cand.max;
   if (ask == null) return "unknown";
@@ -203,8 +200,10 @@ export function classifyAlignment(
 
 const ALIGNMENT_NOTE: Record<CompAlignment, string> = {
   in_range: "In range — Candidate expectation sits inside the approved role range.",
-  above_range: "Above range — The candidate is asking for more than the range set at intake. Review if the gap can be closed by total rewards or negotiation.",
-  below_range: "Below range — The candidate expectation is below the minimum range set for this role.",
+  above_range:
+    "Above range — The candidate is asking for more than the range set at intake. Review if the gap can be closed by total rewards or negotiation.",
+  below_range:
+    "Below range — The candidate expectation is below the minimum range set for this role.",
   unknown: "Not comparable yet — one side of the figure isn't on record.",
 };
 
@@ -269,10 +268,16 @@ export function buildCompensationSignal(input: CompensationInputs): Compensation
         : null,
       source: "offers_on_record",
       sourceLabel: offersOnRecord
-        ? `Range based on ${offersOnRecord.count} open offer${
-            offersOnRecord.count === 1 ? "" : "s"
-          }`
-        : "No open offers on record",
+        ? (input.totalOfferCount ?? 0) > offersOnRecord.count
+          ? `Based on ${offersOnRecord.count} of ${input.totalOfferCount} offers out (${
+              input.totalOfferCount! - offersOnRecord.count
+            } with no amount recorded)`
+          : `Range based on ${offersOnRecord.count} open offer${
+              offersOnRecord.count === 1 ? "" : "s"
+            }`
+        : (input.totalOfferCount ?? 0) > 0
+          ? `${input.totalOfferCount} ${input.totalOfferCount === 1 ? "offer" : "offers"} out, no amount recorded`
+          : "No open offers on record",
       sampleSize: offersOnRecord?.count ?? 0,
       thin: (offersOnRecord?.count ?? 0) > 0 && (offersOnRecord?.count ?? 0) < MIN_SAMPLE,
       note: offersOnRecord

@@ -5,6 +5,7 @@ import {
   getEvidenceCounts,
   getCoverageRatio,
   formatCoveragePct,
+  coverageCountsShort,
 } from "@/lib/client/evidence-counts";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -543,7 +544,7 @@ export function CompareSheet({
                     {counts.total > 0 && (
                       <span className="text-muted-foreground">
                         {" "}
-                        ({counts.evidenced}/{counts.total})
+                        ({coverageCountsShort(counts)} of {counts.total})
                       </span>
                     )}
                   </div>
