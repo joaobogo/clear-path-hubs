@@ -39,3 +39,10 @@ playwright-report/
 
 # Local git worktrees created by Claude Code helper agents
 .claude/worktrees/
+
+# Stray audit dumps and Python caches (fix brief A8)
+/audit[0-9]*.txt
+/TaasFlowAudit*.txt
+/alpha.txt
+/bravo.txt
+__pycache__/
