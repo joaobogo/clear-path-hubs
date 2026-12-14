@@ -27,6 +27,7 @@ import { PositionHeader } from "@/components/client/position-detail/header";
 import { PositionHandoffView } from "@/components/client/position-detail/handoff-view";
 import { RoleStatusSection } from "@/components/client/position-detail/role-status-section";
 import { RoleCandidates } from "@/components/client/position-detail/role-candidates";
+import { PoolMatchesLine } from "@/components/client/position-detail/pool-matches-line";
 import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
 import { RoleBlueprint } from "@/components/product/role-blueprint";
 import { RoleStoryPanel } from "@/components/client/position-detail/role-story";
@@ -238,6 +239,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           suffix={summary.openings > 1 ? `of ${summary.openings}` : undefined}
         />
       </section>
+
+      <PoolMatchesLine orgId={orgId} positionId={id} orgSearch={orgSearchParam ?? undefined} />
 
       <RoleCandidates
         orgId={orgId}
