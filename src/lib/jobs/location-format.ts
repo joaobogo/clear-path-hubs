@@ -106,7 +106,10 @@ const COUNTRY_NAMES: Record<string, string> = {
  */
 export function withCountry(
   location: string | null | undefined,
-  row: { city?: string | null; country?: string | null; country_code?: string | null } | null | undefined,
+  row:
+    | { city?: string | null; country?: string | null; country_code?: string | null }
+    | null
+    | undefined,
 ): string {
   const place = (location ?? "").trim();
   if (!place || !row) return place;
@@ -130,11 +133,19 @@ export function withCountry(
  */
 export function canonicalLocation(
   location: string | null | undefined,
-  row?: { city?: string | null; region?: string | null; country?: string | null; country_code?: string | null } | null,
+  row?: {
+    city?: string | null;
+    region?: string | null;
+    country?: string | null;
+    country_code?: string | null;
+  } | null,
 ): string {
   const raw = (location ?? "").trim();
   const parts = raw
-    ? raw.split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean)
+    ? raw
+        .split(/\s*,\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     : [];
 
   const countryFromToken = (token: string): string | null => {
@@ -170,4 +181,23 @@ export function canonicalLocation(
 
   if (!city && !country) return titleCaseLocation(raw);
   return formatLocationLine([city || null, country]);
+}
+
+/**
+ * A candidate's location as the client reads it: "City, Country".
+ *
+ * Profiles hold whatever the CV or parser wrote — "Lisboa, ir, Portugal",
+ * "São Paulo, SP, Brazil", "Chicago,IL,United States". Clients get the first
+ * and last parts (city and country), with stray empty pieces removed and the
+ * spacing normalised. One or two parts are kept as they are. (Dashboard v2, F3.)
+ */
+export function clientLocationDisplay(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  const kept = parts.length > 2 ? [parts[0], parts[parts.length - 1]] : parts;
+  return dedupeLocationParts(kept).join(", ");
 }

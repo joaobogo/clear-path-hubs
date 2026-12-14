@@ -26,6 +26,7 @@ import {
 } from "@/lib/scoring/published-score";
 
 import { countLanes, isInLane, laneFor, rowsInLane } from "@/lib/client-pipeline-lane";
+import { clientLocationDisplay } from "@/lib/jobs/location-format";
 import {
   cleanQuote,
   renderQuote,
@@ -1223,7 +1224,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
       display_name: displayName,
       email: released ? normStr(cp.email) : null,
       phone: released ? normStr(cp.phone) : null,
-      location: normStr(cp.location),
+      location: clientLocationDisplay(normStr(cp.location)),
       timezone: normStr(cp.timezone),
       headline: prettyHeadline,
       headline_chips: chips,
