@@ -52,7 +52,7 @@ function RoleBlock({ role, showLink }: { role: RoleSla; showLink: boolean }) {
           {showLink ? (
             <Link
               to="/client/positions/$id"
-      search={(prev: Record<string, unknown>) => prev}
+              search={(prev: Record<string, unknown>) => prev}
               params={{ id: role.positionId }}
               className="truncate font-medium hover:underline"
             >
@@ -62,8 +62,7 @@ function RoleBlock({ role, showLink }: { role: RoleSla; showLink: boolean }) {
             <span className="truncate font-medium">{role.title}</span>
           )}
           <div className="text-xs text-muted-foreground">
-            Search live since{" "}
-            {formatDate(role.baselineAt)}
+            Search live since {formatDate(role.baselineAt)}
           </div>
         </div>
         <StateChip state={role.state} />
@@ -126,7 +125,6 @@ export function SlaScorecard({
   }
   if (!data || data.roles.length === 0) return null;
 
-
   const { summary, roles } = data;
   const avg = summary.averageVarianceDays;
 
@@ -163,11 +161,7 @@ export function SlaScorecard({
         <StatTile
           icon={<TrendingUp className="h-4 w-4" />}
           label="Average variance (days)"
-          value={
-            avg === null
-              ? "—"
-              : `${avg > 0 ? "+" : ""}${roundHalf(avg)}d`
-          }
+          value={avg === null ? "—" : `${avg > 0 ? "+" : ""}${roundHalf(avg)}d`}
           detail={
             avg === null
               ? "Measured once deadlines pass"
@@ -178,7 +172,7 @@ export function SlaScorecard({
         />
         <StatTile
           icon={<Clock className="h-4 w-4" />}
-          label="Behind or at risk"
+          label="Our commitments behind"
           value={String(summary.atRisk)}
           detail={summary.atRisk === 0 ? "Everything inside the window" : "We owe you movement"}
         />

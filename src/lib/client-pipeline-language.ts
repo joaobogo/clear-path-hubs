@@ -87,10 +87,19 @@ export function buildPipelineStatusLine(
  * nothing is waiting on the client.
  */
 export function buildPipelineActionLabel(
-  input: Pick<PipelineStatusInput, "status" | "awaitingReview" | "offers">,
+  input: Pick<PipelineStatusInput, "status" | "awaitingReview" | "offers" | "feedbackDue">,
 ): string | null {
   if (["draft", "paused", "closed", "archived"].includes(input.status)) return null;
-  if (input.awaitingReview > 0) return `${input.awaitingReview} awaiting your review`;
+  // Same figure as every "Waiting on you" tile (client/waiting-on-you.ts).
+  const feedbackDue = input.feedbackDue ?? 0;
+  const waiting = input.awaitingReview + feedbackDue;
+  if (waiting > 0) {
+    if (feedbackDue === 0) return `${waiting} awaiting your review`;
+    const detail: string[] = [];
+    if (input.awaitingReview > 0) detail.push(`${input.awaitingReview} to review`);
+    detail.push(`${feedbackDue} feedback`);
+    return `${waiting} waiting on you (${detail.join(", ")})`;
+  }
   if (input.offers > 0)
     return `${input.offers} offer${input.offers === 1 ? "" : "s"} awaiting response`;
   return null;

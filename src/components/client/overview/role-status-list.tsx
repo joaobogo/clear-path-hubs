@@ -67,7 +67,7 @@ export function RoleStatusList({
             >
               <Link
                 to="/client/positions/$id"
-      search={(prev: Record<string, unknown>) => prev}
+                search={(prev: Record<string, unknown>) => prev}
                 params={{ id: r.position_id }}
                 className={
                   compact
@@ -85,9 +85,9 @@ export function RoleStatusList({
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {r.delivered_pending > 0 && (
+                  {(r.waiting_on_you ?? r.delivered_pending) > 0 && (
                     <span className="rounded-full taas-bg-warning-soft px-2 py-0.5 text-[11px] font-semibold taas-fg-warning">
-                      {r.delivered_pending} to review
+                      {r.waiting_on_you ?? r.delivered_pending} waiting on you
                     </span>
                   )}
                   <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
@@ -150,11 +150,13 @@ export function RoleStatusList({
                       </span>
                     </p>
 
-                    {r.at_risk && r.risk_reason && (
+                    {(r.at_risk || r.risk_cause === "waiting_on_client") && r.risk_reason && (
                       <p className="flex items-start gap-2 rounded-lg taas-bg-warning-soft px-3 py-2 text-xs taas-fg-warning sm:text-sm">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                         <span>
-                          <span className="font-semibold">At risk — </span>
+                          <span className="font-semibold">
+                            {r.at_risk ? "At risk — " : "Waiting on you — "}
+                          </span>
                           {r.risk_reason}
                         </span>
                       </p>

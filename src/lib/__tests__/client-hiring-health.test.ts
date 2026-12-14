@@ -64,3 +64,13 @@ describe("computeHiringHealth", () => {
     expect(h.figures[2]!.label).toBe("roles with no shortlist yet");
   });
 });
+
+describe("waiting on you agrees across screens (audit 14 Dec, H1)", () => {
+  it("adds feedback due to the figure and the sentence", () => {
+    const h = computeHiringHealth({ ...base, awaitingDecision: 3, feedbackDue: 3 });
+    const waiting = h.figures.find((f) => f.key === "awaiting_decision")!;
+    expect(waiting.value).toBe(6);
+    expect(waiting.label).toBe("waiting on you");
+    expect(h.sentence).toBe("Six things are waiting on you.");
+  });
+});

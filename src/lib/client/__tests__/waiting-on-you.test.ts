@@ -121,3 +121,22 @@ describe("waiting on you", () => {
     expect(joana?.age_days).toBe(116);
   });
 });
+
+describe("Roles list banner uses the same waiting count (audit 14 Dec, H1)", () => {
+  it("names the full waiting figure, not only candidates to review", async () => {
+    const { buildPipelineActionLabel, buildPipelineStatusLine } =
+      await import("@/lib/client-pipeline-language");
+    const input = {
+      status: "active",
+      awaitingReview: 3,
+      feedbackDue: 3,
+      offers: 2,
+      shortlisted: 5,
+      hires: 1,
+      totalCandidates: 12,
+    };
+    expect(buildPipelineActionLabel(input)).toBe("6 waiting on you (3 to review, 3 feedback)");
+    expect(buildPipelineStatusLine(input)).toContain("6 waiting on you (3 to review, 3 feedback)");
+    expect(buildPipelineActionLabel({ ...input, feedbackDue: 0 })).toBe("3 awaiting your review");
+  });
+});

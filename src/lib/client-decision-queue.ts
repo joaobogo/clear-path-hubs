@@ -27,7 +27,6 @@ export const QUEUE_TYPE_LABEL: Record<QueueKind, string> = {
   interview: "Interview update",
 };
 
-
 /**
  * Collapse precedence when the same subject produces more than one item.
  * Lower wins.
@@ -106,23 +105,44 @@ export type QueueGroups = {
   total: number;
 };
 
+/**
+ * A candidate to review with no recorded due date is due this many days after
+ * it was delivered: the same window after which the recruiting team is told
+ * "no client decision" (admin-attention.server.ts). Without it, the longest
+ * wait on the page was the one item never marked overdue (audit 14 Dec, H4).
+ */
+export const DEFAULT_DECISION_WINDOW_DAYS = 5;
+
+function effectiveDueAt(item: QueueItem): string | null {
+  if (item.due_at) return item.due_at;
+  if (item.kind !== "decision" || !item.waiting_since) return null;
+  const t = new Date(item.waiting_since).getTime();
+  if (Number.isNaN(t)) return null;
+  return new Date(t + DEFAULT_DECISION_WINDOW_DAYS * DAY).toISOString();
+}
+
 export function buildQueue(items: QueueItem[], now: Date = new Date()): QueueGroups {
   const nowMs = now.getTime();
   const rows: QueueRow[] = dedupeQueue(items).map((item) => {
+    const due = effectiveDueAt(item);
     return {
       ...item,
+      due_at: due,
       type_label: QUEUE_TYPE_LABEL[item.kind],
-      overdue: isOverdueDate(item.due_at, now),
+      overdue: isOverdueDate(due, now),
       days_waiting: days(item.waiting_since, nowMs),
-      due_label: dueLabel(item.due_at, nowMs),
+      due_label: dueLabel(due, nowMs),
     };
   });
 
+  // "Longest waiting first", as the list says: the wait decides the order,
+  // the due date only breaks ties.
   const sort = (a: QueueRow, b: QueueRow) => {
+    const wait = (b.days_waiting ?? -1) - (a.days_waiting ?? -1);
+    if (wait !== 0) return wait;
     const at = a.due_at ? new Date(a.due_at).getTime() : Number.POSITIVE_INFINITY;
     const bt = b.due_at ? new Date(b.due_at).getTime() : Number.POSITIVE_INFINITY;
-    if (at !== bt) return at - bt;
-    return (b.days_waiting ?? -1) - (a.days_waiting ?? -1);
+    return at - bt;
   };
 
   return {

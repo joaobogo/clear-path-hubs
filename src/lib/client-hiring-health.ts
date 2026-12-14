@@ -23,6 +23,12 @@ export type HiringHealthInput = {
   openRoles: number;
   /** Candidates delivered and still awaiting a first client decision. */
   awaitingDecision: number;
+  /**
+   * Interviewed candidates still waiting on the client's feedback. Added to the
+   * "waiting on you" figure so it matches every other Waiting-on-you count
+   * (client/waiting-on-you.ts).
+   */
+  feedbackDue?: number;
   /** Open roles with no shortlist delivered yet. */
   rolesWithoutShortlist: number;
   /** Awaiting decisions past their stored client_decision_due_at. */
@@ -35,10 +41,7 @@ export type HiringHealthInput = {
 
 export type HiringHealthTone = "on_track" | "attention";
 
-export type HiringHealthFigureKey =
-  | "open_roles"
-  | "awaiting_decision"
-  | "roles_without_shortlist";
+export type HiringHealthFigureKey = "open_roles" | "awaiting_decision" | "roles_without_shortlist";
 
 export type HiringHealthFigure = {
   key: HiringHealthFigureKey;
@@ -64,16 +67,18 @@ function count(n: number): string {
 }
 
 export function computeHiringHealth(input: HiringHealthInput): HiringHealth {
+  const feedbackDue = Math.max(0, input.feedbackDue ?? 0);
+  const waiting = input.awaitingDecision + feedbackDue;
   const figures: HiringHealthFigure[] = [
-    { key: "open_roles", value: input.openRoles, label: plural(input.openRoles, "open role", "open roles") },
+    {
+      key: "open_roles",
+      value: input.openRoles,
+      label: plural(input.openRoles, "open role", "open roles"),
+    },
     {
       key: "awaiting_decision",
-      value: input.awaitingDecision,
-      label: plural(
-        input.awaitingDecision,
-        "waiting on your decision",
-        "waiting on your decision",
-      ),
+      value: waiting,
+      label: "waiting on you",
     },
     {
       key: "roles_without_shortlist",
@@ -85,7 +90,7 @@ export function computeHiringHealth(input: HiringHealthInput): HiringHealth {
       ),
     },
   ];
-  
+
   const urgent = input.overdueDecisions + input.blocks;
   if (urgent > 0) {
     return {
@@ -96,10 +101,13 @@ export function computeHiringHealth(input: HiringHealthInput): HiringHealth {
     };
   }
 
-  if (input.awaitingDecision > 0) {
-    const total = input.awaitingDecision;
+  if (waiting > 0) {
+    const total = waiting;
     return {
-      sentence: `${count(total)} ${plural(total, "candidate needs", "candidates need")} review.`,
+      sentence:
+        feedbackDue > 0
+          ? `${count(total)} ${plural(total, "thing is", "things are")} waiting on you.`
+          : `${count(total)} ${plural(total, "candidate needs", "candidates need")} review.`,
       tone: "on_track",
       reason: "on_track",
       figures,
@@ -114,7 +122,6 @@ export function computeHiringHealth(input: HiringHealthInput): HiringHealth {
       figures,
     };
   }
-
 
   if (input.behindScheduleRoles > 0) {
     const n = input.behindScheduleRoles;

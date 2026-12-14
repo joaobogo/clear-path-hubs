@@ -8,6 +8,7 @@ import {
   type WeeklyUpdate,
 } from "@/lib/client-weekly-update";
 import { loadClientWeekActivity } from "@/lib/client/week-activity.server";
+import { waitingOnYou, waitingSentence, type WaitingItem } from "@/lib/client/waiting-on-you";
 
 /**
  * Builds the weekly client update from stored events only.
@@ -49,47 +50,49 @@ export async function buildWeeklyUpdate(
   const startIso = windowStart.toISOString();
   const endIso = windowEnd.toISOString();
 
-  const [positionsRes, deliveredRes, awaitingRes, infoRes, upcomingRes] =
-    await Promise.all([
-      // Live roles, for titles and for the blocker reason on a quiet week.
-      client
-        .from("positions")
-        .select("id, title, status, created_at")
-        .eq("organization_id", orgId)
-        .in("status", LIVE_STATUSES),
+  const [positionsRes, deliveredRes, awaitingRes, infoRes, upcomingRes] = await Promise.all([
+    // Live roles, for titles and for the blocker reason on a quiet week.
+    client
+      .from("positions")
+      .select("id, title, status, created_at")
+      .eq("organization_id", orgId)
+      .in("status", LIVE_STATUSES),
 
-      // Candidates delivered in the window.
-      client
-        .from("candidate_matches")
-        .select("id, position_id, delivered_at, positions(title)")
-        .eq("organization_id", orgId)
-        .not("delivered_at", "is", null)
-        .gte("delivered_at", startIso)
-        .lte("delivered_at", endIso)
-        .order("delivered_at", { ascending: true }),
+    // Candidates delivered in the window.
+    client
+      .from("candidate_matches")
+      .select("id, position_id, delivered_at, positions(title)")
+      .eq("organization_id", orgId)
+      .not("delivered_at", "is", null)
+      .gte("delivered_at", startIso)
+      .lte("delivered_at", endIso)
+      .order("delivered_at", { ascending: true }),
 
-      // Candidates sitting with the client right now.
-      client
-        .from("candidate_matches")
-        .select("id, position_id, delivered_at, submitted_to_client_at, positions(title)")
-        .eq("organization_id", orgId)
-        .eq("stage", "delivered"),
+    // Candidates sitting with the client right now.
+    client
+      .from("candidate_matches")
+      .select(
+        "id, position_id, stage, delivered_at, stage_entered_at, submitted_to_client_at, positions(title)",
+      )
+      .eq("organization_id", orgId)
+      .eq("client_visibility", "visible")
+      .eq("stage", "delivered"),
 
-      // Open information requests — the other thing that blocks a role.
-      client
-        .from("position_info_requests")
-        .select("id, position_id, brief_field, created_at, positions(title)")
-        .eq("organization_id", orgId)
-        .eq("status", "open"),
+    // Open information requests — the other thing that blocks a role.
+    client
+      .from("position_info_requests")
+      .select("id, position_id, brief_field, created_at, positions(title)")
+      .eq("organization_id", orgId)
+      .eq("status", "open"),
 
-      // Candidates at the interview stage: interviews are arranged off system.
-      client
-        .from("candidate_matches")
-        .select("id, position_id, positions(title)")
-        .eq("organization_id", orgId)
-        .eq("client_visibility", "visible")
-        .eq("stage", "interview_process"),
-    ]);
+    // Candidates at the interview stage: interviews are arranged off system.
+    client
+      .from("candidate_matches")
+      .select("id, position_id, positions(title)")
+      .eq("organization_id", orgId)
+      .eq("client_visibility", "visible")
+      .eq("stage", "interview_process"),
+  ]);
 
   const positions = (positionsRes.data ?? []) as Row[];
   const titleById = new Map<string, string>();
@@ -134,23 +137,63 @@ export async function buildWeeklyUpdate(
   ];
 
   // ── Awaiting client action ────────────────────────────────────────────────
-  // One entry per role, naming the earliest thing that started the wait.
+  // One entry per role, naming the earliest thing that started the wait. The
+  // count is the shared "Waiting on you" figure (client/waiting-on-you.ts):
+  // candidates to review plus interview feedback due, so this card, the email
+  // and every Overview tile read the same number.
   const awaiting = new Map<string, WeeklyAwaitingRole>();
 
-  const byPosition = new Map<string, Row[]>();
-  for (const m of awaitingMatches) {
-    const pid = m.position_id as string;
-    byPosition.set(pid, [...(byPosition.get(pid) ?? []), m]);
+  const [{ loadAnsweredMatchIds }, { getInterviewsAwaitingFeedback }] = await Promise.all([
+    import("@/lib/client/waiting-on-you.server"),
+    import("@/lib/client/interviews-awaiting-feedback.server"),
+  ]);
+  const [answered, feedbackDue] = await Promise.all([
+    loadAnsweredMatchIds(
+      client,
+      awaitingMatches.map((m) => m.id as string),
+    ),
+    getInterviewsAwaitingFeedback(client, orgId).catch(() => []),
+  ]);
+  const waitingItems = waitingOnYou(
+    awaitingMatches.map((m) => ({
+      id: m.id as string,
+      position_id: (m.position_id as string | null) ?? null,
+      stage: String(m.stage ?? "delivered"),
+      delivered_at: (m.delivered_at as string | null) ?? null,
+      stage_entered_at: (m.stage_entered_at as string | null) ?? null,
+      client_decided: answered.has(m.id as string),
+    })),
+    feedbackDue.map((f) => ({
+      candidate_match_id: f.candidate_match_id,
+      position_id: f.position_id,
+      candidate_name: f.candidate_name,
+      happened_at: f.happened_at,
+    })),
+    now.getTime(),
+  );
+  const itemsByPosition = new Map<string, WaitingItem[]>();
+  for (const i of waitingItems) {
+    if (!i.position_id) continue;
+    itemsByPosition.set(i.position_id, [...(itemsByPosition.get(i.position_id) ?? []), i]);
   }
-  for (const [pid, rows] of byPosition) {
-    const since = rows
-      .map((r) => (r.submitted_to_client_at as string | null) ?? (r.delivered_at as string | null))
+  const matchById = new Map(awaitingMatches.map((m) => [m.id as string, m]));
+  for (const [pid, items] of itemsByPosition) {
+    const since = items
+      .map((i) => {
+        const m = matchById.get(i.match_id);
+        return ((m?.submitted_to_client_at as string | null) ?? i.since) || null;
+      })
       .filter(Boolean)
       .sort()[0] as string | undefined;
+    const firstMatch = items.map((i) => matchById.get(i.match_id)).find(Boolean);
     awaiting.set(pid, {
       position_id: pid,
-      title: titleOf(rows[0]!) ?? "Role",
-      reason: `${rows.length} ${plural(rows.length, "candidate", "candidates")} awaiting your decision`,
+      title:
+        (firstMatch ? titleOf(firstMatch) : undefined) ??
+        titleById.get(pid) ??
+        feedbackDue.find((f) => f.position_id === pid)?.position_title ??
+        "Role",
+      reason: waitingSentence(items) ?? "Waiting on you",
       waiting_since: since ?? null,
     });
   }

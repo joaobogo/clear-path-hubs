@@ -305,6 +305,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         : computeHiringHealth({
             openRoles: activePositions,
             awaitingDecision: kpis.awaiting_decision,
+            feedbackDue: kpis.missing_feedback,
             rolesWithoutShortlist: rolesWithoutShortlist.length,
             overdueDecisions: rows.filter(
               (r) =>
@@ -444,7 +445,11 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         last_movement_at: lastMovementAt,
         promised_shortlist_by: promisedShortlistBy,
         shortlist_delivered_at: dates.shortlist,
-        at_risk: risk.atRisk,
+        // "At risk" means a problem on our side (a missed promise, a stalled
+        // role). A candidate waiting on the client is not that: it is already
+        // an overdue item in "What needs you", so it is shown as "Waiting on
+        // you" and never counted as a role at risk (audit 14 Dec, H5).
+        at_risk: risk.atRisk && risk.cause !== "waiting_on_client",
         risk_reason: risk.reason,
         risk_cause: risk.cause,
       };
