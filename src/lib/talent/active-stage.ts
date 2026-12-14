@@ -1,3 +1,4 @@
+import { clientStatusLabel } from "@/lib/vocabulary";
 /**
  * Which pipeline stages mean a candidate is still in play for a role.
  *
@@ -61,4 +62,29 @@ export function excludeStillInPlay<
     if (!isPassedOverReason(m.reason_category)) return true;
     return !activePairs.has(pairKey(m.candidate_profile_id, m.source_position_id));
   });
+}
+
+/**
+ * What a talent-pool card says about a memory. A candidate still live on the
+ * role they were kept from is never shown as passed over for it: the card
+ * names their live stage instead of "Previously shortlisted" and drops a
+ * passed-over reason. Other reasons (timing, pay, level…) describe the person
+ * and stay.
+ */
+export function poolCardLabels(memory: {
+  status: string;
+  reason_category: string;
+  live_stage: string | null;
+}): { badge: string; showReason: boolean; live: boolean } {
+  if (memory.status === "archived") {
+    return { badge: "archived", showReason: true, live: false };
+  }
+  if (isActiveMatchStage(memory.live_stage)) {
+    return {
+      badge: `Still in play · ${clientStatusLabel(memory.live_stage)}`,
+      showReason: !isPassedOverReason(memory.reason_category),
+      live: true,
+    };
+  }
+  return { badge: "Previously shortlisted", showReason: true, live: false };
 }

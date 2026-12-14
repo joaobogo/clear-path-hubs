@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { writeAudit } from "@/lib/admin.functions";
+import { isActiveMatchStage, pairKey } from "@/lib/talent/active-stage";
 import {
   PUBLISHED_SCORE_COLUMNS,
   hasVideoIntro,
@@ -47,6 +48,8 @@ export type TalentMemoryDTO = {
   candidate_profile_id: string;
   source_match_id: string | null;
   source_position_id: string | null;
+  /** Stage the candidate is live at on the source role, or null when not live. */
+  live_stage: string | null;
   reason_category: SilverReason;
   reason_notes: string | null;
   headline_snapshot: string | null;
@@ -133,13 +136,14 @@ function toStringArray(v: unknown): string[] {
 }
 
 function normalizeSkill(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9+#. ]/g, "").replace(/\s+/g, " ").trim();
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9+#. ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-async function decorateMemories(
-  supabase: AnyRow,
-  rows: AnyRow[],
-): Promise<TalentMemoryDTO[]> {
+async function decorateMemories(supabase: AnyRow, rows: AnyRow[]): Promise<TalentMemoryDTO[]> {
   if (rows.length === 0) return [];
   const profileIds = Array.from(new Set(rows.map((r) => r.candidate_profile_id)));
   const userIds = Array.from(
@@ -161,6 +165,28 @@ async function decorateMemories(
 
   const profMap = new Map<string, AnyRow>();
   for (const p of (profiles as AnyRow[]) ?? []) profMap.set(p.id, p);
+
+  // Live stage on the role each memory was kept from, so a candidate still in
+  // play is never labelled as passed over for it (talent/active-stage.ts).
+  const sourcePositions = Array.from(
+    new Set(rows.map((r) => r.source_position_id).filter(Boolean)),
+  ) as string[];
+  const liveStage = new Map<string, string>();
+  if (sourcePositions.length > 0) {
+    const { data: live } = await supabase
+      .from("candidate_matches")
+      .select("candidate_profile_id, position_id, stage")
+      .in("candidate_profile_id", profileIds)
+      .in("position_id", sourcePositions)
+      .eq("client_visibility", "visible");
+    for (const m of (live as AnyRow[]) ?? []) {
+      if (!isActiveMatchStage(m.stage)) continue;
+      liveStage.set(
+        pairKey(String(m.candidate_profile_id), m.position_id ?? null),
+        String(m.stage),
+      );
+    }
+  }
   const userMap = new Map<string, string>();
   for (const p of (profileProfiles as AnyRow[]) ?? []) {
     userMap.set(p.auth_user_id, displayName(p) || p.email || "Member");
@@ -174,6 +200,9 @@ async function decorateMemories(
       candidate_profile_id: r.candidate_profile_id,
       source_match_id: r.source_match_id,
       source_position_id: r.source_position_id,
+      live_stage:
+        liveStage.get(pairKey(String(r.candidate_profile_id), r.source_position_id ?? null)) ??
+        null,
       reason_category: r.reason_category,
       reason_notes: r.reason_notes,
       headline_snapshot: r.headline_snapshot,
@@ -208,22 +237,23 @@ async function decorateMemories(
 
 export const tagSilverMedalist = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
-    orgId: string;
-    matchId: string;
-    reason_category: SilverReason;
-    reason_notes?: string;
-    consent_status?: SilverConsent;
-  }) =>
-    z
-      .object({
-        orgId: z.string().uuid(),
-        matchId: z.string().uuid(),
-        reason_category: z.enum(REASON_ENUM),
-        reason_notes: z.string().max(2000).optional(),
-        consent_status: z.enum(CONSENT_ENUM).optional(),
-      })
-      .parse(input),
+  .inputValidator(
+    (input: {
+      orgId: string;
+      matchId: string;
+      reason_category: SilverReason;
+      reason_notes?: string;
+      consent_status?: SilverConsent;
+    }) =>
+      z
+        .object({
+          orgId: z.string().uuid(),
+          matchId: z.string().uuid(),
+          reason_category: z.enum(REASON_ENUM),
+          reason_notes: z.string().max(2000).optional(),
+          consent_status: z.enum(CONSENT_ENUM).optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ context, data }) => {
     await assertOrgEditor(context.supabase, context.userId, data.orgId);
@@ -237,29 +267,27 @@ export const tagSilverMedalist = createServerFn({ method: "POST" })
       .maybeSingle();
     if (mErr) throw new Error(mErr.message);
     if (!match) throw new Error("Match not found");
-    if ((match as AnyRow).organization_id !== data.orgId)
-      throw new Error("Forbidden");
+    if ((match as AnyRow).organization_id !== data.orgId) throw new Error("Forbidden");
 
-    const [{ data: profile }, { data: position }, { data: run }] =
-      await Promise.all([
-        context.supabase
-          .from("candidate_profiles")
-          .select("headline, skills")
-          .eq("id", (match as AnyRow).candidate_profile_id)
-          .maybeSingle(),
-        context.supabase
-          .from("positions")
-          .select("title, seniority")
-          .eq("id", (match as AnyRow).position_id)
-          .maybeSingle(),
-        (match as AnyRow).approved_score_run_id
-          ? context.supabase
-              .from("score_runs")
-              .select(PUBLISHED_SCORE_COLUMNS)
-              .eq("id", (match as AnyRow).approved_score_run_id)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-      ]);
+    const [{ data: profile }, { data: position }, { data: run }] = await Promise.all([
+      context.supabase
+        .from("candidate_profiles")
+        .select("headline, skills")
+        .eq("id", (match as AnyRow).candidate_profile_id)
+        .maybeSingle(),
+      context.supabase
+        .from("positions")
+        .select("title, seniority")
+        .eq("id", (match as AnyRow).position_id)
+        .maybeSingle(),
+      (match as AnyRow).approved_score_run_id
+        ? context.supabase
+            .from("score_runs")
+            .select(PUBLISHED_SCORE_COLUMNS)
+            .eq("id", (match as AnyRow).approved_score_run_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
     const payload = {
       organization_id: data.orgId,
@@ -277,7 +305,9 @@ export const tagSilverMedalist = createServerFn({ method: "POST" })
       // The bare run figure filed a candidate as Consider beside a Strong profile.
       score_snapshot: scoreVoidedByUnreadableCv(match as AnyRow)
         ? null
-        : publishedScore(withVideoIntroBonus((run as AnyRow) ?? null, hasVideoIntro(match as AnyRow))),
+        : publishedScore(
+            withVideoIntroBonus((run as AnyRow) ?? null, hasVideoIntro(match as AnyRow)),
+          ),
       owner_user_id: context.userId,
       consent_status: data.consent_status ?? "pending",
       consent_updated_at: data.consent_status ? new Date().toISOString() : null,
@@ -296,11 +326,7 @@ export const tagSilverMedalist = createServerFn({ method: "POST" })
     // shows on /client/talent-memory AND /client/talent-pool from one write.
     {
       const { ensureGoodForFuturePool } = await import("@/lib/talent-pool-system.server");
-      const poolId = await ensureGoodForFuturePool(
-        context.supabase,
-        context.userId,
-        data.orgId,
-      );
+      const poolId = await ensureGoodForFuturePool(context.supabase, context.userId, data.orgId);
       const { error: poolErr } = await context.supabase.from("talent_pool_members").upsert(
         {
           pool_id: poolId,
@@ -342,20 +368,21 @@ export const tagSilverMedalist = createServerFn({ method: "POST" })
 
 export const listSilverMedalists = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
-    orgId: string;
-    status?: "active" | "archived" | "all";
-    reason?: SilverReason;
-    q?: string;
-  }) =>
-    z
-      .object({
-        orgId: z.string().uuid(),
-        status: z.enum(["active", "archived", "all"]).optional(),
-        reason: z.enum(REASON_ENUM).optional(),
-        q: z.string().optional(),
-      })
-      .parse(input),
+  .inputValidator(
+    (input: {
+      orgId: string;
+      status?: "active" | "archived" | "all";
+      reason?: SilverReason;
+      q?: string;
+    }) =>
+      z
+        .object({
+          orgId: z.string().uuid(),
+          status: z.enum(["active", "archived", "all"]).optional(),
+          reason: z.enum(REASON_ENUM).optional(),
+          q: z.string().optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ context, data }) => {
     const status = data.status ?? "active";
@@ -434,10 +461,7 @@ export const getSilverMedalist = createServerFn({ method: "GET" })
             .in("auth_user_id", actorIds)
         : Promise.resolve({ data: [] as AnyRow[] }),
       positionIds.length
-        ? context.supabase
-            .from("positions")
-            .select("id, title")
-            .in("id", positionIds)
+        ? context.supabase.from("positions").select("id, title").in("id", positionIds)
         : Promise.resolve({ data: [] as AnyRow[] }),
     ]);
     const actorMap = new Map<string, string>();
@@ -467,10 +491,7 @@ export const getSilverMedalist = createServerFn({ method: "GET" })
       new Set(((history as AnyRow[]) ?? []).map((h) => h.position_id)),
     );
     const { data: histPositions } = historyPositionIds.length
-      ? await context.supabase
-          .from("positions")
-          .select("id, title")
-          .in("id", historyPositionIds)
+      ? await context.supabase.from("positions").select("id, title").in("id", historyPositionIds)
       : { data: [] as AnyRow[] };
     const histPosMap = new Map<string, string>();
     for (const p of (histPositions as AnyRow[]) ?? []) histPosMap.set(p.id, p.title);
@@ -490,24 +511,25 @@ export const getSilverMedalist = createServerFn({ method: "GET" })
 
 export const updateSilverMedalist = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
-    orgId: string;
-    id: string;
-    consent_status?: SilverConsent;
-    owner_user_id?: string | null;
-    status?: "active" | "archived";
-    reason_notes?: string;
-  }) =>
-    z
-      .object({
-        orgId: z.string().uuid(),
-        id: z.string().uuid(),
-        consent_status: z.enum(CONSENT_ENUM).optional(),
-        owner_user_id: z.string().uuid().nullable().optional(),
-        status: z.enum(["active", "archived"]).optional(),
-        reason_notes: z.string().max(2000).optional(),
-      })
-      .parse(input),
+  .inputValidator(
+    (input: {
+      orgId: string;
+      id: string;
+      consent_status?: SilverConsent;
+      owner_user_id?: string | null;
+      status?: "active" | "archived";
+      reason_notes?: string;
+    }) =>
+      z
+        .object({
+          orgId: z.string().uuid(),
+          id: z.string().uuid(),
+          consent_status: z.enum(CONSENT_ENUM).optional(),
+          owner_user_id: z.string().uuid().nullable().optional(),
+          status: z.enum(["active", "archived"]).optional(),
+          reason_notes: z.string().max(2000).optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ context, data }) => {
     await assertOrgEditor(context.supabase, context.userId, data.orgId);
@@ -648,12 +670,7 @@ export const removeSilverMedalist = createServerFn({ method: "POST" })
 
 export const logReengagement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
-    orgId: string;
-    id: string;
-    notes?: string;
-    position_id?: string;
-  }) =>
+  .inputValidator((input: { orgId: string; id: string; notes?: string; position_id?: string }) =>
     z
       .object({
         orgId: z.string().uuid(),
@@ -729,9 +746,7 @@ export const resurfaceForPosition = createServerFn({ method: "GET" })
       .select("candidate_profile_id")
       .eq("organization_id", data.orgId)
       .eq("position_id", data.positionId);
-    const exclude = new Set(
-      ((existing as AnyRow[]) ?? []).map((r) => r.candidate_profile_id),
-    );
+    const exclude = new Set(((existing as AnyRow[]) ?? []).map((r) => r.candidate_profile_id));
 
     const scored = decorated
       .filter((m) => !exclude.has(m.candidate_profile_id))
@@ -739,9 +754,7 @@ export const resurfaceForPosition = createServerFn({ method: "GET" })
         const skills = m.skills_snapshot.map(normalizeSkill).filter(Boolean);
         const overlap = skills.filter((s) => reqSet.has(s));
         const overlap_count = overlap.length;
-        const match_score = reqSet.size
-          ? Math.round((overlap_count / reqSet.size) * 100)
-          : 0;
+        const match_score = reqSet.size ? Math.round((overlap_count / reqSet.size) * 100) : 0;
         const seniorityBoost =
           m.seniority_snapshot &&
           (position as AnyRow).seniority &&

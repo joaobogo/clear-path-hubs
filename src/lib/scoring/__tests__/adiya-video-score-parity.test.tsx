@@ -253,7 +253,7 @@ describe("the surfaces read through the shared helpers", () => {
     const src = read("src/lib/talent-memory.functions.ts");
     expect(src).toMatch(/approved_score_run_id, intro_video_url, processing_state/);
     expect(src).toMatch(
-      /scoreVoidedByUnreadableCv\(match as AnyRow\)\s*\?\s*null\s*:\s*publishedScore\(withVideoIntroBonus\(/,
+      /scoreVoidedByUnreadableCv\(match as AnyRow\)\s*\?\s*null\s*:\s*publishedScore\(\s*withVideoIntroBonus\(/,
     );
     expect(src).not.toMatch(/score_snapshot: \(run as AnyRow\)\?\.final_score/);
   });

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { poolCardLabels } from "@/lib/talent/active-stage";
 import { Award, Clock, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UnicornMarker } from "@/components/unicorn-marker";
@@ -17,7 +18,9 @@ export function EmptyState({
     <div className="mx-auto max-w-md rounded-xl border bg-card p-8 text-center">
       <Award className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
       <h2 className="mt-3 font-medium">
-        {archivedCount > 0 ? "Nothing kept for future roles" : "No previously shortlisted candidates yet"}
+        {archivedCount > 0
+          ? "Nothing kept for future roles"
+          : "No previously shortlisted candidates yet"}
       </h2>
       {archivedCount > 0 ? (
         <p className="mt-1 text-sm text-muted-foreground">
@@ -32,23 +35,21 @@ export function EmptyState({
         </p>
       ) : null}
       <p className="mt-1 text-sm text-muted-foreground">
-        Tag strong candidates who weren&apos;t selected — they&apos;ll resurface
-        automatically when you open similar roles.
+        Tag strong candidates who weren&apos;t selected — they&apos;ll resurface automatically when
+        you open similar roles.
       </p>
-      <Link to="/client/candidates" className="mt-4 inline-block text-sm text-primary hover:underline">
+      <Link
+        to="/client/candidates"
+        className="mt-4 inline-block text-sm text-primary hover:underline"
+      >
         Browse candidates
       </Link>
     </div>
   );
 }
 
-export function MemoryCard({
-  memory,
-  onOpen,
-}: {
-  memory: TalentMemoryDTO;
-  onOpen: () => void;
-}) {
+export function MemoryCard({ memory, onOpen }: { memory: TalentMemoryDTO; onOpen: () => void }) {
+  const labels = poolCardLabels(memory);
   return (
     <li className="rounded-xl border bg-card p-4 shadow-sm transition hover:shadow-md">
       <button className="w-full text-left" onClick={onOpen}>
@@ -64,18 +65,26 @@ export function MemoryCard({
               </p>
             )}
           </div>
-          {memory.status === "archived" ? (
-            <Badge variant="outline" className="text-[10px]">archived</Badge>
+          {labels.badge === "archived" ? (
+            <Badge variant="outline" className="text-[10px]">
+              archived
+            </Badge>
+          ) : labels.live ? (
+            <Badge variant="outline" className="text-[10px]">
+              {labels.badge}
+            </Badge>
           ) : (
             <Badge className="border-warning/60 bg-warning/60 text-warning-strong text-[10px]">
-              Previously shortlisted
+              {labels.badge}
             </Badge>
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary" className="text-[10px]">
-            {REASON_LABELS[memory.reason_category]}
-          </Badge>
+          {labels.showReason && (
+            <Badge variant="secondary" className="text-[10px]">
+              {REASON_LABELS[memory.reason_category]}
+            </Badge>
+          )}
           {memory.role_title_snapshot && (
             <span className="text-[11px] text-muted-foreground">
               from <span className="font-medium">{memory.role_title_snapshot}</span>
@@ -85,7 +94,9 @@ export function MemoryCard({
         {memory.skills_snapshot.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {memory.skills_snapshot.slice(0, 5).map((s) => (
-              <Badge key={s} variant="outline" className="text-[10px] font-normal">{s}</Badge>
+              <Badge key={s} variant="outline" className="text-[10px] font-normal">
+                {s}
+              </Badge>
             ))}
             {memory.skills_snapshot.length > 5 && (
               <span className="text-[10px] text-muted-foreground">
@@ -101,7 +112,7 @@ export function MemoryCard({
           </span>
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            {formatDate((memory.tagged_at))}
+            {formatDate(memory.tagged_at)}
           </span>
         </div>
       </button>

@@ -1,18 +1,12 @@
 import { invalidateTalentMemory } from "@/lib/talent-memory/invalidate";
+import { poolCardLabels } from "@/lib/talent/active-stage";
 import { clientStageLabel } from "@/lib/client-stage-labels";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
-import {
-  Archive,
-  ArchiveRestore,
-  Award,
-  History,
-  RotateCw,
-  Trash2,
-} from "lucide-react";
+import { Archive, ArchiveRestore, Award, History, RotateCw, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,8 +66,7 @@ export function MemorySheet({
   });
 
   const update = useMutation({
-    mutationFn: (patch: Parameters<typeof updateFn>[0]["data"]) =>
-      updateFn({ data: patch }),
+    mutationFn: (patch: Parameters<typeof updateFn>[0]["data"]) => updateFn({ data: patch }),
     onSuccess: () => {
       toast.success("Updated");
       invalidateTalentMemory(qc);
@@ -101,7 +94,7 @@ export function MemorySheet({
       toast.success("Re-engagement logged");
       invalidateTalentMemory(qc);
     },
-  
+
     // Failure must be visible: a silent rejection reads as success.
     onError: (e: unknown) =>
       toastError(e, { fallback: "We couldn't reengage. Nothing was saved — please try again." }),
@@ -124,7 +117,9 @@ export function MemorySheet({
             />
           </div>
         ) : !m ? (
-          <div className="p-4"><WorkspaceRowsSkeleton rows={3} /></div>
+          <div className="p-4">
+            <WorkspaceRowsSkeleton rows={3} />
+          </div>
         ) : (
           <>
             <SheetHeader>
@@ -142,10 +137,14 @@ export function MemorySheet({
 
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Why they were passed
+                  {poolCardLabels(m).live ? "Status" : "Why they were passed"}
                 </h3>
                 <div className="mt-2 rounded-md border bg-muted/30 p-3">
-                  <p className="font-medium">{REASON_LABELS[m.reason_category]}</p>
+                  <p className="font-medium">
+                    {poolCardLabels(m).showReason
+                      ? REASON_LABELS[m.reason_category]
+                      : poolCardLabels(m).badge}
+                  </p>
                   {m.role_title_snapshot && (
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       From role {m.role_title_snapshot}
@@ -165,32 +164,27 @@ export function MemorySheet({
                   Consent &amp; ownership
                 </h3>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {(["granted", "pending", "declined", "withdrawn"] as SilverConsent[]).map(
-                    (c) => (
-                      <button
-                        key={c}
-                        disabled={readOnly || update.isPending}
-                        onClick={() =>
-                          update.mutate({ orgId, id: m.id, consent_status: c })
-                        }
-                        className={`rounded-full border px-3 py-1 text-xs capitalize ${
-                          m.consent_status === c
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ),
-                  )}
+                  {(["granted", "pending", "declined", "withdrawn"] as SilverConsent[]).map((c) => (
+                    <button
+                      key={c}
+                      disabled={readOnly || update.isPending}
+                      onClick={() => update.mutate({ orgId, id: m.id, consent_status: c })}
+                      className={`rounded-full border px-3 py-1 text-xs capitalize ${
+                        m.consent_status === c
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Owner:{" "}
                   <span className="font-medium text-foreground">
                     {m.owner_name ?? "Unassigned"}
                   </span>{" "}
-                  · Tagged by {m.tagged_by_name ?? "team"} on{" "}
-                  {formatDate((m.tagged_at))}
+                  · Tagged by {m.tagged_by_name ?? "team"} on {formatDate(m.tagged_at)}
                 </p>
               </section>
 
@@ -223,8 +217,7 @@ export function MemorySheet({
                         <div>
                           <p className="font-medium">{h.position_title}</p>
                           <p className="text-muted-foreground">
-                            {clientStageLabel(h.stage)} ·{" "}
-                            {formatDate((h.updated_at))}
+                            {clientStageLabel(h.stage)} · {formatDate(h.updated_at)}
                           </p>
                         </div>
                         <Link
@@ -250,9 +243,7 @@ export function MemorySheet({
                   ) : (
                     events.map((e) => (
                       <li key={e.id} className="text-xs">
-                        <p className="font-medium capitalize">
-                          {formatEnumLabel(e.event_type)}
-                        </p>
+                        <p className="font-medium capitalize">{formatEnumLabel(e.event_type)}</p>
                         <p className="text-muted-foreground">
                           {formatDateTime(e.created_at)}
                           {e.actor_name && <> · {e.actor_name}</>}
@@ -278,9 +269,7 @@ export function MemorySheet({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        update.mutate({ orgId, id: m.id, status: "archived" })
-                      }
+                      onClick={() => update.mutate({ orgId, id: m.id, status: "archived" })}
                       disabled={readOnly || update.isPending}
                     >
                       <Archive className="mr-1 h-3.5 w-3.5" />
@@ -313,10 +302,12 @@ export function MemorySheet({
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Remove this candidate from your talent pool?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                          Remove this candidate from your talent pool?
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
-                          This erases the reason they were kept, any notes, and their timeline.
-                          It cannot be undone. To keep the record but hide it, use Archive instead.
+                          This erases the reason they were kept, any notes, and their timeline. It
+                          cannot be undone. To keep the record but hide it, use Archive instead.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
