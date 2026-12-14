@@ -8,7 +8,10 @@
  * kept alongside the real forms.
  */
 import { formatCalendarDate } from "@/lib/calendar-date";
-import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
+import {
+  makeRouteErrorComponent,
+  makeRouteNotFoundComponent,
+} from "@/components/workspace/route-states";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,11 +36,7 @@ import { parseSeatUpgradeSearch, type SeatUpgradeSearch } from "@/lib/seat-upgra
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Briefcase, CalendarClock, CheckCircle2, ChevronDown, Users } from "lucide-react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,7 +48,6 @@ export const ACCOUNT_TABS = [
   { key: "plan", label: "Plan & billing" },
   { key: "notifications", label: "Notifications" },
 ] as const;
-
 
 export type AccountTab = (typeof ACCOUNT_TABS)[number]["key"];
 
@@ -86,10 +84,7 @@ export const Route = createFileRoute("/_authenticated/client/account")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  errorComponent: makeRouteErrorComponent(
-    "client",
-    "src/routes/_authenticated/client.account.tsx",
-  ),
+  errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.account.tsx"),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   component: AccountPage,
 });
@@ -148,14 +143,7 @@ function AccountPage() {
         <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">
           {ctx?.active?.name ?? "Your account"}
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Workspace details, workspace access, plan and billing, and notifications —
-          all in one place.
-        </p>
-
-
       </header>
-
 
       {tab === "workspace" && (
         <div className="space-y-8">
@@ -164,11 +152,7 @@ function AccountPage() {
 
           {/* Everything else is reachable within one click, keeping the first
               viewport focused on the KPIs and under the density cap. */}
-          <Collapsible
-            className="space-y-8"
-            open={workspaceOpen}
-            onOpenChange={setWorkspaceOpen}
-          >
+          <Collapsible className="space-y-8" open={workspaceOpen} onOpenChange={setWorkspaceOpen}>
             <CollapsibleTrigger asChild>
               <button
                 type="button"
@@ -195,7 +179,6 @@ function AccountPage() {
       {tab === "team" && <TeamTab />}
       {tab === "plan" && <PlanTab />}
       {tab === "notifications" && <NotificationsTab />}
-
     </div>
   );
 }
@@ -287,7 +270,6 @@ export function WorkspaceKpiTiles({ orgId }: { orgId: string }) {
           note={`${Math.max(0, data.subscription.days_to_renewal ?? 0)} days away`}
         />
       ) : null}
-
     </section>
   );
 }
@@ -318,7 +300,7 @@ export function WorkspaceRolesAndStarts({ orgId }: { orgId: string }) {
   // Same shared rule as the Account tile and the Roles page: drafts, archived
   // roles and test records are not part of the client's account.
   const roles = useMemo(
-    () => selectClientRoles(((positions.data as AnyRow[]) ?? [])),
+    () => selectClientRoles((positions.data as AnyRow[]) ?? []),
     [positions.data],
   );
   // The panel prints the reader's figures; the rows below are only the detail.

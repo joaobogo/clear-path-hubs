@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { clientStageLabel } from "@/lib/client-stage-labels";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { formatDate } from "@/lib/format/datetime";
+import { InfoTip } from "@/components/client/info-tip";
 import { getEvidenceCounts } from "@/lib/client/evidence-counts";
 
 export function BackLink() {
@@ -280,7 +281,7 @@ export function ContactBlock({
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-md border border-dashed px-2.5 py-1.5 text-xs text-muted-foreground">
             <LockIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            Contact details and CV are released as soon as a candidate is published.
+            Contact and CV on publish
           </span>
         )}
       </div>
@@ -308,8 +309,9 @@ export function SectionCard({
           <h2 id={`sec-${title}`} className="flex items-center gap-2 text-sm font-semibold">
             {icon}
             {title}
+            {/* The explanation sits behind the label (fix brief B4). */}
+            {description && <InfoTip text={description} label={`About ${title}`} />}
           </h2>
-          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
       </header>

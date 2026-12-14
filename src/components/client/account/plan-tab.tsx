@@ -3,6 +3,7 @@
  * Prices come from the catalogue, which mirrors the public pricing page —
  * there is no second set of numbers anywhere.
  */
+import { InfoTip } from "@/components/client/info-tip";
 import { useState } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 import {
@@ -27,8 +28,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { Button } from "@/components/ui/button";
 
-
-
 export function PlanTab() {
   const ctxFn = useServerFn(getClientContext);
   const orgSearch = useClientOrgSearch();
@@ -52,7 +51,6 @@ export function PlanTab() {
 
   const [requested, setRequested] = useState<string | null>(null);
 
-
   // Seat context arrives from a blocked invite or reactivation on the team tab,
   // so the numbers behind the prompt are the same numbers shown here.
   const search = useSearch({ from: "/_authenticated/client/account" });
@@ -65,18 +63,16 @@ export function PlanTab() {
   const showSeatContext = hasSeatContext(seatCtx);
   const shortfall = seatShortfall(seatCtx);
 
-
-
-
-
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Plan and pricing</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          What you're on, what it covers, and what else we offer. Every price here is the price on
-          our public pricing page. {TURNAROUND_LABEL} applies to every plan.
-        </p>
+        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+          Plan and pricing
+          <InfoTip
+            label="About plan and pricing"
+            text={`Every price here is the price on our public pricing page. ${TURNAROUND_LABEL} applies to every plan.`}
+          />
+        </h1>
       </div>
 
       {showSeatContext && (
@@ -94,14 +90,15 @@ export function PlanTab() {
             Your plan below shows the seats it includes. Cancelling a pending invitation frees a
             seat without changing plan.
           </p>
-
         </div>
       )}
 
-
-
       {ctxState.isError ? (
-        <QueryErrorCard error={ctxState.error} onRetry={ctxState.retry} retrying={ctxState.retrying} />
+        <QueryErrorCard
+          error={ctxState.error}
+          onRetry={ctxState.retry}
+          retrying={ctxState.retrying}
+        />
       ) : isLoading || !orgId ? (
         <SkeletonRows />
       ) : !canSeeBilling ? (

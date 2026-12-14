@@ -5,6 +5,7 @@ import type { ServiceExpectations } from "@/lib/client-service-expectations";
 import { PLAN_BEING_SET_UP } from "@/lib/client-service-expectations";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/client/info-tip";
 
 /**
  * The table a client can point to when a delay feels like a failure: what we
@@ -45,9 +46,7 @@ export function ServiceExpectationsTable({ orgId }: { orgId: string }) {
         className="rounded-xl border bg-card p-4"
       >
         <h2 className="text-base font-semibold">Service commitments</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          We could not load your commitments.
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">We could not load your commitments.</p>
         <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
           Retry
         </Button>
@@ -72,7 +71,10 @@ export function ServiceExpectationsTable({ orgId }: { orgId: string }) {
   return (
     <section aria-label="Service commitments" className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">Service commitments</h2>
+        <h2 className="flex items-center gap-1.5 text-base font-semibold">
+          Service commitments
+          <InfoTip text={expectations.footnote} label="About service commitments" />
+        </h2>
         {expectations.planLabel ? (
           <span className="text-xs text-muted-foreground">
             {expectations.planLabel}
@@ -105,7 +107,9 @@ export function ServiceExpectationsTable({ orgId }: { orgId: string }) {
                 <th scope="row" data-label="Commitment" className="py-3 pr-4 text-left font-medium">
                   {row.commitment}
                 </th>
-                <td data-label="Your plan" className="py-3 pr-4 text-muted-foreground">{row.promised}</td>
+                <td data-label="Your plan" className="py-3 pr-4 text-muted-foreground">
+                  {row.promised}
+                </td>
                 <td data-label="Performance" className="py-3">
                   {row.performance ? (
                     <>
@@ -123,8 +127,6 @@ export function ServiceExpectationsTable({ orgId }: { orgId: string }) {
           </tbody>
         </table>
       </div>
-
-      <p className="mt-4 text-xs text-muted-foreground">{expectations.footnote}</p>
     </section>
   );
 }

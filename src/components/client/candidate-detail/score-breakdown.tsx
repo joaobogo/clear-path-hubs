@@ -24,6 +24,7 @@ import { SectionCard } from "./shared";
 import { RequirementRowView } from "./evidence";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetime";
 import { requirementBasis, formatBasis } from "@/lib/scoring/score-composition";
+import { InfoTip } from "@/components/client/info-tip";
 
 function CountChip({
   label,
@@ -92,6 +93,9 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
   const videoBonusPts = c.videoBonusPts ?? 0;
   const totalPts = c.grandTotalPts ?? c.totalPts + videoBonusPts;
 
+  const listMismatch = lines.some(
+    (k) => (k.key === "must_have" || k.key === "preferred") && k.listBasis,
+  );
   return (
     <div className="mt-4 rounded-lg border p-3">
       <h3 className="text-sm font-semibold">How the number is made up</h3>
@@ -165,16 +169,13 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
           </tbody>
         </table>
       </TooltipProvider>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t pt-2 text-sm font-medium">
-        <span>Total</span>
-        <span className="tabular-nums">{totalPts} points</span>
-      </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        {/* The old sentence promised the percentages were counts of the rows
+      {/* The figures disagree: say so in the open. Otherwise the explanation
+          is a tooltip on the total (fix brief B4). */}
+      {/* The old sentence promised the percentages were counts of the rows
             below even when the display-side evidence check had re-graded rows
             and the stored share no longer matched (66.7% above 2+2-of-6 rows,
             audit S-18). Claim row provenance only when it is true. */}
-        {/* The previous wording explained a disagreement by saying the
+      {/* The previous wording explained a disagreement by saying the
             assessment had "settled a requirement the list still shows as
             pending confirmation". There is no such status: a requirement is
             met, partly met, not evidenced, contradicted or not applicable. So
@@ -182,11 +183,23 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
             Filipe Rocha beside a list reading "Not evidenced" and a panel
             saying the same requirement held the score down (audit #8, TF8-06).
             Where the two figures disagree, say that they disagree. */}
-        {lines.some((k) => (k.key === "must_have" || k.key === "preferred") && k.listBasis)
-          ? "The percentages above come from the assessment that produced this score. They do not match the evidence list below, shown beside each one. Where the two differ, the list is what we can show you a quote for."
-          : "Percentages are weighted counts of the requirements listed below: a fully evidenced requirement scores one point, a partly evidenced one half."}
-        {` The parts add up to ${totalPts}, the score shown above.`}
-      </p>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t pt-2 text-sm font-medium">
+        <span className="flex items-center gap-1">
+          Total
+          {!listMismatch && (
+            <InfoTip
+              label="How the total is made"
+              text={`Percentages are weighted counts of the requirements listed below: a fully evidenced requirement scores one point, a partly evidenced one half. The parts add up to ${totalPts}, the score shown above.`}
+            />
+          )}
+        </span>
+        <span className="tabular-nums">{totalPts} points</span>
+      </div>
+      {listMismatch && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {`The percentages above come from the assessment that produced this score. They do not match the evidence list below, shown beside each one. Where the two differ, the list is what we can show you a quote for. The parts add up to ${totalPts}, the score shown above.`}
+        </p>
+      )}
     </div>
   );
 }
@@ -370,10 +383,12 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
         </div>
       )}
 
-      <p className="mt-4 text-[11px] text-muted-foreground">
-        Figures above are counts of quoted evidence from the background review. Re-scoring adds a
-        new result; the old one is kept.
-      </p>
+      <div className="mt-3 flex justify-end">
+        <InfoTip
+          label="About these figures"
+          text="Figures above are counts of quoted evidence from the background review. Re-scoring adds a new result; the old one is kept."
+        />
+      </div>
     </SectionCard>
   );
 });

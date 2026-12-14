@@ -36,14 +36,12 @@ export const InterviewGuide = memo(function InterviewGuide({
     // No "look for in every answer" preamble: the checkboxes it mirrored
     // have been removed, and copied text that does not match the screen is
     // its own small betrayal.
-    const text =
-      guide
-        .map(
-          (q) =>
-            `• ${q.question}\n  Why: ${q.why}` +
-            (q.followUp ? `\n  Follow-up: ${q.followUp}` : ""),
-        )
-        .join("\n\n");
+    const text = guide
+      .map(
+        (q) =>
+          `• ${q.question}\n  Why: ${q.why}` + (q.followUp ? `\n  Follow-up: ${q.followUp}` : ""),
+      )
+      .join("\n\n");
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       toast.success("Interview guide copied");
@@ -79,7 +77,6 @@ export const InterviewGuide = memo(function InterviewGuide({
       }
     >
       <div className="space-y-4">
-
         {Object.entries(groups).map(([group, qs]) => (
           <div key={group}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -92,17 +89,14 @@ export const InterviewGuide = memo(function InterviewGuide({
                     {/* A literal space as well as the margin: copied text and
                         screen readers read "1.Tell me about…" without it
                         (audit #6, A6-13). */}
-                    <span className="mr-2 text-muted-foreground">{i + 1}.</span>{" "}
-                    {q.question}
+                    <span className="mr-2 text-muted-foreground">{i + 1}.</span> {q.question}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground/70">Why: </span>
                     {q.why}
                   </p>
                   {q.followUp && (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Follow-up: {q.followUp}
-                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground">Follow-up: {q.followUp}</p>
                   )}
                 </li>
               ))}
@@ -158,7 +152,10 @@ export const SkillsAndEducation = memo(function SkillsAndEducation({
   if (!hasAny) return null;
 
   return (
-    <SectionCard title="Skills, education, and languages" icon={<GraduationCap className="h-4 w-4" />}>
+    <SectionCard
+      title="Skills, education, and languages"
+      icon={<GraduationCap className="h-4 w-4" />}
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         {candidate.skills.length > 0 && (
           <div>
@@ -267,7 +264,6 @@ export const ProfilePanel = memo(function ProfilePanel({
   );
 });
 
-
 export const LinksPanel = memo(function LinksPanel({
   candidate,
 }: {
@@ -309,16 +305,8 @@ export const LinksPanel = memo(function LinksPanel({
           </li>
         ))}
         {!candidate.contact_released && (
-          <li className="pt-1 text-xs text-muted-foreground">
-            Contact details and CV are released as soon as a candidate is
-            published to you.
-          </li>
+          <li className="pt-1 text-xs text-muted-foreground">Contact and CV on publish</li>
         )}
-
-
-
-
-
       </ul>
     </div>
   );
@@ -335,10 +323,7 @@ export const AvailabilityPanel = memo(function AvailabilityPanel({
   if (!av && !tz) return null;
 
   return (
-    <SectionCard
-      title="Availability"
-      icon={<CalendarClock className="h-4 w-4" />}
-    >
+    <SectionCard title="Availability" icon={<CalendarClock className="h-4 w-4" />}>
       <div className="rounded-md border bg-background/40 p-3">
         <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           Availability
@@ -349,4 +334,3 @@ export const AvailabilityPanel = memo(function AvailabilityPanel({
     </SectionCard>
   );
 });
-
