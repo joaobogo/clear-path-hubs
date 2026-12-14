@@ -296,3 +296,20 @@
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
+
+/* One card style in the client workspace (fix brief B3): 1px border, 12px
+   radius, no shadow — the website's example cards. Colour and padding stay
+   with each card. Menus and dialogs render outside <main> and keep theirs. */
+[data-workspace-role="client"]
+  main
+  :is([data-slot="card"], .ws-surface, .rounded-xl.border, .rounded-2xl.border) {
+  border-radius: 12px;
+}
+[data-workspace-role="client"]
+  main
+  :is([data-slot="card"], .ws-surface, .border.shadow, .border.shadow-sm, .border.shadow-md) {
+  box-shadow: none;
+}
+[data-workspace-role="client"] main .ws-interactive:hover {
+  box-shadow: none;
+}

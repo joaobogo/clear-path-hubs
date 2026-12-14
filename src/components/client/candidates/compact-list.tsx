@@ -22,7 +22,6 @@ function candidateHeadline(c: ClientCandidateDTO): string {
   });
 }
 
-
 /**
  * Decision-first list for the client candidates page.
  *
@@ -72,87 +71,92 @@ export function CompactList({
   }
 
   return (
-    <div className="min-w-0 max-w-full overflow-hidden rounded-xl border bg-card mb-16">
-        {/* taas-stack-table: rows stack into labelled blocks below 640px. */}
-        <table className="taas-stack-table w-full text-sm">
-          <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th className="w-10 py-2 px-3"></th>
-              <th className="text-left py-2 px-3">Candidate</th>
-              <th className="text-left py-2 px-3">Fit</th>
-              <th className="text-left py-2 px-3">Stage</th>
-              <th className="text-right py-2 px-3">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((c) => (
-              <tr key={c.match_id} className="hover:bg-muted/20">
-                <td data-label="Compare" className="py-3 px-3 align-middle">
-                  <input
-                    type="checkbox"
-                    checked={compareIds.includes(c.match_id)}
-                    disabled={compareIds.length >= 4 && !compareIds.includes(c.match_id)}
-                    onChange={() => onToggleCompare(c.match_id)}
-                    aria-label={`Compare ${c.candidate.display_name}`}
-                    className="h-4 w-4 cursor-pointer"
+    <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border bg-card mb-16">
+      {/* taas-stack-table: rows stack into labelled blocks below 640px. */}
+      {/* Fixed columns (fix brief B3): name and title take what is left; score,
+            stage and action keep their width, so nothing is cut at 968px. */}
+      <table className="taas-stack-table w-full table-fixed text-sm">
+        <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+          <tr>
+            <th className="w-11 py-2 px-3">
+              <span className="sr-only">Compare</span>
+            </th>
+            <th className="text-left py-2 px-3">Candidate</th>
+            <th className="w-[9.5rem] text-left py-2 px-3">Fit</th>
+            <th className="w-[8.5rem] text-left py-2 px-3">Stage</th>
+            <th className="w-[11rem] text-right py-2 px-3">Action</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((c) => (
+            <tr key={c.match_id} className="hover:bg-muted/20">
+              <td data-label="Compare" className="py-3 px-3 align-middle">
+                <input
+                  type="checkbox"
+                  checked={compareIds.includes(c.match_id)}
+                  disabled={compareIds.length >= 4 && !compareIds.includes(c.match_id)}
+                  onChange={() => onToggleCompare(c.match_id)}
+                  aria-label={`Compare ${c.candidate.display_name}`}
+                  className="h-5 w-5 shrink-0 cursor-pointer"
+                />
+              </td>
+              <td data-label="Candidate" className="min-w-0 py-3 px-3 align-middle">
+                <Link
+                  to="/client/candidates/$id"
+                  preload="intent"
+                  params={{ id: c.match_id }}
+                  search={orgSearch ? { org: orgSearch } : undefined}
+                  className="block truncate font-medium hover:underline"
+                >
+                  {c.candidate.display_name}
+                  <UnicornMarker unicorn={c.unicorn} className="ml-1" />
+                </Link>
+                <div className="truncate text-xs text-muted-foreground">{candidateHeadline(c)}</div>
+              </td>
+              <td data-label="Fit" className="py-3 px-3 align-middle">
+                <CandidateScoreBadge
+                  score={c.score}
+                  fitLabel={c.fit_label}
+                  evidence={c.evidence_support}
+                  unicorn={c.unicorn}
+                  cvOnly={c.cv_only}
+                  hideEvidenceChip
+                />
+                <DealbreakerWarnings warnings={c.dealbreaker_warnings} score={c.score} />
+              </td>
+              <td
+                data-label="Stage"
+                className="truncate py-3 px-3 text-muted-foreground align-middle"
+              >
+                {clientStageLabel(c.stage)}
+              </td>
+              <td data-label="Action" className="py-3 px-3 text-right align-middle">
+                {orgId ? (
+                  <CandidatePrimaryAction
+                    orgId={orgId}
+                    matchId={c.match_id}
+                    stage={c.stage}
+                    candidateName={c.candidate.display_name}
+                    fitLabel={c.fit_label}
+                    score={c.score}
+                    size="sm"
                   />
-                </td>
-                <td data-label="Candidate" className="py-3 px-3 align-middle">
+                ) : (
                   <Link
                     to="/client/candidates/$id"
                     preload="intent"
                     params={{ id: c.match_id }}
                     search={orgSearch ? { org: orgSearch } : undefined}
-                    className="font-medium hover:underline"
+                    className="inline-flex items-center rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80"
                   >
-                    {c.candidate.display_name}
-                    <UnicornMarker unicorn={c.unicorn} className="ml-1" />
+                    Review
                   </Link>
-                  <div className="text-xs text-muted-foreground truncate max-w-[200px] lg:max-w-sm">
-                    {candidateHeadline(c)}
-                  </div>
-                </td>
-                <td data-label="Fit" className="py-3 px-3 align-middle">
-                  <CandidateScoreBadge
-                    score={c.score}
-                    fitLabel={c.fit_label}
-                    evidence={c.evidence_support}
-                    unicorn={c.unicorn}
-                    cvOnly={c.cv_only}
-                    hideEvidenceChip
-                  />
-                  <DealbreakerWarnings warnings={c.dealbreaker_warnings} score={c.score} />
-                </td>
-                <td data-label="Stage" className="py-3 px-3 text-muted-foreground align-middle whitespace-nowrap">
-                  {clientStageLabel(c.stage)}
-                </td>
-                <td data-label="Action" className="py-3 px-3 text-right align-middle">
-                  {orgId ? (
-                    <CandidatePrimaryAction
-                      orgId={orgId}
-                      matchId={c.match_id}
-                      stage={c.stage}
-                      candidateName={c.candidate.display_name}
-                      fitLabel={c.fit_label}
-                      score={c.score}
-                      size="sm"
-                    />
-                  ) : (
-                    <Link
-                      to="/client/candidates/$id"
-                      preload="intent"
-                      params={{ id: c.match_id }}
-                      search={orgSearch ? { org: orgSearch } : undefined}
-                      className="inline-flex items-center rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80"
-                    >
-                      Review
-                    </Link>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

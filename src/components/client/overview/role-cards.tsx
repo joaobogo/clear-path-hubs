@@ -5,7 +5,6 @@
  */
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
 import { clientRoleStatusLabel } from "@/lib/client-role-status";
 import { laneFor } from "@/lib/client-pipeline-lane";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
@@ -81,7 +80,7 @@ export function OverviewRoleCards({
                 to="/client/positions/$id"
                 params={{ id: r.position_id }}
                 search={(prev: Record<string, unknown>) => prev}
-                className={`group flex h-full flex-col gap-3 rounded-xl border bg-card p-4 transition hover:border-primary/40 hover:shadow-sm ${
+                className={`group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 transition hover:border-primary/40 ${
                   r.at_risk ? "taas-bd-warning" : ""
                 }`}
               >
@@ -97,25 +96,39 @@ export function OverviewRoleCards({
                     aria-hidden
                   />
                 </div>
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-                  {waiting > 0 ? (
-                    <span className="rounded-full taas-bg-warning-soft px-2 py-0.5 text-xs font-semibold taas-fg-warning">
-                      {waiting} waiting on you
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Nothing waiting on you</span>
-                  )}
-                  {top ? (
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      Best
-                      <CandidateScoreBadge
-                        score={top.score}
-                        fitLabel={top.fitLabel}
-                        hideEvidenceChip
+                {/* Slim 5-step bar — the role page's "Where we are" state (B3). */}
+                {typeof r.stage_index === "number" && r.stage_count > 0 && (
+                  <div className="flex gap-1" aria-hidden>
+                    {Array.from({ length: r.stage_count as number }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1 flex-1 rounded-full ${
+                          i < r.stage_index
+                            ? "bg-muted-foreground/35"
+                            : i === r.stage_index
+                              ? r.stage_inactive
+                                ? "bg-muted-foreground/60"
+                                : "bg-[color:var(--taas-brand-primary)]"
+                              : "bg-border"
+                        }`}
                       />
+                    ))}
+                  </div>
+                )}
+                {/* One line: "6 waiting on you · best fit 100". */}
+                <p className="mt-auto text-sm text-muted-foreground">
+                  <span className={waiting > 0 ? "font-semibold text-foreground" : undefined}>
+                    {waiting > 0 ? `${waiting} waiting on you` : "Nothing waiting on you"}
+                  </span>
+                  {top ? (
+                    <span>
+                      {" · best fit "}
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {Math.round(top.score)}
+                      </span>
                     </span>
                   ) : null}
-                </div>
+                </p>
               </Link>
             </li>
           );

@@ -5,9 +5,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Users } from "lucide-react";
+import { MoreHorizontal, Users } from "lucide-react";
 import { plural } from "@/lib/format/plural";
 import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
 import { DealbreakerWarnings } from "@/components/client/dealbreaker-warning";
@@ -153,12 +154,16 @@ export function PipelineBoard({
                             score of 95 or more, never from an unreadable CV. */}
                         <UnicornMarker
                           unicorn={isUnicornMatch({
-                            score: scoreVoidedByUnreadableCv(m) ? null : publishedScore(m.score_runs),
+                            score: scoreVoidedByUnreadableCv(m)
+                              ? null
+                              : publishedScore(m.score_runs),
                             hired: m.stage === "hired",
                           })}
                         />
                       </Link>
-                      <div className="text-xs text-muted-foreground truncate">{cardHeadline(m)}</div>
+                      <div className="text-xs text-muted-foreground truncate">
+                        {cardHeadline(m)}
+                      </div>
                       {showRole && (
                         <div className="text-xs font-medium text-primary truncate mt-1">
                           {m.position?.title ?? m.positions?.title ?? "Role"}
@@ -171,34 +176,50 @@ export function PipelineBoard({
                             a number, or a unicorn, derived from a CV that
                             produced no readable text (audit #8, TF8-01). */}
                         <CandidateScoreBadge
-                          score={scoreVoidedByUnreadableCv(m) ? null : publishedScoreDisplay(m.score_runs)}
-                          fitLabel={scoreVoidedByUnreadableCv(m) ? null : (m.score_runs?.fit_label ?? null)}
+                          score={
+                            scoreVoidedByUnreadableCv(m)
+                              ? null
+                              : publishedScoreDisplay(m.score_runs)
+                          }
+                          fitLabel={
+                            scoreVoidedByUnreadableCv(m) ? null : (m.score_runs?.fit_label ?? null)
+                          }
                           unicorn={isUnicornMatch({
                             // The published number, so a human-adjusted score
                             // reads the same here as on the candidate page.
-                            score: scoreVoidedByUnreadableCv(m) ? null : publishedScore(m.score_runs),
+                            score: scoreVoidedByUnreadableCv(m)
+                              ? null
+                              : publishedScore(m.score_runs),
                             hired: m.stage === "hired",
                           })}
                           hideEvidenceChip
                         />
                       </div>
 
-                      <DealbreakerWarnings warnings={m.dealbreaker_warnings} score={publishedScoreDisplay(m.score_runs)} />
+                      <DealbreakerWarnings
+                        warnings={m.dealbreaker_warnings}
+                        score={publishedScoreDisplay(m.score_runs)}
+                      />
                       {canEdit && allowed.length > 0 && (
-                        <div className="mt-2">
+                        // A small menu, so the card is not mostly button (fix brief B3).
+                        <div className="mt-1 flex justify-end">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 w-full text-xs"
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-muted-foreground"
                                 disabled={pendingMatchId === m.id}
                                 aria-label={`Change stage for ${m.candidate_profiles?.full_name ?? "candidate"}`}
+                                title="Change stage"
                               >
-                                Change stage
+                                <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                                Move to
+                              </DropdownMenuLabel>
                               {allowed.map((to) => (
                                 <DropdownMenuItem
                                   key={to}

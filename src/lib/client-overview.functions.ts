@@ -424,6 +424,10 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         waiting_on_you: waitingByRole.get(p.id as string) ?? 0,
         // Plain-language stage, when it started, and how long it has been there.
         stage_label: progress.currentLabel,
+        // The slim bar on the role card reuses the role page's tracker state.
+        stage_index: progress.currentIndex,
+        stage_count: progress.steps.length,
+        stage_inactive: !!progress.inactive,
         stage_hint: progress.steps[progress.currentIndex]?.hint ?? "",
         stage_entered_at: progress.currentEnteredAt,
         days_in_stage: progress.daysInCurrentStage,
