@@ -684,7 +684,7 @@ export async function submitApplicationImpl(
           candidate_match_id: matchId,
           position_id: data.position_id,
           organization_id: pos.organization_id,
-          evidence: c.evidence as unknown as Json,
+          evidence: c.evidence as unknown as NonNullable<Json>,
         }));
         await supabaseAdmin
           .from("eligibility_checks")
