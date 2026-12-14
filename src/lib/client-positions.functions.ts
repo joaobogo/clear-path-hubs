@@ -38,7 +38,7 @@ import {
   type PipelineStatusInput,
 } from "@/lib/client-pipeline-language";
 import { computeRoleProgress } from "@/lib/client-role-progress";
-import { countLanes } from "@/lib/client-pipeline-lane";
+import { countLanes, laneFor } from "@/lib/client-pipeline-lane";
 import { computeClientRoleStatus } from "@/lib/client-role-status";
 import { statusesForRoleTab } from "@/lib/client-role-status-tabs";
 import { computeRoleRisk } from "@/lib/client-role-risk";
@@ -169,6 +169,9 @@ export const getClientPositions = createServerFn({ method: "GET" })
         ...p,
 
         kpis: { ...kpi, waiting_on_you: roleWaiting.length },
+        // Best published score among candidates still in play, the same figure
+        // the Overview role card shows ("best fit 100").
+        best_score: bestPublishedScore(posRows),
         // Single shared mapping — the same role never shows two statuses.
         client_status: computeClientRoleStatus({
           status: String(p.status),
@@ -788,3 +791,14 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
     });
     return { ok: true as const, trace_id };
   });
+
+/** Highest published score (video folded in) among candidates not declined. */
+function bestPublishedScore(rows: readonly KpiRow[]): number | null {
+  let best: number | null = null;
+  for (const r of rows) {
+    if (r.approved_score == null) continue;
+    if (laneFor(r as never) === "not_moving_forward") continue;
+    if (best == null || r.approved_score > best) best = r.approved_score;
+  }
+  return best;
+}

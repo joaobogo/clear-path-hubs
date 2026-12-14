@@ -12,6 +12,8 @@ export type LoomProbe = {
   /** Recording length in seconds when Loom reports it. */
   duration_seconds: number | null;
   title: string | null;
+  /** Poster image Loom reports for the recording. */
+  thumbnail_url: string | null;
 };
 
 export async function probeLoomVideo(shareUrl: string): Promise<LoomProbe> {
@@ -21,18 +23,21 @@ export async function probeLoomVideo(shareUrl: string): Promise<LoomProbe> {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(6000),
     });
-    if (!res.ok) return { ok: false, duration_seconds: null, title: null };
+    if (!res.ok) return { ok: false, duration_seconds: null, title: null, thumbnail_url: null };
     const body = (await res.json()) as Record<string, unknown>;
     const raw = Number(body["duration"]);
     const title = typeof body["title"] === "string" ? (body["title"] as string) : null;
+    const thumb = body["thumbnail_url"];
     return {
       ok: true,
       duration_seconds: Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null,
       title,
+      thumbnail_url:
+        typeof thumb === "string" && /^https:\/\//.test(thumb) ? (thumb as string) : null,
     };
   } catch {
     // A network failure is not proof the video is gone, so treat it as live and
     // let the player itself be the judge.
-    return { ok: true, duration_seconds: null, title: null };
+    return { ok: true, duration_seconds: null, title: null, thumbnail_url: null };
   }
 }

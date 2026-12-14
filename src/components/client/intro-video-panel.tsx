@@ -7,6 +7,8 @@
  * without leaving the profile. A link that no longer resolves degrades to one
  * plain line and leaves the rest of the page untouched.
  */
+import { useState } from "react";
+import { Play } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveIntroVideo } from "@/lib/candidate-video.functions";
@@ -23,6 +25,17 @@ export function formatVideoLength(seconds: number | null | undefined): string | 
   return `${mins} min ${secs} sec`;
 }
 
+/** Start playback on the click that mounted the player. */
+function withAutoplay(embedUrl: string): string {
+  try {
+    const u = new URL(embedUrl);
+    if (u.hostname.endsWith("loom.com")) u.searchParams.set("autoplay", "1");
+    return u.toString();
+  } catch {
+    return embedUrl;
+  }
+}
+
 export function IntroVideoPanel({
   matchId,
   video,
@@ -35,6 +48,7 @@ export function IntroVideoPanel({
   className?: string;
 }) {
   const resolve = useServerFn(resolveIntroVideo);
+  const [playing, setPlaying] = useState(false);
   const probe = useQuery({
     queryKey: ["intro-video", matchId],
     queryFn: () => resolve({ data: { match_id: matchId } }),
@@ -47,7 +61,11 @@ export function IntroVideoPanel({
   const dead = probe.data && probe.data.available === false;
   if (dead) {
     return (
-      <p className={className ? `${className} text-sm text-muted-foreground` : "text-sm text-muted-foreground"}>
+      <p
+        className={
+          className ? `${className} text-sm text-muted-foreground` : "text-sm text-muted-foreground"
+        }
+      >
         This candidate&apos;s video introduction is no longer available.
       </p>
     );
@@ -78,23 +96,38 @@ export function IntroVideoPanel({
       <link rel="preconnect" href="https://cdn.loom.com" crossOrigin="" />
       <link rel="dns-prefetch" href="https://www.loom.com" />
       <link rel="dns-prefetch" href="https://drive.google.com" />
-      <div className="relative mt-3 aspect-video w-full bg-muted">
+      {/* The player loads underneath a poster and play button; a click starts
+          it. An embedded player that never painted left a large black box with
+          no control at all (audit 14 Dec, M13). */}
+      <div className="relative mt-3 aspect-video w-full bg-[color:var(--brand-navy)]">
         <iframe
-          src={video.embed_url}
+          src={playing ? withAutoplay(video.embed_url) : video.embed_url}
           title={`Video introduction from ${candidateName}`}
-          allow="fullscreen; picture-in-picture"
+          allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
-          // Eager, not lazy. This panel only renders when a candidate HAS an
-          // introduction, and it is one of the first things a client wants to
-          // watch — deferring it until it scrolls into view meant waiting for
-          // the player at the exact moment of clicking.
           loading="eager"
-          // The player is the point of this panel, so it gets priority over
-          // the images further down the page.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          {...({ fetchpriority: "high" } as any)}
           className="absolute inset-0 h-full w-full border-0"
         />
+        {!playing && (
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            className="group absolute inset-0 flex h-full w-full items-center justify-center bg-[color:var(--brand-navy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`Play the video introduction from ${candidateName}`}
+          >
+            {probe.data?.thumbnail_url ? (
+              <img
+                src={probe.data.thumbnail_url}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                decoding="async"
+              />
+            ) : null}
+            <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-[color:var(--brand-navy)] shadow-lg transition group-hover:scale-105">
+              <Play className="ml-1 h-7 w-7" aria-hidden />
+            </span>
+          </button>
+        )}
       </div>
       {/* The host's own page, for a reader whose browser blocks the embedded
           player (a Drive file only plays in-page when shared by link). */}

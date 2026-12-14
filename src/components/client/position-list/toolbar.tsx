@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { useHydrated } from "@/hooks/use-hydrated";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -9,7 +8,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
 import { Search, AlertCircle } from "lucide-react";
 import { SavedViewsBar } from "@/components/workspace/saved-views-bar";
 import type { Row } from "@/components/client/position-list/position-cards";
@@ -62,9 +60,7 @@ export function ActionRequiredBanner({ actionItems }: { actionItems: Row[] }) {
       <div className="flex items-center gap-2 mb-3">
         <AlertCircle className="h-4 w-4 taas-fg-warning " />
         <h2 className="text-sm font-semibold">Action required</h2>
-        <span className="text-xs text-muted-foreground">
-          {plural(actionItems.length, "role")}
-        </span>
+        <span className="text-xs text-muted-foreground">{plural(actionItems.length, "role")}</span>
       </div>
       <ul className="space-y-2">
         {actionItems.slice(0, 5).map((p) => (
@@ -74,9 +70,7 @@ export function ActionRequiredBanner({ actionItems }: { actionItems: Row[] }) {
           >
             <div className="min-w-0">
               <div className="font-medium truncate">{p.title}</div>
-              <div className="text-xs text-muted-foreground">
-                {p.action_required}
-              </div>
+              <div className="text-xs text-muted-foreground">{p.action_required}</div>
             </div>
             <ActionLink row={p} />
           </li>
@@ -85,7 +79,6 @@ export function ActionRequiredBanner({ actionItems }: { actionItems: Row[] }) {
     </section>
   );
 }
-
 
 export function StatusTabs({
   status,
@@ -111,9 +104,7 @@ export function StatusTabs({
         >
           {t.label}
           {counts ? (
-            <span className="ml-1.5 text-xs text-muted-foreground">
-              ({counts[t.key] ?? 0})
-            </span>
+            <span className="ml-1.5 text-xs text-muted-foreground">({counts[t.key] ?? 0})</span>
           ) : null}
         </button>
       ))}
@@ -150,22 +141,9 @@ export function FilterBar({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   navigate: (opts: any) => void;
 }) {
-  const hydrated = useHydrated();
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      {/* Disabled until the click handlers are live, so the first click never falls through. */}
-      {hydrated ? (
-        <Button asChild size="sm">
-          {/* Signed in, so the role is created inside this workspace — never the public signup wizard. */}
-          <Link to="/client/positions/new" search={(prev: any) => ({ ...prev })}>
-            New role
-          </Link>
-        </Button>
-      ) : (
-        <Button size="sm" disabled>
-          New role
-        </Button>
-      )}
+      {/* "New role" lives once, in the top bar (audit 14 Dec, M11). */}
       <SavedViewsBar
         surface="client_positions"
         organizationId={orgId ?? undefined}
@@ -188,10 +166,7 @@ export function FilterBar({
           aria-label="Search roles"
         />
       </div>
-      <Select
-        value={location}
-        onValueChange={(v) => setSearch({ location: v })}
-      >
+      <Select value={location} onValueChange={(v) => setSearch({ location: v })}>
         <SelectTrigger className="w-[160px]" aria-label="Filter by location">
           <SelectValue placeholder="Location" />
         </SelectTrigger>

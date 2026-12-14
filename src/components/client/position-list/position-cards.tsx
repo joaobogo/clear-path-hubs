@@ -1,14 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
-import { Clock } from "lucide-react";
-import { RoleProgressTracker } from "@/components/client/role-progress-tracker";
+import { InfoTip } from "@/components/client/info-tip";
 import type { RoleProgress } from "@/lib/client-role-progress";
 import { SurfaceState } from "@/components/ds/surface-state";
 import { resolveNoRolesState } from "@/lib/empty-states/empty-state-catalogue";
-import {
-  clientRoleStatusLabel,
-  type ClientRoleStatus,
-} from "@/lib/client-role-status";
+import { clientRoleStatusLabel, type ClientRoleStatus } from "@/lib/client-role-status";
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
 
 export type Row = {
@@ -29,7 +25,11 @@ export type Row = {
     offers: number;
     hires: number;
     active_positions: number;
+    /** Shared waiting-on-you figure (client/waiting-on-you.ts). */
+    waiting_on_you?: number;
   };
+  /** Best published score among candidates still in play. */
+  best_score?: number | null;
   pipeline_line: string | null;
   progress: RoleProgress | null;
   client_status: ClientRoleStatus | null;
@@ -80,14 +80,14 @@ export function PortfolioSnapshot({
     },
   ];
 
-  const tiles = simplified 
-    ? allTiles.filter(t => ["Active", "Hires"].includes(t.label))
+  const tiles = simplified
+    ? allTiles.filter((t) => ["Active", "Hires"].includes(t.label))
     : allTiles;
 
   return (
     <section
       aria-label="Portfolio snapshot"
-      className={`mb-6 grid grid-cols-2 gap-2 ${simplified ? 'sm:grid-cols-2 lg:grid-cols-2 max-w-sm' : 'sm:grid-cols-3 lg:grid-cols-6'}`}
+      className={`mb-6 grid grid-cols-2 gap-2 ${simplified ? "sm:grid-cols-2 lg:grid-cols-2 max-w-sm" : "sm:grid-cols-3 lg:grid-cols-6"}`}
     >
       {tiles.map((t) => {
         const inner = (
@@ -101,7 +101,11 @@ export function PortfolioSnapshot({
           </div>
         );
         return t.href ? (
-          <Link key={t.label} to={t.href} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl">
+          <Link
+            key={t.label}
+            to={t.href}
+            className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+          >
             {inner}
           </Link>
         ) : (
@@ -112,169 +116,93 @@ export function PortfolioSnapshot({
   );
 }
 
+/**
+ * One card per role, the same shape as the Overview role card: title, status,
+ * a slim five-step bar and one line ("6 waiting on you · best fit 100"). The
+ * long pipeline sentence and stage dates sit behind the (i) (audit 14 Dec, M10).
+ */
 export function PositionCard({ p }: { p: Row }) {
-  const progress = p.pipeline_line ?? progressSummary(p);
-  const total =
-    p.kpis.delivered +
-    p.kpis.shortlisted +
-    p.kpis.interviewing +
-    p.kpis.hires;
-  const segments = [
-    { key: "delivered", label: "Candidates", value: p.kpis.delivered, className: "taas-bg-info-soft" },
-    { key: "shortlisted", label: "Shortlisted", value: p.kpis.shortlisted, className: "taas-bg-info-soft" },
-    { key: "interviewing", label: "Interview", value: p.kpis.interviewing, className: "taas-bg-warning-soft" },
-    { key: "hires", label: "Hires", value: p.kpis.hires, className: "taas-bg-success-soft" },
-  ];
+  const waiting = Number(p.kpis.waiting_on_you ?? 0);
+  const details = [
+    p.pipeline_line ?? progressSummary(p),
+    p.progress?.caption,
+    p.next_milestone ? `Next: ${p.next_milestone}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <Link
-      to="/client/positions/$id"
-      search={(prev: Record<string, unknown>) => prev}
-      params={{ id: p.id }}
-      className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition-all hover:border-primary hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {/* A role title is the one thing a client scans for: it wraps in full
-              rather than being cut off mid-word. */}
-          <h3 className="font-semibold text-balance break-words group-hover:text-primary">
-            {p.title}
-          </h3>
-          <div className="mt-1 text-xs text-muted-foreground truncate">
-            {[p.location, p.work_model, p.seniority].filter(Boolean).join(" · ") || "—"}
-          </div>
-        </div>
-        <Badge variant="secondary" className="shrink-0 whitespace-nowrap text-xs">
-          {clientRoleStatusLabel(p.client_status)}
-        </Badge>
-      </div>
-
-      <p className="text-sm text-foreground/80 min-h-[2.5rem]">{progress}</p>
-      <RoleProgressTracker progress={p.progress} size="sm" className="pt-1" />
-
-      <div>
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-          {total === 0 ? (
-            <div className="w-full bg-muted" />
-          ) : (
-            segments.map((s) =>
-              s.value > 0 ? (
-                <div
-                  key={s.key}
-                  className={s.className}
-                  style={{ width: `${(s.value / total) * 100}%` }}
-                  aria-label={`${s.label}: ${s.value}`}
-                  title={`${s.label}: ${s.value}`}
-                />
-              ) : null,
-            )
-          )}
-        </div>
-        <div className="mt-2 grid grid-cols-4 gap-1 text-[11px]">
-          {segments.map((s) => (
-            <div key={s.key} className="min-w-0">
-              <div className="text-muted-foreground truncate">{s.label}</div>
-              <div className="tabular-nums font-medium">{s.value}</div>
+    <li className="relative">
+      <Link
+        to="/client/positions/$id"
+        search={(prev: Record<string, unknown>) => prev}
+        params={{ id: p.id }}
+        className="group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 pr-10 transition hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {/* A role title wraps in full rather than being cut mid-word. */}
+            <h3 className="font-semibold text-balance break-words group-hover:text-primary">
+              {p.title}
+            </h3>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {p.progress?.currentLabel ?? clientRoleStatusLabel(p.client_status)}
+              {p.location ? ` · ${p.location}` : ""}
             </div>
-          ))}
+          </div>
+          <Badge variant="secondary" className="shrink-0 whitespace-nowrap text-xs">
+            {clientRoleStatusLabel(p.client_status)}
+          </Badge>
         </div>
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-        <div className="flex items-center gap-1 text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          {p.next_milestone ?? "—"}
-        </div>
-        {p.action_required && (
-          <span className="rounded-full taas-bg-warning-soft px-2 py-0.5 taas-fg-warning ">
-            {p.action_required}
-          </span>
+        {p.progress && p.progress.steps.length > 0 && (
+          <div className="flex gap-1" aria-hidden>
+            {p.progress.steps.map((step, i) => (
+              <span
+                key={step.key}
+                className={`h-1 flex-1 rounded-full ${
+                  i < p.progress!.currentIndex
+                    ? "bg-muted-foreground/35"
+                    : i === p.progress!.currentIndex
+                      ? p.progress!.inactive
+                        ? "bg-muted-foreground/60"
+                        : "bg-[color:var(--taas-brand-primary)]"
+                      : "bg-border"
+                }`}
+              />
+            ))}
+          </div>
         )}
-      </div>
-    </Link>
+        <p className="mt-auto text-sm text-muted-foreground">
+          <span className={waiting > 0 ? "font-semibold text-foreground" : undefined}>
+            {waiting > 0 ? `${waiting} waiting on you` : "Nothing waiting on you"}
+          </span>
+          {p.best_score != null ? (
+            <span>
+              {" · best fit "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {Math.round(p.best_score)}
+              </span>
+            </span>
+          ) : null}
+        </p>
+      </Link>
+      {details && (
+        <InfoTip
+          text={details}
+          label={`Details for ${p.title}`}
+          className="absolute right-3 top-5"
+        />
+      )}
+    </li>
   );
 }
 
 export function CompactList({ rows }: { rows: Row[] }) {
   return (
-    <>
-      <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 text-left">Role</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left">Location</th>
-              <th className="px-3 py-2 text-right">Candidates</th>
-              <th className="px-3 py-2 text-right">Shortlist</th>
-              <th className="px-3 py-2 text-right">Interview</th>
-              <th className="px-3 py-2 text-right">Hires</th>
-              <th className="px-3 py-2 text-left">Next</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr
-                key={p.id}
-                className="border-t hover:bg-muted/30 focus-within:bg-muted/30"
-              >
-                <td className="px-4 py-2">
-                  <Link
-                    to="/client/positions/$id"
-      search={(prev: Record<string, unknown>) => prev}
-                    params={{ id: p.id }}
-                    className="font-medium hover:underline"
-                  >
-                    {p.title}
-                  </Link>
-                  <div className="text-xs text-muted-foreground">
-                    {p.pipeline_line ?? progressSummary(p)}
-                  </div>
-                  {p.progress && (
-                    <div className="mt-1 text-[11px] text-muted-foreground">
-                      {p.progress.caption}
-                    </div>
-                  )}
-                  {p.action_required && (
-                    <div className="text-[11px] taas-fg-warning ">
-                      {p.action_required}
-                    </div>
-                  )}
-
-                </td>
-                <td className="px-3 py-2">
-                  <Badge variant="secondary" className="text-[11px]">
-                    {clientRoleStatusLabel(p.client_status)}
-                  </Badge>
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {p.location ?? "—"}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {p.kpis.delivered}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {p.kpis.shortlisted}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {p.kpis.interviewing}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {p.kpis.hires}
-                </td>
-                <td className="px-3 py-2 text-xs text-muted-foreground">
-                  {p.next_milestone ?? "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid gap-3 md:hidden">
-        {rows.map((p) => (
-          <PositionCard key={p.id} p={p} />
-        ))}
-      </div>
-    </>
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {rows.map((p) => (
+        <PositionCard key={p.id} p={p} />
+      ))}
+    </ul>
   );
 }
 
@@ -287,20 +215,20 @@ export function EmptyState({
   hasAnyRole: boolean;
   pendingSetup: number;
 }) {
-  return (
-    <SurfaceState content={resolveNoRolesState({ status, hasAnyRole, pendingSetup })} />
-  );
+  return <SurfaceState content={resolveNoRolesState({ status, hasAnyRole, pendingSetup })} />;
 }
 
 export function progressSummary(p: Row): string {
   const isClosed = p.client_status?.key === "closed";
 
-  if (p.status === "draft") return "Under review by TaaSFlow. You will be notified when the search goes live.";
+  if (p.status === "draft")
+    return "Under review by TaaSFlow. You will be notified when the search goes live.";
   if (p.status === "paused") return "This search is currently paused.";
   if (isClosed) return "This search is closed.";
 
   const k = p.kpis;
-  if (k.hires > 0) return `${k.hires} hire${k.hires === 1 ? "" : "s"} confirmed. Hiring activity remains available.`;
+  if (k.hires > 0)
+    return `${k.hires} hire${k.hires === 1 ? "" : "s"} confirmed. Hiring activity remains available.`;
   if (k.interviewing > 0)
     return `${k.interviewing} candidate${k.interviewing === 1 ? "" : "s"} in the interview process.`;
   if (k.shortlisted > 0)

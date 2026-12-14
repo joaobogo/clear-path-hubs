@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
+import {
+  makeRouteErrorComponent,
+  makeRouteNotFoundComponent,
+} from "@/components/workspace/route-states";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -26,35 +29,33 @@ import {
 } from "@/components/client/position-list/toolbar";
 
 const searchSchema = z.object({
- // "All" by default: a role a client has just created (Draft) or submitted
- // (Under review) must never be invisible on the list it was created from.
- status: fallback(z.string(), "all").default("all"),
+  // "All" by default: a role a client has just created (Draft) or submitted
+  // (Under review) must never be invisible on the list it was created from.
+  status: fallback(z.string(), "all").default("all"),
 
- q: fallback(z.string(), "").default(""),
- location: fallback(z.string(), "all").default("all"),
- view: fallback(z.enum(["cards", "list"]), "cards").default("cards"),
- sort: fallback(z.string(), "action").default("action"),
- // Drill-through from the hiring health line: roles with no shortlist yet.
- shortlist: fallback(z.enum(["all", "none"]), "all").default("all"),
+  q: fallback(z.string(), "").default(""),
+  location: fallback(z.string(), "all").default("all"),
+  view: fallback(z.enum(["cards", "list"]), "cards").default("cards"),
+  sort: fallback(z.string(), "action").default("action"),
+  // Drill-through from the hiring health line: roles with no shortlist yet.
+  shortlist: fallback(z.enum(["all", "none"]), "all").default("all"),
 });
-
 
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: true, width: "7xl" });
 export const Route = createFileRoute("/_authenticated/client/positions/")({
-	pendingMs: 150,
-	pendingComponent: RoutePending,
-  errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.positions.index.tsx"),
+  pendingMs: 150,
+  pendingComponent: RoutePending,
+  errorComponent: makeRouteErrorComponent(
+    "client",
+    "src/routes/_authenticated/client.positions.index.tsx",
+  ),
   notFoundComponent: makeRouteNotFoundComponent("client"),
- validateSearch: zodValidator(searchSchema),
- head: () => ({
- meta: [
- { title: "Roles · Client workspace" },
- { name: "robots", content: "noindex" },
- ],
- }),
- component: PositionsPage,
+  validateSearch: zodValidator(searchSchema),
+  head: () => ({
+    meta: [{ title: "Roles · Client workspace" }, { name: "robots", content: "noindex" }],
+  }),
+  component: PositionsPage,
 });
-
 
 import { SurfaceState } from "@/components/ds/surface-state";
 import { resolveFilteredEmptyState } from "@/lib/empty-states/empty-state-catalogue";
@@ -64,31 +65,31 @@ import { countRolesByTab, roleStatusTabLabel, roleTabForRow } from "@/lib/client
 import { plural } from "@/lib/format/plural";
 
 function PositionsPage() {
- const { status, q, location, view, sort, shortlist } = Route.useSearch();
- const navigate = Route.useNavigate();
- const [searchInput, setSearchInput] = useState(q);
- useEffect(() => setSearchInput(q), [q]);
- useEffect(() => {
- const t = setTimeout(() => {
- if (searchInput !== q) {
- navigate({
- search: (prev: Record<string, unknown>) => ({ ...prev, q: searchInput }),
- replace: true,
- });
- }
- }, 250);
- return () => clearTimeout(t);
- }, [searchInput, q, navigate]);
+  const { status, q, location, view, sort, shortlist } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [searchInput, setSearchInput] = useState(q);
+  useEffect(() => setSearchInput(q), [q]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (searchInput !== q) {
+        navigate({
+          search: (prev: Record<string, unknown>) => ({ ...prev, q: searchInput }),
+          replace: true,
+        });
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [searchInput, q, navigate]);
 
- const ctxFn = useServerFn(getClientContext);
- const listFn = useServerFn(getClientPositions);
- const orgSearch = useClientOrgSearch();
- const ctxQuery = useQuery({
- queryKey: ["client-context", orgSearch ?? null],
- queryFn: () => withQueryTimeout(ctxFn({ data: orgSearch ? { orgId: orgSearch } : {} })),
- });
- const ctx = ctxQuery.data;
- const orgId = ctx?.active?.organization_id;
+  const ctxFn = useServerFn(getClientContext);
+  const listFn = useServerFn(getClientPositions);
+  const orgSearch = useClientOrgSearch();
+  const ctxQuery = useQuery({
+    queryKey: ["client-context", orgSearch ?? null],
+    queryFn: () => withQueryTimeout(ctxFn({ data: orgSearch ? { orgId: orgSearch } : {} })),
+  });
+  const ctx = ctxQuery.data;
+  const orgId = ctx?.active?.organization_id;
   // One fetch of every role in the workspace: tab filtering and the tab
   // counters come from the same list, so the counters always add up and no
   // status can be missing from every tab.
@@ -117,221 +118,211 @@ function PositionsPage() {
     });
   }, [allRows, status]);
 
+  useEffect(() => {
+    const onRefresh = () => refetch();
+    window.addEventListener("client:refresh", onRefresh);
+    return () => window.removeEventListener("client:refresh", onRefresh);
+  }, [refetch]);
 
- useEffect(() => {
- const onRefresh = () => refetch();
- window.addEventListener("client:refresh", onRefresh);
- return () => window.removeEventListener("client:refresh", onRefresh);
- }, [refetch]);
+  const locations = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of rows) if (p.location) set.add(p.location);
+    return Array.from(set).sort();
+  }, [rows]);
 
- const locations = useMemo(() => {
- const set = new Set<string>();
- for (const p of rows) if (p.location) set.add(p.location);
- return Array.from(set).sort();
- }, [rows]);
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    let list = rows.filter((p) => {
+      if (location !== "all" && p.location !== location) return false;
+      if (shortlist === "none" && p.kpis.delivered > 0) return false;
+      if (!term) return true;
+      const hay = [p.title, p.location, p.work_model, p.seniority, p.employment_type]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(term);
+    });
+    list = [...list].sort((a, b) => {
+      switch (sort) {
+        case "delivered":
+          return b.kpis.delivered - a.kpis.delivered;
+        case "title":
+          return a.title.localeCompare(b.title);
+        case "updated":
+          return new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime();
+        case "action":
+        default: {
+          const aAct = a.action_required ? 1 : 0;
+          const bAct = b.action_required ? 1 : 0;
+          if (aAct !== bAct) return bAct - aAct;
+          return new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime();
+        }
+      }
+    });
+    return list;
+  }, [rows, q, location, sort, shortlist]);
 
- const filtered = useMemo(() => {
- const term = q.trim().toLowerCase();
- let list = rows.filter((p) => {
- if (location !== "all" && p.location !== location) return false;
- if (shortlist === "none" && p.kpis.delivered > 0) return false;
- if (!term) return true;
- const hay = [p.title, p.location, p.work_model, p.seniority, p.employment_type]
- .filter(Boolean)
- .join(" ")
- .toLowerCase();
- return hay.includes(term);
- });
- list = [...list].sort((a, b) => {
- switch (sort) {
- case "delivered":
- return b.kpis.delivered - a.kpis.delivered;
- case "title":
- return a.title.localeCompare(b.title);
- case "updated":
- return (
- new Date(b.updated_at ?? 0).getTime() -
- new Date(a.updated_at ?? 0).getTime()
- );
- case "action":
- default: {
- const aAct = a.action_required ? 1 : 0;
- const bAct = b.action_required ? 1 : 0;
- if (aAct !== bAct) return bAct - aAct;
- return (
- new Date(b.updated_at ?? 0).getTime() -
- new Date(a.updated_at ?? 0).getTime()
- );
- }
- }
- });
- return list;
- }, [rows, q, location, sort, shortlist]);
-
- const portfolio = useMemo(() => {
-  const acc = {
-  active: 0,
-  delivered: 0,
-  shortlisted: 0,
-  interviewing: 0,
-  offers: 0,
-  hires: 0,
-  };
-  // Workspace-scoped: account summary tiles should stay constant across tabs.
-  for (const p of allRows) {
-  if (["active", "approved"].includes(p.status)) acc.active += 1;
-  acc.delivered += p.kpis.delivered;
-  acc.shortlisted += p.kpis.shortlisted;
-  acc.interviewing += p.kpis.interviewing;
-  acc.hires += p.kpis.hires;
-  // The server already returns a real per-role offer count from the same
-  // KPI pass as the others; the tile used to sit at a hardcoded 0, so a
-  // role with an offer out still showed "Offers 0".
-  acc.offers += p.kpis.offers;
-  }
-  return acc;
+  const portfolio = useMemo(() => {
+    const acc = {
+      active: 0,
+      delivered: 0,
+      shortlisted: 0,
+      interviewing: 0,
+      offers: 0,
+      hires: 0,
+    };
+    // Workspace-scoped: account summary tiles should stay constant across tabs.
+    for (const p of allRows) {
+      if (["active", "approved"].includes(p.status)) acc.active += 1;
+      acc.delivered += p.kpis.delivered;
+      acc.shortlisted += p.kpis.shortlisted;
+      acc.interviewing += p.kpis.interviewing;
+      acc.hires += p.kpis.hires;
+      // The server already returns a real per-role offer count from the same
+      // KPI pass as the others; the tile used to sit at a hardcoded 0, so a
+      // role with an offer out still showed "Offers 0".
+      acc.offers += p.kpis.offers;
+    }
+    return acc;
   }, [allRows]);
 
- const actionItems = useMemo(
- () => rows.filter((p) => !!p.action_required),
- [rows],
- );
+  const actionItems = useMemo(() => rows.filter((p) => !!p.action_required), [rows]);
 
- const lastUpdated = useMemo(() => {
- let latest = 0;
- for (const p of rows) {
- const t = new Date(p.updated_at ?? 0).getTime();
- if (t > latest) latest = t;
- }
- return latest ? new Date(latest) : null;
- }, [rows]);
+  const lastUpdated = useMemo(() => {
+    let latest = 0;
+    for (const p of rows) {
+      const t = new Date(p.updated_at ?? 0).getTime();
+      if (t > latest) latest = t;
+    }
+    return latest ? new Date(latest) : null;
+  }, [rows]);
 
- const setSearch = (patch: Record<string, string>) =>
- navigate({ search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }), replace: true });
+  const setSearch = (patch: Record<string, string>) =>
+    navigate({ search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }), replace: true });
 
- const clearAll = () =>
- navigate({
- search: (prev: Record<string, unknown>) => ({ ...prev, q: "", location: "all" }),
- replace: true,
- });
+  const clearAll = () =>
+    navigate({
+      search: (prev: Record<string, unknown>) => ({ ...prev, q: "", location: "all" }),
+      replace: true,
+    });
 
- const activeChips: Array<{ key: string; label: string; onClear: () => void }> = [];
- if (q)
- activeChips.push({
- key: "q",
- label: `“${q}”`,
- onClear: () => setSearch({ q: "" }),
- });
- if (location !== "all")
- activeChips.push({
- key: "loc",
- label: location,
- onClear: () => setSearch({ location: "all" }),
- });
+  const activeChips: Array<{ key: string; label: string; onClear: () => void }> = [];
+  if (q)
+    activeChips.push({
+      key: "q",
+      label: `“${q}”`,
+      onClear: () => setSearch({ q: "" }),
+    });
+  if (location !== "all")
+    activeChips.push({
+      key: "loc",
+      label: location,
+      onClear: () => setSearch({ location: "all" }),
+    });
 
- const tabSubtitle: Record<string, string> = {
-  all: "Every role in this workspace, including drafts and roles under review.",
-  active: "Roles we are actively hiring for with you.",
+  const tabSubtitle: Record<string, string> = {
+    all: "Every role in this workspace, including drafts and roles under review.",
+    active: "Roles we are actively hiring for with you.",
 
-  draft: "Drafts saved but not yet submitted.",
-  review: "Roles under review before going live.",
-  paused: "Roles temporarily paused.",
-  closed: "Closed and archived roles.",
- };
+    draft: "Drafts saved but not yet submitted.",
+    review: "Roles under review before going live.",
+    paused: "Roles temporarily paused.",
+    closed: "Closed and archived roles.",
+  };
 
- return (
-  <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-  <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-  <div className="min-w-0">
-  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-  Roles
-  </h1>
-  <p className="text-sm text-muted-foreground mt-1">
-  {tabSubtitle[status] ?? ""}
-  </p>
-  </div>
- <div className="text-xs text-muted-foreground text-right">
- <div>
-  {hasRoleData ? (
-    <>
-      {plural(rows.length, "role")}
-      {status === "active" || status === "all" ? "" : ` in ${roleStatusTabLabel(status).toLowerCase()}`}
-    </>
-  ) : (
-    /* Never a count before the roles list resolves — a zero here reads as
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Roles</h1>
+          <p className="text-sm text-muted-foreground mt-1">{tabSubtitle[status] ?? ""}</p>
+        </div>
+        <div className="text-xs text-muted-foreground text-right">
+          <div>
+            {hasRoleData ? (
+              <>
+                {plural(rows.length, "role")}
+                {status === "active" || status === "all"
+                  ? ""
+                  : ` in ${roleStatusTabLabel(status).toLowerCase()}`}
+              </>
+            ) : (
+              /* Never a count before the roles list resolves — a zero here reads as
        "you have no roles". */
-    <Skeleton className="ml-auto h-3 w-20" />
-  )}
- </div>
- {lastUpdated && (
- <div>Last updated {formatRelative(lastUpdated)}</div>
- )}
- </div>
- </header>
+              <Skeleton className="ml-auto h-3 w-20" />
+            )}
+          </div>
+          {lastUpdated && <div>Last updated {formatRelative(lastUpdated)}</div>}
+        </div>
+      </header>
 
- <PortfolioSnapshot data={portfolio} loading={!hasRoleData} simplified />
+      <PortfolioSnapshot data={portfolio} loading={!hasRoleData} simplified />
 
- <ActionRequiredBanner actionItems={actionItems} />
+      <ActionRequiredBanner actionItems={actionItems} />
 
-  <StatusTabs status={status} setSearch={setSearch} counts={hasRoleData ? statusCounts : undefined} />
+      <StatusTabs
+        status={status}
+        setSearch={setSearch}
+        counts={hasRoleData ? statusCounts : undefined}
+      />
 
-  <FilterBar
-    orgId={orgId}
-    ctx={ctx}
-    status={status}
-    q={q}
-    location={location}
-    view={view}
-    sort={sort}
-    locations={locations}
-    searchInput={searchInput}
-    setSearchInput={setSearchInput}
-    setSearch={setSearch}
-    navigate={navigate}
-  />
+      <FilterBar
+        orgId={orgId}
+        ctx={ctx}
+        status={status}
+        q={q}
+        location={location}
+        view={view}
+        sort={sort}
+        locations={locations}
+        searchInput={searchInput}
+        setSearchInput={setSearchInput}
+        setSearch={setSearch}
+        navigate={navigate}
+      />
 
-  <ActiveChips activeChips={activeChips} clearAll={clearAll} />
+      <ActiveChips activeChips={activeChips} clearAll={clearAll} />
 
- <div className="mb-2 text-xs text-muted-foreground" aria-live="polite">
- {!hasRoleData
- ? "Loading your roles…"
- : isFetching
- ? "Refreshing…"
- : `${filtered.length} result${filtered.length === 1 ? "" : "s"}`}
- </div>
+      <div className="mb-2 text-xs text-muted-foreground" aria-live="polite">
+        {!hasRoleData
+          ? "Loading your roles…"
+          : isFetching
+            ? "Refreshing…"
+            : `${filtered.length} result${filtered.length === 1 ? "" : "s"}`}
+      </div>
 
- {ctxQuery.isError ? (
-   <QueryErrorCard
-     title="We couldn't load your workspace"
-     error={ctxQuery.error}
-     onRetry={() => ctxQuery.refetch()}
-     retrying={ctxQuery.isFetching}
-   />
- ) : isError ? (
-   <QueryErrorCard
-     title="We couldn't load your roles"
-     error={error}
-     onRetry={() => refetch()}
-     retrying={isFetching}
-   />
- ) : !hasRoleData ? (
-   // Never flash an empty state mid-load: skeletons hold the layout until the
-   // roles list has actually resolved once.
-   <WorkspaceRowsSkeleton rows={5} />
- ) : rows.length === 0 ? (
- <EmptyState
+      {ctxQuery.isError ? (
+        <QueryErrorCard
+          title="We couldn't load your workspace"
+          error={ctxQuery.error}
+          onRetry={() => ctxQuery.refetch()}
+          retrying={ctxQuery.isFetching}
+        />
+      ) : isError ? (
+        <QueryErrorCard
+          title="We couldn't load your roles"
+          error={error}
+          onRetry={() => refetch()}
+          retrying={isFetching}
+        />
+      ) : !hasRoleData ? (
+        // Never flash an empty state mid-load: skeletons hold the layout until the
+        // roles list has actually resolved once.
+        <WorkspaceRowsSkeleton rows={5} />
+      ) : rows.length === 0 ? (
+        <EmptyState
           status={status}
           hasAnyRole={allRows.length > 0}
           pendingSetup={statusCounts.draft}
         />
- ) : filtered.length === 0 ? (
- <SurfaceState
+      ) : filtered.length === 0 ? (
+        <SurfaceState
           content={resolveFilteredEmptyState(activeChips.map((c) => c.label))}
           onAction={clearAll}
         />
- ) : (
- <CompactList rows={filtered} />
- )}
- </div>
- );
+      ) : (
+        <CompactList rows={filtered} />
+      )}
+    </div>
+  );
 }

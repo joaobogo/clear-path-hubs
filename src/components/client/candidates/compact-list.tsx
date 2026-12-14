@@ -82,8 +82,8 @@ export function CompactList({
               <span className="sr-only">Compare</span>
             </th>
             <th className="text-left py-2 px-3">Candidate</th>
-            <th className="w-[9.5rem] text-left py-2 px-3">Fit</th>
-            <th className="w-[8.5rem] text-left py-2 px-3">Stage</th>
+            <th className="w-[12rem] text-left py-2 px-3">Fit</th>
+            <th className="w-[11rem] text-left py-2 px-3">Stage</th>
             <th className="w-[11rem] text-right py-2 px-3">Action</th>
           </tr>
         </thead>
@@ -113,7 +113,7 @@ export function CompactList({
                 </Link>
                 <div className="truncate text-xs text-muted-foreground">{candidateHeadline(c)}</div>
               </td>
-              <td data-label="Fit" className="py-3 px-3 align-middle">
+              <td data-label="Fit" className="py-3 px-3 align-middle md:whitespace-nowrap">
                 <CandidateScoreBadge
                   score={c.score}
                   fitLabel={c.fit_label}
@@ -126,7 +126,7 @@ export function CompactList({
               </td>
               <td
                 data-label="Stage"
-                className="truncate py-3 px-3 text-muted-foreground align-middle"
+                className="py-3 px-3 text-muted-foreground align-middle md:whitespace-nowrap"
               >
                 {clientStageLabel(c.stage)}
               </td>
