@@ -269,8 +269,21 @@ export function formatPeriod(period: string | null | undefined, fallback = "Not 
     return `${formatted} – ${formattedEnd}`;
   }
 
+  // A bare year stays a year, and a year-month a month: reading "2014" as
+  // 1 Jan 2014 UTC printed "31 Dec 2013" in the workspace zone (audit 14 Dec, L17).
+  const partial = (p: string): string | null => {
+    if (/^\d{4}$/.test(p)) return p;
+    if (/^\d{4}-\d{2}$/.test(p)) {
+      const d = new Date(`${p}-15T00:00:00Z`);
+      return Number.isNaN(d.getTime()) ? p : normalizeMonth(MONTH_YEAR_UTC.format(d));
+    }
+    return null;
+  };
+
   const parts = trimmed.split(/\s*[–-—]\s*/);
   if (parts.length === 1) {
+    const kept = partial(parts[0]!);
+    if (kept) return kept;
     const date = toDate(parts[0]);
     return date
       ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date))
@@ -280,6 +293,8 @@ export function formatPeriod(period: string | null | undefined, fallback = "Not 
   const formatted = parts.map((p) => {
     const pTrim = p.trim();
     if (pTrim.toLowerCase() === "present") return "Present";
+    const kept = partial(pTrim);
+    if (kept) return kept;
     const date = toDate(pTrim);
     return date
       ? normalizeMonth(formatter(WORKSPACE_TIMEZONE, DATE_ONLY_OPTS).format(date))

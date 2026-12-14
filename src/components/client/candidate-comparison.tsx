@@ -217,464 +217,469 @@ export function CompareSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-5xl overflow-y-auto print:!max-w-none print:!w-full"
+        className="flex w-full flex-col overflow-hidden sm:max-w-5xl print:!block print:!max-w-none print:!w-full print:!overflow-visible"
       >
         <SheetHeader>
           <SheetTitle>Candidate comparison</SheetTitle>
         </SheetHeader>
-        {/* One close control: the sheet's own X (fix brief A7). */}
+        {/* One close control: the sheet's own X (fix brief A7). Only the body
+            below scrolls, so the X stays in view (audit 14 Dec, L18). */}
+        <div className="-mx-6 -mb-6 min-h-0 flex-1 overflow-y-auto px-6 pb-6 print:!overflow-visible">
+          <VisibilityNote className="mt-3" variant="card" />
 
-        <VisibilityNote className="mt-3" variant="card" />
-
-        {!positionSafe ? (
-          <div className="mt-4 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
-            {eligibility.reason ?? "Comparison is only available for candidates on the same role."}
-          </div>
-        ) : (
-          <>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 text-xs text-muted-foreground">
-                {positionTitle && (
-                  <>
-                    Role: <span className="font-medium text-foreground">{positionTitle}</span> ·{" "}
-                    {candidates.length} candidates
-                  </>
-                )}
-              </div>
-              <div className="flex items-center gap-2 print:hidden">
-                <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={diffOnly}
-                    onChange={(e) => setDiffOnly(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-input"
-                  />
-                  Show only differences
-                </label>
-                <ComparisonPdfExportButton
-                  candidates={candidates}
-                  matrix={matrix}
-                  observations={observations}
-                  positionTitle={positionTitle ?? null}
-                />
-              </div>
+          {!positionSafe ? (
+            <div className="mt-4 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+              {eligibility.reason ??
+                "Comparison is only available for candidates on the same role."}
             </div>
-
-            {guard.mismatched && (
-              // A one-line badge; the explanation sits in the tooltip (fix brief A7).
-              <TooltipProvider delayDuration={120}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      role="status"
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning-foreground"
-                    >
-                      <Info className="h-3 w-3" aria-hidden />
-                      Requirements changed between reviews
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs text-xs">{guard.warning}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )}
-
-            {/* Requirement grid — met / partially met / unknown, evidence on hover */}
-            <RequirementGrid
-              candidates={candidates}
-              matrix={matrix}
-              diffOnly={diffOnly}
-              orgSearch={search.org ? { org: search.org } : undefined}
-            />
-
-            {/* Visual ranking bands — relative strength per axis, not a single winner. */}
-            <RelativeStrengthBoard candidates={candidates} />
-
-            {observations.length > 0 && (
-              <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm space-y-1.5">
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Observations
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 text-xs text-muted-foreground">
+                  {positionTitle && (
+                    <>
+                      Role: <span className="font-medium text-foreground">{positionTitle}</span> ·{" "}
+                      {candidates.length} candidates
+                    </>
+                  )}
                 </div>
-                {observations.map((o, i) => (
-                  <p key={i} className="text-foreground/90">
-                    {o}
-                  </p>
-                ))}
+                <div className="flex items-center gap-2 print:hidden">
+                  <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={diffOnly}
+                      onChange={(e) => setDiffOnly(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-input"
+                    />
+                    Show only differences
+                  </label>
+                  <ComparisonPdfExportButton
+                    candidates={candidates}
+                    matrix={matrix}
+                    observations={observations}
+                    positionTitle={positionTitle ?? null}
+                  />
+                </div>
               </div>
-            )}
 
-            {/* Headers */}
-            <div
-              className="mt-4 grid gap-3 sticky top-0 bg-background/95 backdrop-blur py-3 border-b z-10"
-              style={{ gridTemplateColumns: `160px repeat(${cols}, minmax(0, 1fr))` }}
-            >
-              <div className="text-xs font-medium text-muted-foreground">Candidate</div>
-              {candidates.map((c) => (
-                <div key={c.match_id} className="min-w-0">
-                  <div className="font-semibold truncate">
-                    {c.candidate.display_name}
-                    <UnicornMarker unicorn={c.unicorn} className="ml-1" />
+              {guard.mismatched && (
+                // A one-line badge; the explanation sits in the tooltip (fix brief A7).
+                <TooltipProvider delayDuration={120}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        role="status"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning-foreground"
+                      >
+                        <Info className="h-3 w-3" aria-hidden />
+                        Requirements changed between reviews
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs text-xs">{guard.warning}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+
+              {/* Requirement grid — met / partially met / unknown, evidence on hover */}
+              <RequirementGrid
+                candidates={candidates}
+                matrix={matrix}
+                diffOnly={diffOnly}
+                orgSearch={search.org ? { org: search.org } : undefined}
+              />
+
+              {/* Visual ranking bands — relative strength per axis, not a single winner. */}
+              <RelativeStrengthBoard candidates={candidates} />
+
+              {observations.length > 0 && (
+                <div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm space-y-1.5">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Observations
                   </div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {c.candidate.headline ?? c.position?.title}
-                  </div>
-                  {/* The number belongs in the header — the audit found the
+                  {observations.map((o, i) => (
+                    <p key={i} className="text-foreground/90">
+                      {o}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {/* Headers */}
+              <div
+                className="mt-4 grid gap-3 sticky top-0 bg-background/95 backdrop-blur py-3 border-b z-10"
+                style={{ gridTemplateColumns: `160px repeat(${cols}, minmax(0, 1fr))` }}
+              >
+                <div className="text-xs font-medium text-muted-foreground">Candidate</div>
+                {candidates.map((c) => (
+                  <div key={c.match_id} className="min-w-0">
+                    <div className="font-semibold truncate">
+                      {c.candidate.display_name}
+                      <UnicornMarker unicorn={c.unicorn} className="ml-1" />
+                    </div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      {c.candidate.headline ?? c.position?.title}
+                    </div>
+                    {/* The number belongs in the header — the audit found the
                       comparison showed only band words while every decision
                       turns on the score (S-19). */}
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {typeof c.score === "number" ? (
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {Math.round(c.score)}
-                      </span>
-                    ) : null}
-                    {typeof c.score === "number" ? " · " : ""}
-                    {c.fit.headline}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {typeof c.score === "number" ? (
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {Math.round(c.score)}
+                        </span>
+                      ) : null}
+                      {typeof c.score === "number" ? " · " : ""}
+                      {c.fit.headline}
+                    </div>
+                    <Link
+                      to="/client/candidates/$id"
+                      params={{ id: c.match_id }}
+                      search={search.org ? { org: search.org } : undefined}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Open profile →
+                    </Link>
                   </div>
-                  <Link
-                    to="/client/candidates/$id"
-                    params={{ id: c.match_id }}
-                    search={search.org ? { org: search.org } : undefined}
-                    className="text-xs text-primary hover:underline"
-                  >
-                    Open profile →
-                  </Link>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            {/* Fit recommendation row. A decided candidate gets the decision,
+              {/* Fit recommendation row. A decided candidate gets the decision,
                 not stale advice — "Prioritise for interview" rendered for a
                 HIRED candidate because the band table knows nothing about
                 stage (audit S-19). */}
-            <ComparisonRow
-              label="Recommendation"
-              cols={cols}
-              hide={
-                diffOnly &&
-                allSame(
-                  candidates.map((c) =>
-                    c.stage === "hired" || c.stage === "not_moving_forward"
-                      ? c.stage
-                      : c.fit.recommendation,
-                  ),
-                )
-              }
-            >
-              {candidates.map((c) => (
-                <div key={c.match_id} className="text-xs text-foreground/90">
-                  {c.stage === "hired"
-                    ? "Hired — decision made"
-                    : c.stage === "not_moving_forward"
-                      ? "Not moving forward — decision made"
-                      : c.fit.recommendation}
-                </div>
-              ))}
-            </ComparisonRow>
+              <ComparisonRow
+                label="Recommendation"
+                cols={cols}
+                hide={
+                  diffOnly &&
+                  allSame(
+                    candidates.map((c) =>
+                      c.stage === "hired" || c.stage === "not_moving_forward"
+                        ? c.stage
+                        : c.fit.recommendation,
+                    ),
+                  )
+                }
+              >
+                {candidates.map((c) => (
+                  <div key={c.match_id} className="text-xs text-foreground/90">
+                    {c.stage === "hired"
+                      ? "Hired — decision made"
+                      : c.stage === "not_moving_forward"
+                        ? "Not moving forward — decision made"
+                        : c.fit.recommendation}
+                  </div>
+                ))}
+              </ComparisonRow>
 
-            {/* Stage */}
-            <ComparisonRow
-              label="Stage"
-              cols={cols}
-              hide={diffOnly && allSame(candidates.map((c) => c.stage))}
-            >
-              {candidates.map((c) => (
-                <div key={c.match_id} className="text-xs">
-                  {/* The CLIENT stage word — the list next door says
+              {/* Stage */}
+              <ComparisonRow
+                label="Stage"
+                cols={cols}
+                hide={diffOnly && allSame(candidates.map((c) => c.stage))}
+              >
+                {candidates.map((c) => (
+                  <div key={c.match_id} className="text-xs">
+                    {/* The CLIENT stage word — the list next door says
                       "Awaiting your review" while this said "Delivered"
                       (audit X-01/C-08). One vocabulary, one audience. */}
-                  {vocabularyEntry(c.stage)?.client ?? formatEnumLabel(c.stage)}
-                </div>
-              ))}
-            </ComparisonRow>
+                    {vocabularyEntry(c.stage)?.client ?? formatEnumLabel(c.stage)}
+                  </div>
+                ))}
+              </ComparisonRow>
 
-            {/* Availability. Collapses to one line when every candidate says
+              {/* Availability. Collapses to one line when every candidate says
                 the same thing, exactly like Logistics below — printing
                 "Available" three times across a comparison row tells the
                 reader nothing, and is not a comparison (audit #4, L8). */}
-            {allSame(candidates.map((c) => c.candidate.availability ?? "")) ? (
-              !diffOnly && (
-                <ComparisonRow label="Availability" cols={1}>
-                  <div className="text-xs text-muted-foreground">
-                    Same for all candidates:{" "}
-                    {candidates[0]?.candidate.availability || "Not provided"}
-                  </div>
+              {allSame(candidates.map((c) => c.candidate.availability ?? "")) ? (
+                !diffOnly && (
+                  <ComparisonRow label="Availability" cols={1}>
+                    <div className="text-xs text-muted-foreground">
+                      Same for all candidates:{" "}
+                      {candidates[0]?.candidate.availability || "Not provided"}
+                    </div>
+                  </ComparisonRow>
+                )
+              ) : (
+                <ComparisonRow label="Availability" cols={cols}>
+                  {candidates.map((c) => (
+                    <div key={c.match_id} className="text-xs">
+                      {c.candidate.availability || (
+                        <span className="text-muted-foreground">Not provided</span>
+                      )}
+                    </div>
+                  ))}
                 </ComparisonRow>
-              )
-            ) : (
-              <ComparisonRow label="Availability" cols={cols}>
+              )}
+
+              {/* Logistics — location + timezone + work authorization. When the
+                values are identical for every candidate they collapse to one
+                line: the same authorization sentence printed three times told
+                the reader nothing (audit S-19). */}
+              {allSame(
+                candidates.map(
+                  (c) =>
+                    `${c.candidate.location ?? ""}|${c.candidate.timezone ?? ""}|${c.work_authorization ?? ""}`,
+                ),
+              ) ? (
+                !diffOnly && (
+                  <ComparisonRow label="Logistics" cols={1}>
+                    <div className="text-xs text-muted-foreground">
+                      Same for all candidates:{" "}
+                      {candidates[0]?.candidate.location ?? "Location not provided"}
+                      {candidates[0]?.candidate.timezone
+                        ? ` · TZ ${zoneDisplay(candidates[0].candidate.timezone)}`
+                        : ""}
+                      {` · Auth: ${candidates[0]?.work_authorization ?? "Not provided"}`}
+                    </div>
+                  </ComparisonRow>
+                )
+              ) : (
+                <ComparisonRow label="Logistics" cols={cols}>
+                  {candidates.map((c) => (
+                    <div key={c.match_id} className="text-xs">
+                      <div>
+                        {c.candidate.location ?? (
+                          <span className="text-muted-foreground">Not provided</span>
+                        )}
+                      </div>
+                      {c.candidate.timezone && (
+                        <div className="text-muted-foreground">
+                          TZ {zoneDisplay(c.candidate.timezone)}
+                        </div>
+                      )}
+                      <div className="text-muted-foreground">
+                        Auth: {c.work_authorization ?? "Not provided"}
+                      </div>
+                    </div>
+                  ))}
+                </ComparisonRow>
+              )}
+
+              {/* Compensation alignment */}
+              <ComparisonRow
+                label="Compensation"
+                cols={cols}
+                hide={
+                  diffOnly &&
+                  allSame(
+                    candidates.map(
+                      (c) =>
+                        `${c.compensation_alignment.verdict}|${c.compensation_alignment.candidate_expectation ?? ""}`,
+                    ),
+                  )
+                }
+              >
+                {candidates.map((c) => {
+                  const comp = c.compensation_alignment;
+                  const tone: Record<typeof comp.verdict, string> = {
+                    aligned: "taas-bg-success-soft taas-fg-success",
+                    over: "taas-bg-warning-soft taas-fg-warning",
+                    under: "taas-bg-info-soft taas-fg-info",
+                    unknown: "taas-bg-neutral-soft taas-fg-neutral",
+                  };
+                  const labels: Record<typeof comp.verdict, string> = {
+                    aligned: "In range",
+                    over: "Above range",
+                    under: "Below range",
+                    unknown: "Not provided",
+                  };
+                  return (
+                    <div key={c.match_id} className="text-xs space-y-1">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone[comp.verdict]}`}
+                      >
+                        {labels[comp.verdict]}
+                      </span>
+                      <div>
+                        {comp.candidate_expectation ?? (
+                          <span className="text-muted-foreground">Not provided</span>
+                        )}
+                      </div>
+                      {comp.role_range && (
+                        <div className="text-muted-foreground">Role: {comp.role_range}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </ComparisonRow>
+
+              {/* Experience */}
+              <ComparisonRow
+                label="Experience"
+                cols={cols}
+                hide={
+                  diffOnly && allSame(candidates.map((c) => c.candidate.years_experience ?? -1))
+                }
+              >
                 {candidates.map((c) => (
                   <div key={c.match_id} className="text-xs">
-                    {c.candidate.availability || (
+                    {c.candidate.years_experience != null ? (
+                      <span>{c.candidate.years_experience}+ yrs</span>
+                    ) : (
+                      <span className="text-muted-foreground">Not provided</span>
+                    )}
+                    {c.candidate.current_role && (
+                      <div className="text-muted-foreground truncate">
+                        {c.candidate.current_role}
+                        {c.candidate.current_company ? ` · ${c.candidate.current_company}` : ""}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </ComparisonRow>
+
+              <ComparisonRow
+                label="Requirement coverage"
+                cols={cols}
+                hide={
+                  diffOnly &&
+                  allSame(candidates.map((c) => getCoverageRatio(c.requirement_rows) ?? -1))
+                }
+              >
+                {candidates.map((c) => {
+                  const counts = getEvidenceCounts(c.requirement_rows);
+                  const ratio = getCoverageRatio(c.requirement_rows);
+                  return (
+                    <div key={c.match_id} className="text-xs">
+                      <span className="font-medium">{formatCoveragePct(ratio)}</span>
+                      {counts.total > 0 && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          ({coverageCountsShort(counts)} of {counts.total})
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </ComparisonRow>
+
+              {/* Strengths */}
+              <ComparisonRow label="Strengths" cols={cols}>
+                {candidates.map((c) => (
+                  <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
+                    {strengthBullets(c).map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                    {strengthBullets(c).length === 0 && (
+                      <li className="list-none text-muted-foreground">None recorded.</li>
+                    )}
+                  </ul>
+                ))}
+              </ComparisonRow>
+
+              {/* Concerns / validation areas */}
+              <ComparisonRow label="Concerns" cols={cols}>
+                {candidates.map((c) => (
+                  <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
+                    {c.concerns.slice(0, 4).map((s, i) => (
+                      <li key={i}>{humanizeConcernSentence(s)}</li>
+                    ))}
+                    {/* A comparison that hides concerns unevenly is worse than
+                      no comparison: a candidate with nine flagged concerns and
+                      one with four both showed four, side by side, with
+                      nothing to distinguish them. Skills below already counted
+                      its overflow; this did not. */}
+                    {c.concerns.length > 4 && (
+                      <li className="list-none text-muted-foreground">
+                        +{c.concerns.length - 4} more — open the candidate to read them all
+                      </li>
+                    )}
+                    {c.concerns.length === 0 && (
+                      <li className="list-none text-muted-foreground">None flagged.</li>
+                    )}
+                  </ul>
+                ))}
+              </ComparisonRow>
+
+              {/* Skills */}
+              <ComparisonRow label="Skills" cols={cols}>
+                {candidates.map((c) => (
+                  <div key={c.match_id} className="text-xs">
+                    {c.skills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {c.skills.slice(0, 12).map((s, i) => (
+                          <span key={i} className="rounded bg-muted px-1.5 py-0.5">
+                            {s}
+                          </span>
+                        ))}
+                        {c.skills.length > 12 && (
+                          <span className="text-muted-foreground">+{c.skills.length - 12}</span>
+                        )}
+                      </div>
+                    ) : (
                       <span className="text-muted-foreground">Not provided</span>
                     )}
                   </div>
                 ))}
               </ComparisonRow>
-            )}
 
-            {/* Logistics — location + timezone + work authorization. When the
-                values are identical for every candidate they collapse to one
-                line: the same authorization sentence printed three times told
-                the reader nothing (audit S-19). */}
-            {allSame(
-              candidates.map(
-                (c) =>
-                  `${c.candidate.location ?? ""}|${c.candidate.timezone ?? ""}|${c.work_authorization ?? ""}`,
-              ),
-            ) ? (
-              !diffOnly && (
-                <ComparisonRow label="Logistics" cols={1}>
-                  <div className="text-xs text-muted-foreground">
-                    Same for all candidates:{" "}
-                    {candidates[0]?.candidate.location ?? "Location not provided"}
-                    {candidates[0]?.candidate.timezone
-                      ? ` · TZ ${zoneDisplay(candidates[0].candidate.timezone)}`
-                      : ""}
-                    {` · Auth: ${candidates[0]?.work_authorization ?? "Not provided"}`}
-                  </div>
-                </ComparisonRow>
-              )
-            ) : (
-              <ComparisonRow label="Logistics" cols={cols}>
+              {/* Education */}
+              <ComparisonRow label="Education" cols={cols}>
                 {candidates.map((c) => (
-                  <div key={c.match_id} className="text-xs">
-                    <div>
-                      {c.candidate.location ?? (
-                        <span className="text-muted-foreground">Not provided</span>
-                      )}
-                    </div>
-                    {c.candidate.timezone && (
-                      <div className="text-muted-foreground">
-                        TZ {zoneDisplay(c.candidate.timezone)}
-                      </div>
-                    )}
-                    <div className="text-muted-foreground">
-                      Auth: {c.work_authorization ?? "Not provided"}
-                    </div>
-                  </div>
-                ))}
-              </ComparisonRow>
-            )}
-
-            {/* Compensation alignment */}
-            <ComparisonRow
-              label="Compensation"
-              cols={cols}
-              hide={
-                diffOnly &&
-                allSame(
-                  candidates.map(
-                    (c) =>
-                      `${c.compensation_alignment.verdict}|${c.compensation_alignment.candidate_expectation ?? ""}`,
-                  ),
-                )
-              }
-            >
-              {candidates.map((c) => {
-                const comp = c.compensation_alignment;
-                const tone: Record<typeof comp.verdict, string> = {
-                  aligned: "taas-bg-success-soft taas-fg-success",
-                  over: "taas-bg-warning-soft taas-fg-warning",
-                  under: "taas-bg-info-soft taas-fg-info",
-                  unknown: "taas-bg-neutral-soft taas-fg-neutral",
-                };
-                const labels: Record<typeof comp.verdict, string> = {
-                  aligned: "In range",
-                  over: "Above range",
-                  under: "Below range",
-                  unknown: "Not provided",
-                };
-                return (
-                  <div key={c.match_id} className="text-xs space-y-1">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone[comp.verdict]}`}
-                    >
-                      {labels[comp.verdict]}
-                    </span>
-                    <div>
-                      {comp.candidate_expectation ?? (
-                        <span className="text-muted-foreground">Not provided</span>
-                      )}
-                    </div>
-                    {comp.role_range && (
-                      <div className="text-muted-foreground">Role: {comp.role_range}</div>
-                    )}
-                  </div>
-                );
-              })}
-            </ComparisonRow>
-
-            {/* Experience */}
-            <ComparisonRow
-              label="Experience"
-              cols={cols}
-              hide={diffOnly && allSame(candidates.map((c) => c.candidate.years_experience ?? -1))}
-            >
-              {candidates.map((c) => (
-                <div key={c.match_id} className="text-xs">
-                  {c.candidate.years_experience != null ? (
-                    <span>{c.candidate.years_experience}+ yrs</span>
-                  ) : (
-                    <span className="text-muted-foreground">Not provided</span>
-                  )}
-                  {c.candidate.current_role && (
-                    <div className="text-muted-foreground truncate">
-                      {c.candidate.current_role}
-                      {c.candidate.current_company ? ` · ${c.candidate.current_company}` : ""}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </ComparisonRow>
-
-            <ComparisonRow
-              label="Requirement coverage"
-              cols={cols}
-              hide={
-                diffOnly &&
-                allSame(candidates.map((c) => getCoverageRatio(c.requirement_rows) ?? -1))
-              }
-            >
-              {candidates.map((c) => {
-                const counts = getEvidenceCounts(c.requirement_rows);
-                const ratio = getCoverageRatio(c.requirement_rows);
-                return (
-                  <div key={c.match_id} className="text-xs">
-                    <span className="font-medium">{formatCoveragePct(ratio)}</span>
-                    {counts.total > 0 && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        ({coverageCountsShort(counts)} of {counts.total})
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </ComparisonRow>
-
-            {/* Strengths */}
-            <ComparisonRow label="Strengths" cols={cols}>
-              {candidates.map((c) => (
-                <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
-                  {strengthBullets(c).map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                  {strengthBullets(c).length === 0 && (
-                    <li className="list-none text-muted-foreground">None recorded.</li>
-                  )}
-                </ul>
-              ))}
-            </ComparisonRow>
-
-            {/* Concerns / validation areas */}
-            <ComparisonRow label="Concerns" cols={cols}>
-              {candidates.map((c) => (
-                <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
-                  {c.concerns.slice(0, 4).map((s, i) => (
-                    <li key={i}>{humanizeConcernSentence(s)}</li>
-                  ))}
-                  {/* A comparison that hides concerns unevenly is worse than
-                      no comparison: a candidate with nine flagged concerns and
-                      one with four both showed four, side by side, with
-                      nothing to distinguish them. Skills below already counted
-                      its overflow; this did not. */}
-                  {c.concerns.length > 4 && (
-                    <li className="list-none text-muted-foreground">
-                      +{c.concerns.length - 4} more — open the candidate to read them all
-                    </li>
-                  )}
-                  {c.concerns.length === 0 && (
-                    <li className="list-none text-muted-foreground">None flagged.</li>
-                  )}
-                </ul>
-              ))}
-            </ComparisonRow>
-
-            {/* Skills */}
-            <ComparisonRow label="Skills" cols={cols}>
-              {candidates.map((c) => (
-                <div key={c.match_id} className="text-xs">
-                  {c.skills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1">
-                      {c.skills.slice(0, 12).map((s, i) => (
-                        <span key={i} className="rounded bg-muted px-1.5 py-0.5">
-                          {s}
-                        </span>
-                      ))}
-                      {c.skills.length > 12 && (
-                        <span className="text-muted-foreground">+{c.skills.length - 12}</span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">Not provided</span>
-                  )}
-                </div>
-              ))}
-            </ComparisonRow>
-
-            {/* Education */}
-            <ComparisonRow label="Education" cols={cols}>
-              {candidates.map((c) => (
-                <ul key={c.match_id} className="text-xs space-y-1">
-                  {c.education.slice(0, 3).map((e, i) => (
-                    <li key={i}>
-                      <div className="font-medium">{e.degree ?? "Not provided"}</div>
-                      {e.institution && (
-                        <div className="text-muted-foreground truncate">{e.institution}</div>
-                      )}
-                    </li>
-                  ))}
-                  {c.education.length > 3 && (
-                    <li className="text-muted-foreground">+{c.education.length - 3} more</li>
-                  )}
-                  {c.education.length === 0 && (
-                    <li className="text-muted-foreground">Not provided</li>
-                  )}
-                </ul>
-              ))}
-            </ComparisonRow>
-
-            {/* Interview focus */}
-            <div className="mt-6">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
-                Suggested interview focus
-              </div>
-              <div
-                className="grid gap-3"
-                style={{ gridTemplateColumns: `160px repeat(${cols}, minmax(0, 1fr))` }}
-              >
-                <div />
-                {candidates.map((c) => (
-                  <ul key={c.match_id} className="text-xs space-y-1 list-disc pl-4">
-                    {/* Interview questions for a decided candidate are stale
-                        advice (audit S-19). */}
-                    {c.stage === "hired" || c.stage === "not_moving_forward" ? (
-                      <li className="list-none text-muted-foreground">
-                        Decision already made — no interview needed.
+                  <ul key={c.match_id} className="text-xs space-y-1">
+                    {c.education.slice(0, 3).map((e, i) => (
+                      <li key={i}>
+                        <div className="font-medium">{e.degree ?? "Not provided"}</div>
+                        {e.institution && (
+                          <div className="text-muted-foreground truncate">{e.institution}</div>
+                        )}
                       </li>
-                    ) : (
-                      <>
-                        {c.interview_guide.slice(0, 3).map((q, i) => (
-                          <li key={i}>{q.question}</li>
-                        ))}
-                        {c.interview_guide.length > 3 && (
-                          <li className="list-none text-muted-foreground">
-                            +{c.interview_guide.length - 3} more on the candidate page
-                          </li>
-                        )}
-                        {c.interview_guide.length === 0 && (
-                          <li className="list-none text-muted-foreground">
-                            No suggestions available.
-                          </li>
-                        )}
-                      </>
+                    ))}
+                    {c.education.length > 3 && (
+                      <li className="text-muted-foreground">+{c.education.length - 3} more</li>
+                    )}
+                    {c.education.length === 0 && (
+                      <li className="text-muted-foreground">Not provided</li>
                     )}
                   </ul>
                 ))}
+              </ComparisonRow>
+
+              {/* Interview focus */}
+              <div className="mt-6">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
+                  Suggested interview focus
+                </div>
+                <div
+                  className="grid gap-3"
+                  style={{ gridTemplateColumns: `160px repeat(${cols}, minmax(0, 1fr))` }}
+                >
+                  <div />
+                  {candidates.map((c) => (
+                    <ul key={c.match_id} className="text-xs space-y-1 list-disc pl-4">
+                      {/* Interview questions for a decided candidate are stale
+                        advice (audit S-19). */}
+                      {c.stage === "hired" || c.stage === "not_moving_forward" ? (
+                        <li className="list-none text-muted-foreground">
+                          Decision already made — no interview needed.
+                        </li>
+                      ) : (
+                        <>
+                          {c.interview_guide.slice(0, 3).map((q, i) => (
+                            <li key={i}>{q.question}</li>
+                          ))}
+                          {c.interview_guide.length > 3 && (
+                            <li className="list-none text-muted-foreground">
+                              +{c.interview_guide.length - 3} more on the candidate page
+                            </li>
+                          )}
+                          {c.interview_guide.length === 0 && (
+                            <li className="list-none text-muted-foreground">
+                              No suggestions available.
+                            </li>
+                          )}
+                        </>
+                      )}
+                    </ul>
+                  ))}
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );

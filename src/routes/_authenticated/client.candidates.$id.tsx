@@ -556,8 +556,8 @@ function CandidateDetailPage() {
                 <h2 className="text-sm font-semibold">After the interview</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Interviews are arranged directly between you and the candidate, outside TaaSFlow.
-                  Use <strong>Add feedback</strong> in the stage actions to record what you learned,
-                  and move the card on the candidates board to track where things stand.
+                  Use <strong>Give feedback</strong> in the stage actions to record what you
+                  learned, and move the card on the candidates board to track where things stand.
                 </p>
                 <Button asChild variant="outline" size="sm" className="mt-3">
                   <Link to="/client/candidates" search={{ view: "board" } as never}>

@@ -356,7 +356,7 @@ export function PlanPanel({
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">{hasPlan ? "Change plan" : "Buy a plan"}</h3>
             <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
-              {showAll ? "Hide options" : "See options"}
+              {showAll ? "Hide options" : hasPlan ? "Change plan" : "Buy a plan"}
             </Button>
           </div>
 

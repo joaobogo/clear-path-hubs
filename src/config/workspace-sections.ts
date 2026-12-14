@@ -23,7 +23,7 @@ export const CLIENT_SECTION_GROUPS: SectionGroup[] = [
     id: "candidates",
     label: "Candidates",
     tabs: [
-      { to: "/client/candidates", label: "Shortlist" },
+      { to: "/client/candidates", label: "Candidates" },
       { to: "/client/talent-pool", label: "Talent pool" },
     ],
   },
@@ -61,10 +61,7 @@ export const ADMIN_SECTION_GROUPS: SectionGroup[] = [
   {
     id: "command",
     label: "Command",
-    tabs: [
-      { to: "/admin", label: "Overview", exact: true },
-
-    ],
+    tabs: [{ to: "/admin", label: "Overview", exact: true }],
   },
   {
     id: "delivery",
@@ -92,7 +89,6 @@ export const ADMIN_SECTION_GROUPS: SectionGroup[] = [
       { to: "/admin/outcome-sla", label: "Answers we owe" },
       { to: "/admin/intake-quality", label: "Intake quality" },
       { to: "/admin/qa-report", label: "QA report" },
-
     ],
   },
 
@@ -132,7 +128,6 @@ export const ADMIN_SECTION_GROUPS: SectionGroup[] = [
       { to: "/admin/seo", label: "Search visibility" },
       { to: "/admin/integrations", label: "Integration health" },
       { to: "/admin/tracking", label: "Consent & tracking" },
-
     ],
   },
   {

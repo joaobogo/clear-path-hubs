@@ -53,14 +53,16 @@ export function MemoryCard({ memory, onOpen }: { memory: TalentMemoryDTO; onOpen
   return (
     <li className="rounded-xl border bg-card p-4 shadow-sm transition hover:shadow-md">
       <button className="w-full text-left" onClick={onOpen}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-medium">
+        {/* The status pill sits on its own line so names and titles are never
+            cut short beside it (audit 14 Dec, L15). */}
+        <div className="flex flex-col items-start gap-1.5">
+          <div className="w-full min-w-0">
+            <p className="font-medium [overflow-wrap:anywhere]">
               {memory.candidate.display_name}
               <UnicornMarker score={memory.score_snapshot} className="ml-1" />
             </p>
             {memory.candidate.headline && (
-              <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                 {memory.candidate.headline}
               </p>
             )}

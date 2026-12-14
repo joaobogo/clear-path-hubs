@@ -257,7 +257,9 @@ function OverviewPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className="truncate text-2xl sm:text-3xl font-semibold tracking-tight">
-            {data?.org?.name ?? "Overview"}
+            {/* Same name as the menu and the loading skeleton; the workspace
+                name is already in the sidebar (audit 14 Dec, L14). */}
+            Overview
           </h1>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
