@@ -142,28 +142,28 @@ export const getClientCandidates = createServerFn({ method: "GET" })
 
     const { data: rawRows, error } = await q.order("delivered_at", { ascending: false });
     if (error) throw new Error(error.message);
-    const rows = await hydrateClientCandidateProfiles(rawRows as AnyRow[]);
-
-    // Verified, shareable evidence for the shortlist cards.
-    const matchIds = ((rows as AnyRow[]) ?? []).map((r) => r.id as string);
-    const evidenceByMatch = await loadClientEvidenceItems(context.supabase, matchIds);
-
-    // What the client has already answered, and which candidates hold a
-    // confirmed offer record. The snapshot tiles count "awaiting your review"
-    // and "hired" from these, so a tile can never read a different figure from
-    // the board column beneath it or from Overview, Roles and Insights.
-    const decidedMatches = new Set<string>();
-    if (matchIds.length > 0) {
-      const { loadAnsweredMatchIds } = await import("@/lib/client/waiting-on-you.server");
-      for (const id of await loadAnsweredMatchIds(context.supabase, matchIds)) {
-        decidedMatches.add(id);
-      }
-    }
-    const { indexConfirmedHires, loadConfirmedHires } =
-      await import("@/lib/hires/confirmed.server");
-    const confirmedHires = indexConfirmedHires(
-      await loadConfirmedHires(context.supabase, data.orgId),
-    );
+    // Verified, shareable evidence for the shortlist cards, what the client
+    // has already answered, and which candidates hold a confirmed offer
+    // record. The snapshot tiles count "awaiting your review" and "hired"
+    // from these, so a tile can never read a different figure from the board
+    // column beneath it or from Overview, Roles and Insights. The reads only
+    // need the match ids, so they run together (audit 14 Dec, H3: 4-8 s).
+    const matchIds = ((rawRows as AnyRow[]) ?? []).map((r) => r.id as string);
+    const [{ loadAnsweredMatchIds }, { indexConfirmedHires, loadConfirmedHires }] =
+      await Promise.all([
+        import("@/lib/client/waiting-on-you.server"),
+        import("@/lib/hires/confirmed.server"),
+      ]);
+    const [rows, evidenceByMatch, answeredIds, hireRecords] = await Promise.all([
+      hydrateClientCandidateProfiles(rawRows as AnyRow[]),
+      loadClientEvidenceItems(context.supabase, matchIds),
+      matchIds.length > 0
+        ? loadAnsweredMatchIds(context.supabase, matchIds)
+        : Promise.resolve(new Set<string>()),
+      loadConfirmedHires(context.supabase, data.orgId),
+    ]);
+    const decidedMatches = new Set<string>(answeredIds);
+    const confirmedHires = indexConfirmedHires(hireRecords);
 
     // Which of these scores rest on the CV alone (scoring/cv-only.ts).
     const { withScreeningFacts } = await import("@/lib/scoring/cv-only.server");

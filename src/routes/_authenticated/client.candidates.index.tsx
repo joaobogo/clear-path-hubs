@@ -491,8 +491,14 @@ function CandidatesPage() {
         orgId={orgId}
         ctxRole={ctx?.active?.role}
         onApplySavedView={(f) => navigate({ search: { ...search, ...f } as never })}
-        resultCount={filtered.length}
-        totalCount={(rowsRaw as ClientCandidateDTO[]).length}
+        // No count until the list has arrived: "0 candidates" while loading
+        // read as an empty workspace (audit 14 Dec, H3).
+        resultCount={listPanel.loading || rowsStatus !== "success" ? undefined : filtered.length}
+        totalCount={
+          listPanel.loading || rowsStatus !== "success"
+            ? undefined
+            : (rowsRaw as ClientCandidateDTO[]).length
+        }
       />
 
       {/* Applications still in assessment, stated above the rows. The empty

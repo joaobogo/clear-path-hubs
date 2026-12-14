@@ -104,12 +104,16 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       { loadClientWeekActivity },
       { countOpenRolesForOrg },
       { countOpenOffers },
+      { loadConfirmedHires },
+      { supabaseAdmin: auditDb },
     ] = await Promise.all([
       import("./client/interviews-awaiting-feedback.server"),
       import("@/lib/kpis/seats.server"),
       import("./client/week-activity.server"),
       import("@/lib/kpis/open-roles.server"),
       import("@/lib/kpis/candidates-in-play.server"),
+      import("@/lib/kpis/confirmed-hires.server"),
+      import("@/integrations/supabase/client.server"),
     ]);
 
     const [
@@ -124,6 +128,10 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       openOffers,
       inReviewRes,
       blockedRes,
+      orgRowRes,
+      confirmedHires,
+      latestMatchesRes,
+      recentMessagesRes,
     ] = await Promise.all([
       getInterviewsAwaitingFeedback(context.supabase, data.orgId),
       // 1. Unified open items and blocked roles.
@@ -192,33 +200,88 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         .eq("organization_id", data.orgId)
         .neq("client_visibility", "visible")
         .in("processing_state", PROCESSING_STATES_BLOCKED),
+      // The organisation's own name, so the header greets a client by name
+      // even before their first role goes live (audit #4, M15).
+      context.supabase.from("organizations").select("name").eq("id", data.orgId).maybeSingle(),
+      // Same reader and rule as Insights' "Hires · YTD" (dashboard v2, D6).
+      loadConfirmedHires(context.supabase, data.orgId),
+      // Latest delivered candidates (top 4 — kept concise).
+      excludeTestRecords(
+        context.supabase
+          .from("candidate_matches")
+          .select(
+            `id, stage, delivered_at, position_id, candidate_profile_id, intro_video_url, processing_state,
+             candidate_profiles(id, full_name, headline, location, availability, years_experience, summary),
+             positions(id, title),
+             score_runs:approved_score_run_id (score, final_score, fit_label, fit_band, explanation, result, requirement_coverage, evidence, completed_at, engine_version, input_hash)`,
+          )
+          .eq("organization_id", data.orgId)
+          .eq("client_visibility", "visible"),
+      )
+        .order("delivered_at", { ascending: false })
+        .limit(4),
+      // Recent messages (last 3). Attributed to the real sender: labelling a
+      // client's own message "TaaSFlow" made the panel read as if we wrote it.
+      context.supabase
+        .from("messages")
+        .select("id, body, created_at, sender_user_id, thread_id")
+        .eq("thread_id", data.orgId)
+        .order("created_at", { ascending: false })
+        .limit(3),
     ]);
 
+    // Second and last round: reads that need a result from the first one.
+    // Each used to be its own await, one after another; together they were
+    // most of the Overview's 6-11 s load (audit 14 Dec, H2).
     const completedInterviews = ((interviewsRes as AnyRow).data as AnyRow[]) ?? [];
-    const scoredInterviewIds = new Set<string>();
-    if (completedInterviews.length > 0) {
-      const { data: cards } = await s
-        .from("interview_scorecards")
-        .select("interview_id")
-        .in(
-          "interview_id",
-          completedInterviews.map((i) => i.id),
-        );
-      for (const c of (cards as AnyRow[]) ?? []) {
-        scoredInterviewIds.add(c.interview_id as string);
-      }
-    }
-
     const { data: positions, error: positionsError } = positionsQueryRes as AnyRow;
     const activePositionsList = (positions as AnyRow[]) ?? [];
+    const allPositionIds = activePositionsList.map((p) => p.id as string);
+    const overviewPositionIds = activePositionsList.slice(0, 6).map((p) => p.id as string);
+    const latestMatches = (latestMatchesRes as AnyRow).data as AnyRow[] | null;
+    const [scorecardsRes, healthCommitmentRes, overviewStageDates, eventsRes, hydratedLatest] =
+      await Promise.all([
+        completedInterviews.length > 0
+          ? s
+              .from("interview_scorecards")
+              .select("interview_id")
+              .in(
+                "interview_id",
+                completedInterviews.map((i) => i.id),
+              )
+          : Promise.resolve({ data: [] as AnyRow[] }),
+        allPositionIds.length
+          ? context.supabase
+              .from("position_commitments")
+              .select("position_id, first_shortlist_days, baseline_at")
+              .eq("organization_id", data.orgId)
+              .in("position_id", allPositionIds)
+          : Promise.resolve({ data: [] as AnyRow[], error: null }),
+        overviewPositionIds.length
+          ? loadRoleStageDates(context.supabase, data.orgId, overviewPositionIds)
+          : Promise.resolve(new Map()),
+        // "What changed" — client-relevant events only, same window as the
+        // "This week" tiles so list and counts cannot disagree. audit_events is
+        // staff-only under RLS; read whitelisted actions with the admin client,
+        // still scoped to this organization.
+        (auditDb as AnyRow)
+          .from("audit_events")
+          .select("id, action, entity_type, created_at")
+          .eq("organization_id", data.orgId)
+          .in("action", [...CLIENT_RELEVANT_ACTIONS])
+          .gte("created_at", weekActivity.windowStart)
+          .lte("created_at", weekActivity.windowEnd)
+          .order("created_at", { ascending: false })
+          .limit(6),
+        hydrateClientCandidateProfiles(latestMatches as AnyRow[]),
+      ]);
 
-    // The organisation's own name, so the header greets a client by name even
-    // before their first role goes live (audit #4, M15).
-    const { data: orgRow } = await context.supabase
-      .from("organizations")
-      .select("name")
-      .eq("id", data.orgId)
-      .maybeSingle();
+    const scoredInterviewIds = new Set<string>();
+    for (const c of ((scorecardsRes as AnyRow).data as AnyRow[]) ?? []) {
+      scoredInterviewIds.add(c.interview_id as string);
+    }
+
+    const orgRow = (orgRowRes as AnyRow).data;
     const orgName = ((orgRow as AnyRow)?.name as string | null) || null;
 
     // Reconciliation (B4/B3): ensure KPI counts use the same positions we just loaded.
@@ -251,11 +314,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       in_review_by_taasflow: ((inReviewRes as AnyRow)?.count as number | null) ?? 0,
       blocked_by_taasflow: ((blockedRes as AnyRow)?.count as number | null) ?? 0,
       // Same reader and rule as Insights' "Hires · YTD" (dashboard v2, D6).
-      hires_ytd: hiresYearToDate(
-        await (
-          await import("@/lib/kpis/confirmed-hires.server")
-        ).loadConfirmedHires(context.supabase, data.orgId),
-      ),
+      hires_ytd: hiresYearToDate(confirmedHires),
     };
 
     // Summary of activity for the header
@@ -277,14 +336,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // One judgement plus three figures. Every input is a recorded date or a
     // stored commitment; nothing is projected. If any input fails to load we
     // return null so the client shows an error state rather than "on track".
-    const allPositionIds = activePositionsList.map((p) => p.id as string);
-    const { data: healthCommitmentRows, error: healthCommitmentError } = allPositionIds.length
-      ? await context.supabase
-          .from("position_commitments")
-          .select("position_id, first_shortlist_days, baseline_at")
-          .eq("organization_id", data.orgId)
-          .in("position_id", allPositionIds)
-      : { data: [] as AnyRow[], error: null };
+    const { data: healthCommitmentRows, error: healthCommitmentError } =
+      healthCommitmentRes as AnyRow;
 
     const nowMs = Date.now();
     const deliveredPositionIds = new Set(
@@ -339,18 +392,11 @@ export const loadClientOverview = createServerFn({ method: "GET" })
 
     // Real stage dates + our own promises — the only inputs to plain-language
     // status and the "at risk" signal. Nothing is inferred or projected.
-    const overviewPositionIds = activePositionsList.slice(0, 6).map((p) => p.id as string);
-    const overviewStageDates = overviewPositionIds.length
-      ? await loadRoleStageDates(context.supabase, data.orgId, overviewPositionIds)
-      : new Map();
-
-    const { data: commitmentRows } = overviewPositionIds.length
-      ? await context.supabase
-          .from("position_commitments")
-          .select("position_id, first_shortlist_days, baseline_at")
-          .eq("organization_id", data.orgId)
-          .in("position_id", overviewPositionIds)
-      : { data: [] as AnyRow[] };
+    // The overview roles are a subset of the health read above: no second query.
+    const overviewIdSet = new Set(overviewPositionIds);
+    const commitmentRows = ((healthCommitmentRows as AnyRow[]) ?? []).filter((c) =>
+      overviewIdSet.has(c.position_id as string),
+    );
     const commitmentByPosition = new Map<string, AnyRow>(
       ((commitmentRows as AnyRow[]) ?? []).map((c) => [c.position_id as string, c]),
     );
@@ -607,50 +653,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     });
     const next_milestones_failed = Boolean(positionsError);
 
-    // Latest delivered candidates (top 4 — kept concise).
-    // Tail reads fan out together — only profile hydration depends on the
-    // matches result (audit X-02).
-    const { supabaseAdmin: auditDb } = await import("@/integrations/supabase/client.server");
-    const [latestMatchesRes, recentMessagesRes, eventsRes] = await Promise.all([
-      excludeTestRecords(
-        context.supabase
-          .from("candidate_matches")
-          .select(
-            `id, stage, delivered_at, position_id, candidate_profile_id, intro_video_url, processing_state,
-             candidate_profiles(id, full_name, headline, location, availability, years_experience, summary),
-             positions(id, title),
-             score_runs:approved_score_run_id (score, final_score, fit_label, fit_band, explanation, result, requirement_coverage, evidence, completed_at, engine_version, input_hash)`,
-          )
-          .eq("organization_id", data.orgId)
-          .eq("client_visibility", "visible"),
-      )
-        .order("delivered_at", { ascending: false })
-        .limit(4),
-      // Recent messages (last 3). Attributed to the real sender: labelling a
-      // client's own message "TaaSFlow" made the panel read as if we wrote it.
-      context.supabase
-        .from("messages")
-        .select("id, body, created_at, sender_user_id, thread_id")
-        .eq("thread_id", data.orgId)
-        .order("created_at", { ascending: false })
-        .limit(3),
-      // "What changed" — client-relevant events only, same window as the
-      // "This week" tiles so list and counts cannot disagree. audit_events is
-      // staff-only under RLS; read whitelisted actions with the admin client,
-      // still scoped to this organization.
-      (auditDb as AnyRow)
-        .from("audit_events")
-        .select("id, action, entity_type, created_at")
-        .eq("organization_id", data.orgId)
-        .in("action", [...CLIENT_RELEVANT_ACTIONS])
-        .gte("created_at", weekActivity.windowStart)
-        .lte("created_at", weekActivity.windowEnd)
-        .order("created_at", { ascending: false })
-        .limit(6),
-    ]);
-
-    const latestMatches = (latestMatchesRes as AnyRow).data as AnyRow[] | null;
-    const latest_candidates = (await hydrateClientCandidateProfiles(latestMatches as AnyRow[]))
+    const latest_candidates = hydratedLatest
       .map(toClientCandidateDTO)
       .sort((a: AnyRow, b: AnyRow) => {
         const scoreOf = (c: AnyRow) => (typeof c.score === "number" ? c.score : -Infinity);

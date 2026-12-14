@@ -37,10 +37,15 @@ export async function getInterviewsAwaitingFeedback(
   supabase: any,
   orgId: string,
 ): Promise<FeedbackQueueItem[]> {
-  const legacy = await getLegacyInterviewsAwaitingFeedback(supabase, orgId);
-  const stage = await getStageMatchesAwaitingFeedback(supabase, orgId, {
-    coveredMatchIds: new Set(legacy.map((i) => i.candidate_match_id)),
-  });
+  // Both reads run together; a match already listed through a legacy
+  // interview row is dropped from the stage list afterwards (same rule as
+  // coveredMatchIds, without waiting on one read before starting the other).
+  const [legacy, stageAll] = await Promise.all([
+    getLegacyInterviewsAwaitingFeedback(supabase, orgId),
+    getStageMatchesAwaitingFeedback(supabase, orgId),
+  ]);
+  const covered = new Set(legacy.map((i) => i.candidate_match_id));
+  const stage = stageAll.filter((i) => !covered.has(i.candidate_match_id));
   return [...legacy, ...stage];
 }
 
@@ -51,7 +56,11 @@ export async function getInterviewsAwaitingFeedback(
 export async function getStageMatchesAwaitingFeedback(
   supabase: any,
   orgId: string,
-  opts: { matchId?: string; stages?: readonly string[]; coveredMatchIds?: ReadonlySet<string> } = {},
+  opts: {
+    matchId?: string;
+    stages?: readonly string[];
+    coveredMatchIds?: ReadonlySet<string>;
+  } = {},
 ): Promise<FeedbackQueueItem[]> {
   const stages = opts.stages ?? ["interview_process"];
   let q = supabase
@@ -67,19 +76,27 @@ export async function getStageMatchesAwaitingFeedback(
   if (list.length === 0) return [];
   const ids = list.map((m) => m.id as string);
 
-  const [{ data: cards }, { data: hist }] = await Promise.all([
-    supabase
-      .from("interview_scorecards")
-      .select("candidate_match_id")
-      .eq("organization_id", orgId)
-      .in("candidate_match_id", ids),
-    supabase
-      .from("candidate_stage_history")
-      .select("candidate_match_id, created_at")
-      .eq("to_stage", "interview_process")
-      .in("candidate_match_id", ids),
-  ]);
-  const scored = new Set(((cards as AnyRow[] | null) ?? []).map((c) => c.candidate_match_id as string));
+  const [{ hydrateClientCandidateProfiles }, { data: cards }, { data: hist }, { data: nameData }] =
+    await Promise.all([
+      import("@/lib/client-candidate-hydrate.server"),
+      supabase
+        .from("interview_scorecards")
+        .select("candidate_match_id")
+        .eq("organization_id", orgId)
+        .in("candidate_match_id", ids),
+      supabase
+        .from("candidate_stage_history")
+        .select("candidate_match_id, created_at")
+        .eq("to_stage", "interview_process")
+        .in("candidate_match_id", ids),
+      supabase
+        .from("candidate_matches")
+        .select("id, candidate_profile_id, candidate_profiles:candidate_profile_id(id, full_name)")
+        .in("id", ids),
+    ]);
+  const scored = new Set(
+    ((cards as AnyRow[] | null) ?? []).map((c) => c.candidate_match_id as string),
+  );
   const entered = new Map<string, string>();
   for (const h of (hist as AnyRow[] | null) ?? []) {
     const id = h.candidate_match_id as string;
@@ -87,11 +104,6 @@ export async function getStageMatchesAwaitingFeedback(
     if (!entered.has(id) || at > entered.get(id)!) entered.set(id, at);
   }
 
-  const { hydrateClientCandidateProfiles } = await import("@/lib/client-candidate-hydrate.server");
-  const { data: nameData } = await supabase
-    .from("candidate_matches")
-    .select("id, candidate_profile_id, candidate_profiles:candidate_profile_id(id, full_name)")
-    .in("id", ids);
   const hydrated = await hydrateClientCandidateProfiles((nameData as AnyRow[]) ?? []);
   const names = new Map<string, string>();
   for (const m of hydrated) {
@@ -120,7 +132,7 @@ async function getLegacyInterviewsAwaitingFeedback(
   orgId: string,
 ): Promise<FeedbackQueueItem[]> {
   const nowIso = new Date().toISOString();
-  
+
   // 1. Load interviews that are in a state where feedback is possible (scheduled or completed)
   const { data: rows, error } = await supabase
     .from("interviews")
@@ -157,10 +169,8 @@ async function getLegacyInterviewsAwaitingFeedback(
     .from("candidate_matches")
     .select("id, candidate_profile_id, candidate_profiles:candidate_profile_id(id, full_name)")
     .in("id", Array.from(new Set(matchIds)));
-  
-  const { hydrateClientCandidateProfiles } = await import(
-    "@/lib/client-candidate-hydrate.server"
-  );
+
+  const { hydrateClientCandidateProfiles } = await import("@/lib/client-candidate-hydrate.server");
   const hydrated = await hydrateClientCandidateProfiles((nameData as AnyRow[]) ?? []);
   const nameMap = new Map<string, string>();
   for (const m of hydrated) {
@@ -172,9 +182,10 @@ async function getLegacyInterviewsAwaitingFeedback(
     .filter((iv) => !done.has(iv.id as string))
     .map((iv) => {
       const happened = happenedAt(iv);
-      const candidateName = nameMap.get(iv.candidate_match_id as string) || 
-                           (iv.candidate_matches?.candidate_profiles?.full_name as string) || 
-                           "Candidate";
+      const candidateName =
+        nameMap.get(iv.candidate_match_id as string) ||
+        (iv.candidate_matches?.candidate_profiles?.full_name as string) ||
+        "Candidate";
       return {
         interview_id: iv.id as string,
         candidate_match_id: iv.candidate_match_id as string,
