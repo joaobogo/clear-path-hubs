@@ -372,8 +372,12 @@ function OverviewPage() {
                 <OverviewNumber label="Open roles" value={kpis.active_positions} />
                 <OverviewNumber
                   label="Waiting on you"
-                  value={kpis.awaiting_decision}
-                  tone={kpis.awaiting_decision > 0 ? "warning" : "default"}
+                  value={Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision)}
+                  tone={
+                    Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision) > 0
+                      ? "warning"
+                      : "default"
+                  }
                 />
                 <OverviewNumber label="Hires this year" value={(kpis as Any).hires_ytd ?? 0} />
               </section>

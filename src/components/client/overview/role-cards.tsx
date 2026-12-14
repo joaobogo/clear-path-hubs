@@ -74,7 +74,7 @@ export function OverviewRoleCards({
       <ul className="grid gap-3 sm:grid-cols-2">
         {roles.map((r) => {
           const top = best.get(r.position_id);
-          const waiting = Number(r.delivered_pending ?? 0);
+          const waiting = Number(r.waiting_on_you ?? r.delivered_pending ?? 0);
           return (
             <li key={r.position_id}>
               <Link

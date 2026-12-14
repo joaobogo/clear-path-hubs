@@ -154,12 +154,9 @@ export const getClientCandidates = createServerFn({ method: "GET" })
     // the board column beneath it or from Overview, Roles and Insights.
     const decidedMatches = new Set<string>();
     if (matchIds.length > 0) {
-      const { data: decisions } = await context.supabase
-        .from("client_decisions")
-        .select("candidate_match_id")
-        .in("candidate_match_id", matchIds);
-      for (const d of (decisions as AnyRow[]) ?? []) {
-        if (d.candidate_match_id) decidedMatches.add(d.candidate_match_id as string);
+      const { loadAnsweredMatchIds } = await import("@/lib/client/waiting-on-you.server");
+      for (const id of await loadAnsweredMatchIds(context.supabase, matchIds)) {
+        decidedMatches.add(id);
       }
     }
     const { indexConfirmedHires, loadConfirmedHires } =

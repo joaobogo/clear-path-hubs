@@ -177,7 +177,11 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   const inProgress =
     summary.delivered + summary.shortlisted + summary.interviewing + summary.offers;
   // Same predicate as Overview and the Roles list: delivered, not yet decided.
-  const waitingOnYou = Number(data.kpis?.awaiting_decision ?? summary.delivered);
+  const waitingOnYou = Number(
+    (data.kpis as { waiting_on_you?: number } | undefined)?.waiting_on_you ??
+      data.kpis?.awaiting_decision ??
+      summary.delivered,
+  );
   const needsClarification = position.status === "needs_clarification";
 
   return (

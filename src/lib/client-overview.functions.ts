@@ -7,6 +7,7 @@ const QUEUE_DISPLAY_LIMIT = 10;
 import { POSITION_STATUSES_HIRING } from "@/lib/vocabulary";
 import { excludeTestRecords } from "@/lib/client/test-record-filter";
 import { hiresYearToDate } from "@/lib/hires/confirmed";
+import { waitingCountsByRole, waitingOnYou } from "@/lib/client/waiting-on-you";
 import { CLIENT_RELEVANT_ACTIONS } from "@/lib/client-activity-actions";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -222,6 +223,20 @@ export const loadClientOverview = createServerFn({ method: "GET" })
 
     // Reconciliation (B4/B3): ensure KPI counts use the same positions we just loaded.
     // Hires come from computeKpis, which reads the confirmed offer records.
+    // "Waiting on you" — one list, read by the tile, the queue and every role
+    // chip (client/waiting-on-you.ts).
+    const waitingItems = waitingOnYou(
+      rows,
+      interviewsAwaitingFeedback.map((iv) => ({
+        candidate_match_id: iv.candidate_match_id,
+        position_id: iv.position_id,
+        candidate_name: iv.candidate_name,
+        happened_at: iv.happened_at,
+      })),
+      Date.now(),
+    );
+    const waitingByRole = waitingCountsByRole(waitingItems);
+
     const kpis = {
       ...computeKpis(rows, activePositions),
       // Awaiting a decision comes from the one predicate in computeKpis
@@ -231,7 +246,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       // Open offers come from their one reader, never from the length of a
       // queue list on this page.
       offers: openOffers,
-      missing_feedback: interviewsAwaitingFeedback.length,
+      missing_feedback: waitingItems.filter((i) => i.kind === "feedback").length,
+      waiting_on_you: waitingItems.length,
       in_review_by_taasflow: ((inReviewRes as AnyRow)?.count as number | null) ?? 0,
       blocked_by_taasflow: ((blockedRes as AnyRow)?.count as number | null) ?? 0,
       // Same reader and rule as Insights' "Hires · YTD" (dashboard v2, D6).
@@ -405,6 +421,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         status: p.status as string,
         next,
         delivered_pending: awaiting.length,
+        waiting_on_you: waitingByRole.get(p.id as string) ?? 0,
         // Plain-language stage, when it started, and how long it has been there.
         stage_label: progress.currentLabel,
         stage_hint: progress.steps[progress.currentIndex]?.hint ?? "",
@@ -433,8 +450,11 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // Unified source: the decision queue now reads from the same open items list
     // used by the headers and the "Your open items" strip, EXCEPT for feedback
     // which now uses the shared canonical query to ensure counts match exactly.
+    // "What needs you" lists exactly the waiting-on-you items: decisions and
+    // feedback. Brief questions have their own panel on Overview; offers sit on
+    // the role page and board.
     const otherQueueItems: QueueItem[] = openItemsResponse.items
-      .filter((item) => item.kind !== "missing_feedback")
+      .filter((item) => item.kind === "pending_decision")
       .map((item) => {
         let kind: QueueKind = "decision";
         if (item.kind === "offer") kind = "offer";
@@ -470,23 +490,30 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         };
       });
 
-    const feedbackQueueItems: QueueItem[] = interviewsAwaitingFeedback.map((iv) => ({
-      key: `missing_feedback:${iv.interview_id}`,
-      kind: "feedback",
-      concerns: `Give interview feedback for ${iv.candidate_name}`,
-      role_title: iv.position_title,
-      position_id: iv.position_id,
-      subject_id: iv.interview_id,
-      due_at: iv.prompt_from,
-      overdue: !!iv.prompt_from && new Date(iv.prompt_from).getTime() < nowMs,
-      due_label: iv.prompt_from
-        ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          openItemDueLabel({ due_at: iv.prompt_from } as any, nowMs)
-        : "Due soon",
-      waiting_since: iv.happened_at,
-      action: "Feedback",
-      to: `/client/candidates/${iv.candidate_match_id}`,
-    }));
+    const feedbackSeen = new Set<string>();
+    const feedbackQueueItems: QueueItem[] = interviewsAwaitingFeedback
+      .filter((iv) => {
+        if (feedbackSeen.has(iv.candidate_match_id)) return false;
+        feedbackSeen.add(iv.candidate_match_id);
+        return true;
+      })
+      .map((iv) => ({
+        key: `missing_feedback:${iv.interview_id}`,
+        kind: "feedback",
+        concerns: `Give interview feedback for ${iv.candidate_name}`,
+        role_title: iv.position_title,
+        position_id: iv.position_id,
+        subject_id: iv.interview_id,
+        due_at: iv.prompt_from,
+        overdue: !!iv.prompt_from && new Date(iv.prompt_from).getTime() < nowMs,
+        due_label: iv.prompt_from
+          ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            openItemDueLabel({ due_at: iv.prompt_from } as any, nowMs)
+          : "Due soon",
+        waiting_since: iv.happened_at,
+        action: "Feedback",
+        to: `/client/candidates/${iv.candidate_match_id}`,
+      }));
 
     const queueGroups = buildQueue([...otherQueueItems, ...feedbackQueueItems]);
     // The queue is capped for display. It was capped silently, so a client

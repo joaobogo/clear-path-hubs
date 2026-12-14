@@ -1,5 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- untyped Supabase rows, pre-existing */
 // Position list, detail and blueprint confirmation.
 // Thin server-function wrapper: helpers live in client-shared.server.ts.
+import { waitingOnYou } from "@/lib/client/waiting-on-you";
 import { createServerFn } from "@tanstack/react-start";
 import { isQaFixtureTitle } from "@/lib/client/test-record-filter";
 import { briefField } from "@/lib/position-info-requests";
@@ -16,14 +18,10 @@ import {
 import { CLIENT_PERMISSIONS, type ClientPermission } from "@/lib/authz";
 import { computeRoleLaunchState } from "@/lib/role-launch.server";
 import { DECLINE_REASONS } from "@/lib/client-decision-reasons";
-import {
-  DEAL_BREAKER_REASON_CODES,
-  normalizeDealBreakers,
-} from "@/lib/client-deal-breakers";
+import { DEAL_BREAKER_REASON_CODES, normalizeDealBreakers } from "@/lib/client-deal-breakers";
 
 import {
   CLIENT_CANDIDATE_SELECT,
-
   loadKpiRows,
   loadRoleStageDates,
   computeKpis,
@@ -118,9 +116,7 @@ export const getClientPositions = createServerFn({ method: "GET" })
       "closed",
       "archived",
     ];
-    const statusFilter: string[] = data.status
-      ? statusesForRoleTab(data.status)
-      : ALL_STATUSES;
+    const statusFilter: string[] = data.status ? statusesForRoleTab(data.status) : ALL_STATUSES;
     const { data: positions, error } = await context.supabase
       .from("positions")
       .select(
@@ -147,14 +143,32 @@ export const getClientPositions = createServerFn({ method: "GET" })
       if (!byPosition.has(r.position_id)) byPosition.set(r.position_id, []);
       byPosition.get(r.position_id)!.push(r);
     }
+    // Feedback due per role, so the sentence matches every "Waiting on you".
+    const { getInterviewsAwaitingFeedback } =
+      await import("@/lib/client/interviews-awaiting-feedback.server");
+    const allFeedback = await getInterviewsAwaitingFeedback(context.supabase, data.orgId);
     return visiblePositions.map((p) => {
       const posRows = byPosition.get(p.id) ?? [];
       const kpi = computeKpis(posRows, 0);
-      const language = pipelineLanguageInput(posRows, p.status);
+      const roleWaiting = waitingOnYou(
+        posRows,
+        allFeedback
+          .filter((iv) => iv.position_id === p.id)
+          .map((iv) => ({
+            candidate_match_id: iv.candidate_match_id,
+            position_id: iv.position_id,
+            candidate_name: iv.candidate_name,
+            happened_at: iv.happened_at,
+          })),
+      );
+      const language = {
+        ...pipelineLanguageInput(posRows, p.status),
+        feedbackDue: roleWaiting.filter((i) => i.kind === "feedback").length,
+      };
       return {
         ...p,
 
-        kpis: kpi,
+        kpis: { ...kpi, waiting_on_you: roleWaiting.length },
         // Single shared mapping — the same role never shows two statuses.
         client_status: computeClientRoleStatus({
           status: String(p.status),
@@ -212,7 +226,9 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     // an upstream message ("pipeline_error:<message>", "gateway_unreachable:
     // <message>"), which the public status route also strips.
     if (typeof (position as AnyRow).blueprint_error === "string") {
-      (position as AnyRow).blueprint_error = String((position as AnyRow).blueprint_error).split(":")[0];
+      (position as AnyRow).blueprint_error = String((position as AnyRow).blueprint_error).split(
+        ":",
+      )[0];
     }
 
     // Client-visible candidates only. Wrong-tenant / unpublished filtered at source.
@@ -275,12 +291,25 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     const hires = roleKpis.hires;
     const remaining = Math.max(0, openings - hires);
 
-
     const matchIdList = ((matches as AnyRow[]) ?? []).map((m) => m.id as string);
     // Same vocabulary mapper the Roles list and Overview use, fed the same
     // canonical rows — one sentence, one set of numbers.
+    // "Waiting on you" for this role: the same list Overview counts.
+    const { getInterviewsAwaitingFeedback } =
+      await import("@/lib/client/interviews-awaiting-feedback.server");
+    const roleFeedback = (await getInterviewsAwaitingFeedback(context.supabase, data.orgId))
+      .filter((iv) => iv.position_id === data.positionId)
+      .map((iv) => ({
+        candidate_match_id: iv.candidate_match_id,
+        position_id: iv.position_id,
+        candidate_name: iv.candidate_name,
+        happened_at: iv.happened_at,
+      }));
+    const roleWaiting = waitingOnYou(roleKpiRows, roleFeedback);
+    const roleFeedbackDue = roleWaiting.filter((i) => i.kind === "feedback").length;
     const pipelineLine = buildPipelineStatusLine({
       ...pipelineLanguageInput(roleKpiRows, String(position.status)),
+      feedbackDue: roleFeedbackDue,
     });
 
     const positionStageDates = (
@@ -378,9 +407,7 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     // Expected first shortlist — only when a commitment baseline exists.
     const { data: commitment } = await context.supabase
       .from("position_commitments")
-      .select(
-        "position_id, baseline_at, first_shortlist_days, shortlist_size",
-      )
+      .select("position_id, baseline_at, first_shortlist_days, shortlist_size")
       .eq("position_id", data.positionId)
       .maybeSingle();
 
@@ -491,14 +518,14 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       story,
       commitment: (commitment as AnyRow | null)
         ? {
-            position_id: String((commitment as AnyRow)['position_id']),
-            first_shortlist_days: Number((commitment as AnyRow)['first_shortlist_days']),
-            shortlist_size: Number((commitment as AnyRow)['shortlist_size']),
-            baseline_at: String((commitment as AnyRow)['baseline_at']),
+            position_id: String((commitment as AnyRow)["position_id"]),
+            first_shortlist_days: Number((commitment as AnyRow)["first_shortlist_days"]),
+            shortlist_size: Number((commitment as AnyRow)["shortlist_size"]),
+            baseline_at: String((commitment as AnyRow)["baseline_at"]),
           }
         : null,
       commitment_contact_name: commitmentContactName,
-      kpis: roleKpis,
+      kpis: { ...roleKpis, waiting_on_you: roleWaiting.length },
       summary: {
         openings,
         hires,
@@ -604,9 +631,7 @@ export const createWorkspacePosition = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await assertEditor(context.supabase, context.userId, data.orgId);
-    const qa = await assertNoQaContamination(context.supabase, data.orgId, [
-      data.title,
-    ]);
+    const qa = await assertNoQaContamination(context.supabase, data.orgId, [data.title]);
     if (!qa.ok) throw new Error(qa.reason ?? "Invalid input");
     const trace_id = crypto.randomUUID();
     const { data: created, error } = await context.supabase

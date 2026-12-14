@@ -9,14 +9,11 @@ import { z } from "zod";
 import { CLIENT_PERMISSIONS, type ClientPermission } from "@/lib/authz";
 import { computeRoleLaunchState } from "@/lib/role-launch.server";
 import { DECLINE_REASONS } from "@/lib/client-decision-reasons";
-import {
-  DEAL_BREAKER_REASON_CODES,
-  normalizeDealBreakers,
-} from "@/lib/client-deal-breakers";
+import { DEAL_BREAKER_REASON_CODES, normalizeDealBreakers } from "@/lib/client-deal-breakers";
 
 import {
   CLIENT_CANDIDATE_SELECT,
-
+  isAwaitingClientDecision,
   loadKpiRows,
   loadRoleStageDates,
   computeKpis,
@@ -54,21 +51,16 @@ import {
 } from "@/lib/client/advance-gate";
 import { assessFreshness, type Freshness } from "@/lib/scoring/score-freshness";
 
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyRow = any;
 
-export const traceId = () => `cl_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+export const traceId = () =>
+  `cl_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 export type ClientRole =
-  | "client_admin"
-  | "client_editor"
-  | "client_viewer"
-  | "platform_admin"
-  | "operations";
-
+  "client_admin" | "client_editor" | "client_viewer" | "platform_admin" | "operations";
 
 // ─── Context resolution ─────────────────────────────────────────────────────
 
@@ -135,7 +127,8 @@ export function pipelineLanguageInput(rows: KpiRow[], status: string): PipelineS
   const { counts } = countLanes(rows);
   return {
     status,
-    awaitingReview: counts.delivered,
+    // The one "waiting for your decision" rule (client/waiting-on-you.ts).
+    awaitingReview: rows.filter(isAwaitingClientDecision).length,
     shortlisted: counts.shortlisted,
     offers: counts.offer,
     // A CONFIRMED hire, the same selector the Hires cell in the same table row
@@ -152,21 +145,14 @@ export function nextMilestoneFor(rows: KpiRow[], status: string): string | null 
   if (status === "paused") return "Position paused";
   if (status === "closed" || status === "archived") return null;
   if (rows.some((r) => r.stage === "offer")) return "Offer response";
-  if (rows.some((r) => r.stage === "interview_process"))
-    return "Interview outcome";
+  if (rows.some((r) => r.stage === "interview_process")) return "Interview outcome";
   if (rows.some((r) => r.stage === "shortlisted")) return "Move to interview stage";
   if (rows.length > 0) return "Review new candidates";
   return "Awaiting first candidates";
 }
 
 export type CandidateFilter =
-  | "all"
-  | "new"
-  | "top"
-  | "shortlisted"
-  | "interview"
-  | "hired"
-  | "not_moving_forward";
+  "all" | "new" | "top" | "shortlisted" | "interview" | "hired" | "not_moving_forward";
 
 // Canonical transition matrix — mirrored by client kanban STAGE_GRAPH.
 export const STAGE_GRAPH: Record<MatchStage, MatchStage[]> = {
@@ -184,7 +170,11 @@ export const STAGE_GRAPH: Record<MatchStage, MatchStage[]> = {
  * exists for that org. Throws the typed `SUPPORT_VIEW_READ_ONLY` error the
  * spec requires; UI translates it to a friendly toast.
  */
-export async function assertNotSupportViewReadOnly(supabase: AnyRow, userId: string, orgId: string) {
+export async function assertNotSupportViewReadOnly(
+  supabase: AnyRow,
+  userId: string,
+  orgId: string,
+) {
   const { data: isClientEditor } = await supabase.rpc("is_org_editor", {
     _user: userId,
     _org: orgId,
@@ -334,7 +324,11 @@ export const CLIENT_DECLINE_CODES: ReadonlySet<string> = new Set([
   ...DEAL_BREAKER_REASON_CODES,
 ]);
 
-export async function assertOrgAdmin(supabase: AnyRow, userId: string, orgId: string): Promise<void> {
+export async function assertOrgAdmin(
+  supabase: AnyRow,
+  userId: string,
+  orgId: string,
+): Promise<void> {
   await assertWorkspaceAdmin(supabase, userId, orgId);
 }
 

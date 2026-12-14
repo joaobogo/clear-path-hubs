@@ -23,6 +23,8 @@ export type PipelineStatusInput = {
   hires: number;
   /** Total candidates shared with the client for this role. */
   totalCandidates: number;
+  /** Interviewed candidates still waiting on the client's feedback. */
+  feedbackDue?: number;
 };
 
 function plural(n: number, one: string, many = `${one}s`): string {
@@ -44,8 +46,7 @@ export function buildPipelineStatusLine(
   const status = input.status;
   if (status === "draft")
     return "We're reviewing this role. You'll hear from us before the search goes live.";
-  if (status === "paused")
-    return "This search is on hold. Tell us when you'd like it restarted.";
+  if (status === "paused") return "This search is on hold. Tell us when you'd like it restarted.";
   if (status === "closed" || status === "archived") {
     return input.hires > 0
       ? `Closed — ${input.hires} ${plural(input.hires, "hire")} confirmed.`
@@ -58,15 +59,19 @@ export function buildPipelineStatusLine(
     parts.push(`${input.hires} ${plural(input.hires, "hire")} confirmed`);
   }
   if (input.offers > 0) {
-    parts.push(
-      `${input.offers} ${plural(input.offers, "offer")} out`,
-    );
+    parts.push(`${input.offers} ${plural(input.offers, "offer")} out`);
   }
   if (input.shortlisted > 0) {
     parts.push(`${input.shortlisted} ${plural(input.shortlisted, "candidate")} shortlisted`);
   }
-  if (input.awaitingReview > 0) {
-    parts.push(`${input.awaitingReview} awaiting your review`);
+  // Same figure as every "Waiting on you" tile (client/waiting-on-you.ts).
+  const feedbackDue = input.feedbackDue ?? 0;
+  const waiting = input.awaitingReview + feedbackDue;
+  if (waiting > 0) {
+    const detail: string[] = [];
+    if (input.awaitingReview > 0) detail.push(`${input.awaitingReview} to review`);
+    if (feedbackDue > 0) detail.push(`${feedbackDue} feedback`);
+    parts.push(`${waiting} waiting on you (${detail.join(", ")})`);
   }
 
   if (parts.length > 0) return joinClauses(parts);
@@ -85,8 +90,7 @@ export function buildPipelineActionLabel(
   input: Pick<PipelineStatusInput, "status" | "awaitingReview" | "offers">,
 ): string | null {
   if (["draft", "paused", "closed", "archived"].includes(input.status)) return null;
-  if (input.awaitingReview > 0)
-    return `${input.awaitingReview} awaiting your review`;
+  if (input.awaitingReview > 0) return `${input.awaitingReview} awaiting your review`;
   if (input.offers > 0)
     return `${input.offers} offer${input.offers === 1 ? "" : "s"} awaiting response`;
   return null;
@@ -134,5 +138,3 @@ export function buildPipelineActionTarget(
     };
   return null;
 }
-
-

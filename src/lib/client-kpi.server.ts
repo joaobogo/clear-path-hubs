@@ -4,6 +4,7 @@
 //
 // Server-only: consumed by createServerFn handlers via the authenticated
 // supabase client (RLS applies as the caller).
+import { isWaitingForDecision } from "@/lib/client/waiting-on-you";
 import { availabilityText, workAuthorizationText } from "@/lib/profile-display";
 import { APP_LOCALE } from "@/lib/format/datetime";
 import {
@@ -221,13 +222,10 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
 
     // Recorded client decisions — the only thing that clears a delivered
     // candidate out of "waiting on your decision".
-    const { data: decisions } = await supabase
-      .from("client_decisions")
-      .select("candidate_match_id")
-      .in("candidate_match_id", matchIds);
-    for (const d of (decisions as AnyRow[]) ?? []) {
-      if (d.candidate_match_id) decidedMatches.add(d.candidate_match_id as string);
-    }
+    // A reversed answer, or a stage move that never took, leaves the client
+    // still holding the decision (see waiting-on-you.ts).
+    const { loadAnsweredMatchIds } = await import("@/lib/client/waiting-on-you.server");
+    for (const id of await loadAnsweredMatchIds(supabase, matchIds)) decidedMatches.add(id);
 
     // Client-visible evidence comes from the one canonical read model
     // (`candidate_evidence_client`), not a nested embed — candidate_matches has
@@ -295,7 +293,7 @@ export function isInInterview(r: KpiRow): boolean {
  * here.
  */
 export function isAwaitingClientDecision(r: KpiRow): boolean {
-  return r.delivered_at != null && r.stage === "delivered" && !r.client_decided;
+  return isWaitingForDecision(r);
 }
 
 /** Earliest non-null timestamp in a list. */

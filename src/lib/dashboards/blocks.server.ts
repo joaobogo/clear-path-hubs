@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- untyped Supabase rows, pre-existing */
 /**
  * Server-only work behind personalised dashboards.
  *
@@ -26,11 +27,7 @@ type AnySupabase = {
 export type DashboardEntitlement = {
   allowed: boolean;
   /** Why they have it, or why they do not. */
-  reason:
-    | "annual_subscription"
-    | "staff_grant"
-    | "paid_addon"
-    | "not_entitled";
+  reason: "annual_subscription" | "staff_grant" | "paid_addon" | "not_entitled";
   source_label: string | null;
   expires_at: string | null;
 };
@@ -93,8 +90,6 @@ export async function resolveDashboardEntitlement(
 
 // ─── Block loaders ──────────────────────────────────────────────────────────
 
-
-
 function days(from: string, to: string) {
   return (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000;
 }
@@ -149,17 +144,10 @@ async function decisionsWaiting(sb: AnySupabase, org: string): Promise<BlockData
   // block used to count every delivered match regardless, so a client who had
   // put someone on hold still saw them "waiting" here while the Overview
   // correctly said zero. Same question, two answers, one screen apart.
-  const { data: decisions } = await sb
-    .from("client_decisions")
-    .select("candidate_match_id")
-    .in(
-      "candidate_match_id",
-      candidates.map((c) => c.id),
-    );
-  const decided = new Set(
-    ((decisions ?? []) as Array<{ candidate_match_id: string | null }>)
-      .map((d) => d.candidate_match_id)
-      .filter(Boolean),
+  const { loadAnsweredMatchIds } = await import("@/lib/client/waiting-on-you.server");
+  const decided = await loadAnsweredMatchIds(
+    sb,
+    candidates.map((c) => c.id),
   );
   const rows = candidates.filter((c) => !decided.has(c.id));
   if (rows.length === 0) return null;
@@ -213,8 +201,7 @@ async function timeToShortlist(sb: AnySupabase, org: string): Promise<BlockData 
       const id = p.id as string;
       const commitment = promiseBy.get(id);
       const start = (commitment?.baseline_at ?? p.search_live_at ?? p.published_at) as
-        | string
-        | undefined;
+        string | undefined;
       if (!start || !commitment) return null;
       const actual = firstDelivery.get(id);
       const promised = Number(commitment.first_shortlist_days);
@@ -223,7 +210,8 @@ async function timeToShortlist(sb: AnySupabase, org: string): Promise<BlockData 
         return {
           label: String(p.title),
           value: `Day ${elapsed} of ${promised}`,
-          note: elapsed > promised ? `${elapsed - promised} days past our promise` : "Still running",
+          note:
+            elapsed > promised ? `${elapsed - promised} days past our promise` : "Still running",
           href: `/client/positions/${id}`,
         };
       }
@@ -272,7 +260,13 @@ async function offerStatus(sb: AnySupabase, org: string): Promise<BlockData | nu
         href: "/client/candidates?view=board&stage=offer",
       })),
       ...(stalled > 0
-        ? [{ label: "no movement in 48h", value: stalled, href: "/client/candidates?view=board&stage=offer" }]
+        ? [
+            {
+              label: "no movement in 48h",
+              value: stalled,
+              href: "/client/candidates?view=board&stage=offer",
+            },
+          ]
         : []),
     ],
   };
