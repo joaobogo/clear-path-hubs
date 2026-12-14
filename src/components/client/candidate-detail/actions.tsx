@@ -31,11 +31,16 @@ export type ActionDef = { key: ActionKey; label: string };
 export const COMMON_MORE: ActionDef[] = [
   { key: "request_more_information", label: "Request more information" },
   { key: "hold", label: "Put on hold" },
-  { key: "submit_feedback", label: "Add feedback" },
   { key: "request_contact_release", label: "Request contact details" },
 ];
 
-export const ACTIONS_BY_STAGE: Record<MatchStage, { primary: ActionDef | null; more: ActionDef[] }> = {
+/** Shown as its own button beside the stage actions, not in the menu. */
+const FEEDBACK_ACTION: ActionDef = { key: "submit_feedback", label: "Give feedback" };
+
+export const ACTIONS_BY_STAGE: Record<
+  MatchStage,
+  { primary: ActionDef | null; more: ActionDef[] }
+> = {
   delivered: {
     primary: { key: "shortlist", label: "Shortlist" },
     more: [...COMMON_MORE, { key: "not_moving_forward", label: "Decline for this role" }],
@@ -50,15 +55,12 @@ export const ACTIONS_BY_STAGE: Record<MatchStage, { primary: ActionDef | null; m
   },
   offer: {
     primary: null,
-    more: [
-      { key: "submit_feedback", label: "Add feedback" },
-      { key: "not_moving_forward", label: "Decline for this role" },
-    ],
+    more: [{ key: "not_moving_forward", label: "Decline for this role" }],
   },
-  hired: { primary: null, more: [{ key: "submit_feedback", label: "Add feedback" }] },
+  hired: { primary: null, more: [] },
   not_moving_forward: {
     primary: { key: "shortlist", label: "Re-open — shortlist" },
-    more: [{ key: "submit_feedback", label: "Add feedback" }],
+    more: [],
   },
 };
 
@@ -90,19 +92,12 @@ export function ActionArea({
     <div className="rounded-xl border bg-card p-4 shadow-sm ring-1 ring-primary/5">
       <div className="mb-3 flex items-center justify-between gap-2">
         {/* The stage is named once, as the chip beside the candidate's name. */}
-        <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-foreground/90">Stage actions</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-foreground/90">
+          Stage actions
+        </h2>
       </div>
-      {stage === "hired" ? (
-        <p className="text-sm text-muted-foreground">Candidate marked as hired. 🎉</p>
-      ) : stage === "delivered" || stage === "not_moving_forward" ? (
-        <p className="mb-3 text-xs text-muted-foreground">
-          Decide on this candidate. Every decision is logged.
-        </p>
-      ) : (
-        <p className="mb-3 text-xs text-muted-foreground">
-          Interviews and offers happen directly between you and the candidate. Record
-          how it went on the candidates board.
-        </p>
+      {stage === "hired" && (
+        <p className="mb-3 text-sm text-muted-foreground">Candidate marked as hired. 🎉</p>
       )}
       <div className="flex items-center gap-2">
         {actions.primary && notRecommended ? (
@@ -138,6 +133,16 @@ export function ActionArea({
             )}
           </Button>
         ) : null}
+        {/* D8: feedback goes to our team, tied to this candidate. It sits beside
+            the stage actions on every stage; it never re-scores anyone. */}
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={readOnly || pending}
+          onClick={() => onAct("submit_feedback")}
+        >
+          {pendingKey === "submit_feedback" ? "Saving…" : FEEDBACK_ACTION.label}
+        </Button>
         {actions.more.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -253,7 +258,10 @@ export function MobileActionBar({
         {decline && (
           <Button
             variant="outline"
-            className={cn("min-h-11 text-destructive hover:text-destructive", actions.primary ? "shrink-0" : "flex-1")}
+            className={cn(
+              "min-h-11 text-destructive hover:text-destructive",
+              actions.primary ? "shrink-0" : "flex-1",
+            )}
             disabled={pending}
             onClick={() => onAct(decline.key)}
           >

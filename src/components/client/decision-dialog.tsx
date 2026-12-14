@@ -88,7 +88,7 @@ const CONFIG: Record<DecisionActionKey, Config> = {
     notePlaceholder: "Why you need direct contact (optional)",
   },
   submit_feedback: {
-    title: "Add feedback",
+    title: "Give feedback",
     description:
       "Structured feedback helps us send you stronger candidates for this role. It is shared with the TaaSFlow team, not the candidate.",
     confirmLabel: "Save feedback",
@@ -220,7 +220,10 @@ export function DecisionDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="decision-note" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Label
+              htmlFor="decision-note"
+              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            >
               {noteRequired ? "Details (required)" : "Details (optional)"}
             </Label>
             <Textarea
