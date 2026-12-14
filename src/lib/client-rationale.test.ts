@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- loose test fixtures, pre-existing */
 import { describe, expect, it } from "vitest";
 import { buildShortlistRationale } from "./client-rationale";
 import type { RequirementRow } from "./client-fit-presentation";
