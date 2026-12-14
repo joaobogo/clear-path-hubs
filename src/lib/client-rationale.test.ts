@@ -9,21 +9,21 @@ function requirementRow(over: Partial<RequirementRow> = {}): RequirementRow {
     importance: over.importance ?? "must_have",
     status: over.status ?? "met",
     explanation: over.explanation ?? null,
-    evidence: (over.evidence ?? []).map(e => ({
+    evidence: (over.evidence ?? []).map((e) => ({
       label: (e as any).label || "Evidence",
       snippet: e.snippet,
-      source: (e as any).source ?? null
+      source: (e as any).source ?? null,
     })),
     interpretation: over.interpretation ?? null,
-    contradictions: (over.contradictions ?? []).map(e => ({
+    contradictions: (over.contradictions ?? []).map((e) => ({
       label: (e as any).label || "Contradiction",
       snippet: e.snippet,
-      source: (e as any).source ?? null
+      source: (e as any).source ?? null,
     })),
-    context: (over.context ?? []).map(e => ({
+    context: (over.context ?? []).map((e) => ({
       label: (e as any).label || "Context",
       snippet: e.snippet,
-      source: (e as any).source ?? null
+      source: (e as any).source ?? null,
     })),
     ...over,
   };
@@ -125,7 +125,7 @@ describe("buildShortlistRationale summary", () => {
       screening_answers: [],
       evidence: [],
     });
-    expect(r.summary).toBe("1 of 2 requirements evidenced");
+    expect(r.summary).toBe("1 met · 1 not evidenced (2 requirements)");
     expect(r.gaps).toHaveLength(0);
   });
 });

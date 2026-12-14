@@ -1,10 +1,23 @@
 import { memo, useState, type ReactNode } from "react";
-import { CheckCircle2, Gauge, Info, ListChecks, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  CheckCircle2,
+  Gauge,
+  Info,
+  ListChecks,
+  ShieldAlert,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { buildScoreBreakdown, type BreakdownGroup, type BreakdownReason } from "@/lib/client/score-breakdown";
+import {
+  groupCoverageLine,
+  buildScoreBreakdown,
+  type BreakdownGroup,
+  type BreakdownReason,
+} from "@/lib/client/score-breakdown";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import type { RequirementRow } from "@/lib/client-fit-presentation";
 import { SectionCard } from "./shared";
@@ -57,7 +70,9 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
     const candidateBasis =
       k.key === "must_have" ? bases.must_have : k.key === "preferred" ? bases.preferred : null;
     const basis =
-      candidateBasis && Math.abs(candidateBasis.valuePct - k.valuePct) < 0.05 ? candidateBasis : null;
+      candidateBasis && Math.abs(candidateBasis.valuePct - k.valuePct) < 0.05
+        ? candidateBasis
+        : null;
     const basisLabel = basis
       ? formatBasis(basis)
       : k.key === "screening_alignment" && answers > 0
@@ -81,77 +96,78 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
     <div className="mt-4 rounded-lg border p-3">
       <h3 className="text-sm font-semibold">How the number is made up</h3>
       <TooltipProvider>
-      {/* taas-stack-table: the three columns stack on a phone. */}
-      <table className="taas-stack-table mt-2 w-full text-sm">
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-            <th className="font-medium">Component</th>
-            <th className="font-medium">How it did</th>
-            <th className="text-right font-medium">Points</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((k) => (
-            <tr key={k.key} className="border-t align-baseline">
-              <td data-label="Component" className="py-1.5 pr-2">{k.label}</td>
-              <td data-label="How it did" className="py-1.5 pr-2 text-muted-foreground">
-                {k.key === "review_adjustment"
-                  ? "Recorded when a reviewer checked this assessment"
-                  : k.basisLabel ?? `${k.valuePct}%`}
-                {k.listBasis && (
-                  <span className="mt-0.5 block text-[11px] italic">
-                    the evidence list below shows {formatBasis(k.listBasis)}
-                  </span>
-                )}
-              </td>
-              <td data-label="Points" className="py-1.5 text-right tabular-nums">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="cursor-help underline decoration-dotted underline-offset-2"
-                    >
-                      {k.key === "review_adjustment" && k.displayPts > 0 ? "+" : ""}
-                      {k.displayPts} pts
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {k.key === "review_adjustment" ? (
-                      <>
-                        {k.displayPts > 0 ? "+" : ""}
-                        {k.displayPts} points from the review of this assessment
-                      </>
-                    ) : (
-                      <>
-                        {k.valuePct}%
-                        {k.basisLabel ? ` (${k.basisLabel})` : ""} &times; {k.weightPct}% ={" "}
-                        {k.displayPts} points
-                      </>
-                    )}
-                  </TooltipContent>
-                </Tooltip>
-              </td>
+        {/* taas-stack-table: the three columns stack on a phone. */}
+        <table className="taas-stack-table mt-2 w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th className="font-medium">Component</th>
+              <th className="font-medium">How it did</th>
+              <th className="text-right font-medium">Points</th>
             </tr>
-          ))}
-          {videoBonusPts > 0 && (
-            <tr className="border-t align-baseline">
-              <td data-label="Component" className="py-1.5 pr-2">Video introduction</td>
-              <td data-label="How it did" className="py-1.5 pr-2 text-muted-foreground">
-                Introduction video on the profile
-              </td>
-              <td data-label="Points" className="py-1.5 text-right tabular-nums">
-                +{videoBonusPts} pts
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((k) => (
+              <tr key={k.key} className="border-t align-baseline">
+                <td data-label="Component" className="py-1.5 pr-2">
+                  {k.label}
+                </td>
+                <td data-label="How it did" className="py-1.5 pr-2 text-muted-foreground">
+                  {k.key === "review_adjustment"
+                    ? "Recorded when a reviewer checked this assessment"
+                    : (k.basisLabel ?? `${k.valuePct}%`)}
+                  {k.listBasis && (
+                    <span className="mt-0.5 block text-[11px] italic">
+                      the evidence list below shows {formatBasis(k.listBasis)}
+                    </span>
+                  )}
+                </td>
+                <td data-label="Points" className="py-1.5 text-right tabular-nums">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="cursor-help underline decoration-dotted underline-offset-2"
+                      >
+                        {k.key === "review_adjustment" && k.displayPts > 0 ? "+" : ""}
+                        {k.displayPts} pts
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {k.key === "review_adjustment" ? (
+                        <>
+                          {k.displayPts > 0 ? "+" : ""}
+                          {k.displayPts} points from the review of this assessment
+                        </>
+                      ) : (
+                        <>
+                          {k.valuePct}%{k.basisLabel ? ` (${k.basisLabel})` : ""} &times;{" "}
+                          {k.weightPct}% = {k.displayPts} points
+                        </>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                </td>
+              </tr>
+            ))}
+            {videoBonusPts > 0 && (
+              <tr className="border-t align-baseline">
+                <td data-label="Component" className="py-1.5 pr-2">
+                  Video introduction
+                </td>
+                <td data-label="How it did" className="py-1.5 pr-2 text-muted-foreground">
+                  Introduction video on the profile
+                </td>
+                <td data-label="Points" className="py-1.5 text-right tabular-nums">
+                  +{videoBonusPts} pts
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </TooltipProvider>
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t pt-2 text-sm font-medium">
         <span>Total</span>
-        <span className="tabular-nums">
-          {totalPts} points
-        </span>
+        <span className="tabular-nums">{totalPts} points</span>
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">
         {/* The old sentence promised the percentages were counts of the rows
@@ -166,9 +182,7 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
             Filipe Rocha beside a list reading "Not evidenced" and a panel
             saying the same requirement held the score down (audit #8, TF8-06).
             Where the two figures disagree, say that they disagree. */}
-        {lines.some(
-          (k) => (k.key === "must_have" || k.key === "preferred") && k.listBasis,
-        )
+        {lines.some((k) => (k.key === "must_have" || k.key === "preferred") && k.listBasis)
           ? "The percentages above come from the assessment that produced this score. They do not match the evidence list below, shown beside each one. Where the two differ, the list is what we can show you a quote for."
           : "Percentages are weighted counts of the requirements listed below: a fully evidenced requirement scores one point, a partly evidenced one half."}
         {` The parts add up to ${totalPts}, the score shown above.`}
@@ -259,9 +273,7 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
             <ShieldAlert className="h-4 w-4" aria-hidden />
             Conflicting signals found
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {candidate.evaluation.contradiction}
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{candidate.evaluation.contradiction}</p>
         </div>
       )}
       {/* The verdict (figure + band) is stated once, in the fit hero above.
@@ -281,14 +293,9 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
             </Badge>
           )}
           {b.criteriaSummary && <p className="mt-1">{b.criteriaSummary}</p>}
-          {b.scoredAt && (
-            <p className="mt-0.5">
-              Scored {formatDate((b.scoredAt))}
-            </p>
-          )}
+          {b.scoredAt && <p className="mt-0.5">Scored {formatDate(b.scoredAt)}</p>}
         </div>
       </div>
-
 
       <ScoreComposition candidate={candidate} />
 
@@ -306,9 +313,10 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
                   and nothing on screen let the reader reconcile them — both
                   are true, because a partly evidenced requirement counts once
                   here and half there (audit #7, TF7-07). */}
+              {/* One wording, matching the score table: met, partly, and the
+                  points they earn (a partly evidenced requirement scores half). */}
               <span className="text-xs tabular-nums text-muted-foreground">
-                {g.met + g.partial} of {g.total} evidenced
-                {g.partial > 0 && ` (${g.met} fully, ${g.partial} partly)`}
+                {groupCoverageLine(g)}
               </span>
               {g.total > 0 && (
                 <span className="flex flex-wrap gap-1.5">
@@ -356,14 +364,15 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
             icon={<TrendingDown className="h-3.5 w-3.5" aria-hidden />}
             bullet={<Info className="h-3.5 w-3.5" aria-hidden />}
             reasons={watch}
-            emptyText="Nothing outstanding — every requirement carries evidence."
+            emptyText="Nothing outstanding — every requirement is fully met."
             className="bg-muted/30"
           />
         </div>
       )}
 
       <p className="mt-4 text-[11px] text-muted-foreground">
-        Figures above are counts of quoted evidence from the background review. Re-scoring adds a new result; the old one is kept.
+        Figures above are counts of quoted evidence from the background review. Re-scoring adds a
+        new result; the old one is kept.
       </p>
     </SectionCard>
   );

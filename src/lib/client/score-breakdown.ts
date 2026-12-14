@@ -83,7 +83,6 @@ function countRows(rows: RequirementRow[]) {
   return { met, partial, missing, related };
 }
 
-
 function mustTakeaway(c: {
   met: number;
   partial: number;
@@ -111,7 +110,6 @@ function preferredTakeaway(c: { met: number; partial: number; related: number; t
     return `None of the ${c.total} preferred requirements are quoted yet.${signals}`;
   return `${evidenced} of ${c.total} preferred requirements add to the ranking.${signals}`;
 }
-
 
 /**
  * Where a quote was read, as the end of "quoted from …". The engine's own
@@ -201,7 +199,6 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
   const mustCounts = { ...countRows(must), total: must.length };
   const prefCounts = { ...countRows(preferred), total: preferred.length };
 
-
   const groups: BreakdownGroup[] = [
     {
       kind: "must_have",
@@ -225,7 +222,7 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
   // Strongest evidenced must-haves lead, because they decide the ranking.
   // We use the requirement ID to ensure mutual exclusivity.
   const reasonsByRequirement = new Map<string, BreakdownReason>();
-  
+
   must
     .filter((r: RequirementRow) => resolveRequirementStatus(r) === "met")
     .slice(0, 3)
@@ -254,7 +251,6 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
       }),
     );
 
-
   must
     .filter((r: RequirementRow) => {
       const s = resolveRequirementStatus(r);
@@ -263,7 +259,7 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
     .slice(0, 3)
     .forEach((r: RequirementRow, i: number) => {
       const id = r.id || `must-gap-${i}`;
-      // Deduplicate: if it's already in the positive list (which shouldn't happen 
+      // Deduplicate: if it's already in the positive list (which shouldn't happen
       // with clean data, but we gate it here), or if it's already recorded.
       if (!reasonsByRequirement.has(id)) {
         reasonsByRequirement.set(id, {
@@ -287,6 +283,24 @@ export function buildScoreBreakdown(candidate: ClientCandidateDTO): ScoreBreakdo
           requirementKey: requirementKey(r),
           tone: "watch",
           text: `We found partial evidence for "${r.label}" — worth confirming. This holds the score down.`,
+        });
+      }
+    });
+
+  // A partly evidenced nice-to-have also costs points (half, not one), so it is
+  // listed too: "What holds it back" must never say "nothing" while the score
+  // table shows points missing.
+  preferred
+    .filter((r: RequirementRow) => resolveRequirementStatus(r) === "partial")
+    .slice(0, 3)
+    .forEach((r: RequirementRow, i: number) => {
+      const id = r.id || `preferred-partial-${i}`;
+      if (!reasonsByRequirement.has(id)) {
+        reasonsByRequirement.set(id, {
+          id,
+          requirementKey: requirementKey(r),
+          tone: "watch",
+          text: `Partly evidenced: "${r.label}" (nice-to-have) — worth confirming.`,
         });
       }
     });
@@ -408,4 +422,19 @@ export function verifiedStrengths(candidate: ClientCandidateDTO): string[] {
   return buildScoreBreakdown(candidate)
     .reasons.filter((r) => r.tone === "positive")
     .map((r) => r.text);
+}
+
+/**
+ * "2 met · 2 partly (3 of 4 points)" — the one wording for a requirement
+ * group, so it can never read "4 of 4 evidenced" beside "3 of 4 points".
+ * A partly evidenced requirement earns half a point, as in the score table.
+ */
+export function groupCoverageLine(g: Pick<BreakdownGroup, "met" | "partial" | "total">): string {
+  const parts: string[] = [`${g.met} met`];
+  if (g.partial > 0) parts.push(`${g.partial} partly`);
+  const missing = Math.max(0, g.total - g.met - g.partial);
+  if (missing > 0) parts.push(`${missing} not evidenced`);
+  const points = g.met + g.partial / 2;
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  return `${parts.join(" · ")} (${fmt(points)} of ${g.total} points)`;
 }

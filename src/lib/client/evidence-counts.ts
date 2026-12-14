@@ -1,7 +1,6 @@
 import type { RequirementRow } from "../client-fit-presentation";
 import { hasRelatedSignal, resolveRequirementStatus } from "./requirement-status";
 
-
 export interface EvidenceCounts {
   /** Requirements backed by a direct quote — the only ones counted as evidenced. */
   quoted: number;
@@ -49,7 +48,6 @@ export function getEvidenceCounts(rows: RequirementRow[]): EvidenceCounts {
   const must_met = mustHaves.filter((r) => r.status === "met").length;
   const must_total = mustHaves.length;
 
-
   return {
     quoted: met + partial,
     related,
@@ -63,7 +61,6 @@ export function getEvidenceCounts(rows: RequirementRow[]): EvidenceCounts {
     must_total,
   };
 }
-
 
 /**
  * The single canonical requirement-coverage ratio (0..1), identical to the one
@@ -84,7 +81,6 @@ export function formatCoveragePct(ratio: number | null | undefined): string {
   const rounded = Math.round(v * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
 }
-
 
 /**
  * Two different measurements, two different names — never interchangeable:
@@ -118,4 +114,17 @@ export function getMustHaveCoverageRatio(rows: RequirementRow[]): number | null 
 export function getMustHavesFullyMet(rows: RequirementRow[]): { met: number; total: number } {
   const counts = getEvidenceCounts(rows);
   return { met: counts.must_met, total: counts.must_total };
+}
+
+/**
+ * "8 met · 2 partly (10 requirements)" — names the partials instead of
+ * folding them into "10 of 10 evidenced", which hid them beside a header that
+ * listed them.
+ */
+export function coverageSummary(c: Pick<EvidenceCounts, "met" | "partial" | "total">): string {
+  const parts = [`${c.met} met`];
+  if (c.partial > 0) parts.push(`${c.partial} partly`);
+  const missing = Math.max(0, c.total - c.met - c.partial);
+  if (missing > 0) parts.push(`${missing} not evidenced`);
+  return `${parts.join(" · ")} (${c.total} ${c.total === 1 ? "requirement" : "requirements"})`;
 }

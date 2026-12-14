@@ -1,13 +1,7 @@
 import { formatEnumLabel, sanitizeInternalMarkers } from "@/lib/human-labels";
+import { quoteSupports } from "@/lib/client/quote-relevance";
 import { memo, useState } from "react";
-import {
-  BadgeCheck,
-  CheckCircle2,
-  Info,
-  ShieldAlert,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
+import { BadgeCheck, CheckCircle2, Info, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { presentEvidenceList } from "@/lib/evidence/evidence-presentation";
 import { renderQuote } from "@/lib/evidence/quote-hygiene";
@@ -31,7 +25,6 @@ import {
   requirementStatusLabel,
   resolveRequirementStatus,
 } from "@/lib/client/requirement-status";
-
 
 export function statusBadge(status: RequirementStatus) {
   switch (status) {
@@ -71,7 +64,6 @@ export function statusBadge(status: RequirementStatus) {
         className: "taas-bg-neutral-soft taas-fg-neutral ",
       };
   }
-
 }
 
 export function accentToRing(accent: FitPresentation["accent"]) {
@@ -114,24 +106,18 @@ export const EvaluationProvenance = memo(function EvaluationProvenance({
   if (!ev.engine_version && !ev.contradiction && !anyValue) return null;
   const pretty = (s: string) => formatEnumLabel(s);
   return (
-    <section
-      aria-labelledby="evaluation-heading"
-      className="hidden rounded-xl border bg-card p-5"
-    >
+    <section aria-labelledby="evaluation-heading" className="hidden rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-center gap-2">
         <BadgeCheck className="h-4 w-4 text-muted-foreground" aria-hidden />
-        <h3
-          id="evaluation-heading"
-          className="text-sm font-semibold tracking-tight"
-        >
+        <h3 id="evaluation-heading" className="text-sm font-semibold tracking-tight">
           How this score was built
         </h3>
         {/* Engine/run identifiers are internal provenance, not client copy. */}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Every category is grounded in verbatim CV evidence and screening
-        answers. Nothing is inferred. Each evaluation is versioned and
-        preserved — Re-scoring adds a new result; the old one is kept.
+        Every category is grounded in verbatim CV evidence and screening answers. Nothing is
+        inferred. Each evaluation is versioned and preserved — Re-scoring adds a new result; the old
+        one is kept.
       </p>
 
       {ev.contradiction && (
@@ -152,9 +138,7 @@ export const EvaluationProvenance = memo(function EvaluationProvenance({
         <div className="mt-4 space-y-2.5">
           {ev.category_breakdown.map((c) => {
             const pct =
-              c.value == null
-                ? null
-                : Math.max(0, Math.min(100, Math.round(c.value * 100)));
+              c.value == null ? null : Math.max(0, Math.min(100, Math.round(c.value * 100)));
             return (
               <div key={c.label}>
                 <div className="flex items-baseline justify-between text-xs">
@@ -184,8 +168,7 @@ export const EvaluationProvenance = memo(function EvaluationProvenance({
 
       {ev.completed_at && (
         <p className="mt-3 text-[11px] text-muted-foreground">
-          Evaluation completed{" "}
-          {formatDateTime(ev.completed_at)}
+          Evaluation completed {formatDateTime(ev.completed_at)}
         </p>
       )}
     </section>
@@ -214,19 +197,14 @@ function coverageVerdictLine(counts: EvidenceCounts): string | null {
   return `Scored against your ${total} requirements — ${chunks.join(" · ")}.`;
 }
 
-export const FitHero = memo(function FitHero({
-  candidate,
-}: {
-  candidate: ClientCandidateDTO;
-}) {
+export const FitHero = memo(function FitHero({ candidate }: { candidate: ClientCandidateDTO }) {
   const fit = candidate.fit;
   // Once a candidate is hired or no longer moving forward, a recommendation to
   // interview is stale advice — the decision is already made.
   // The stage is stated once, as the chip beside the candidate's name. A decided
   // candidate therefore shows no recommendation line here rather than repeating
   // it, and stale advice ("interview them") is never shown after a decision.
-  const decided =
-    candidate.stage === "hired" || candidate.stage === "not_moving_forward";
+  const decided = candidate.stage === "hired" || candidate.stage === "not_moving_forward";
   const recommendation = decided ? null : fit.recommendation;
   const ring = accentToRing(fit.accent);
   const bg = accentToSoftBg(fit.accent);
@@ -236,10 +214,7 @@ export const FitHero = memo(function FitHero({
   // verdict was a dealbreaker cap.
   if (!fit.assessed) {
     return (
-      <section
-        aria-labelledby="fit-heading"
-        className="rounded-xl border bg-muted/30 p-5 sm:p-6"
-      >
+      <section aria-labelledby="fit-heading" className="rounded-xl border bg-muted/30 p-5 sm:p-6">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5" aria-hidden />
           Fit for {candidate.position?.title ?? "this role"}
@@ -248,13 +223,11 @@ export const FitHero = memo(function FitHero({
           Assessment in review
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          We're finishing this candidate's assessment. The fit verdict and its
-          supporting evidence appear here once our team approves it.
+          We're finishing this candidate's assessment. The fit verdict and its supporting evidence
+          appear here once our team approves it.
         </p>
         {candidate.summary && (
-          <p className="mt-3 text-sm leading-relaxed text-foreground/90">
-            {candidate.summary}
-          </p>
+          <p className="mt-3 text-sm leading-relaxed text-foreground/90">{candidate.summary}</p>
         )}
       </section>
     );
@@ -264,10 +237,7 @@ export const FitHero = memo(function FitHero({
   // `accentToRing` lookup feeding it. Removed with its dead inputs — the band
   // is stated in words directly above, which is what the employer reads.
   return (
-    <section
-      aria-labelledby="fit-heading"
-      className={cn("rounded-xl border p-5 sm:p-6", bg)}
-    >
+    <section aria-labelledby="fit-heading" className={cn("rounded-xl border p-5 sm:p-6", bg)}>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -280,17 +250,13 @@ export const FitHero = memo(function FitHero({
                 {Math.round(candidate.score)}
                 {/* A literal space as well as the margin: copied text and
                     screen readers read "77out of 100" without it. */}{" "}
-                <span className="ml-1.5 text-lg font-medium text-muted-foreground">
-                  out of 100
-                </span>
+                <span className="ml-1.5 text-lg font-medium text-muted-foreground">out of 100</span>
               </div>
               <h2 id="fit-heading" className="mt-1 text-2xl font-semibold tracking-tight">
                 {fit.headline}
               </h2>
               {recommendation && (
-                <p className={cn("mt-0.5 text-sm font-medium", ring.text)}>
-                  {recommendation}
-                </p>
+                <p className={cn("mt-0.5 text-sm font-medium", ring.text)}>{recommendation}</p>
               )}
             </div>
           ) : (
@@ -299,28 +265,20 @@ export const FitHero = memo(function FitHero({
                 {fit.headline}
               </h2>
               {recommendation && (
-                <p className={cn("mt-0.5 text-sm font-medium", ring.text)}>
-                  {recommendation}
-                </p>
+                <p className={cn("mt-0.5 text-sm font-medium", ring.text)}>{recommendation}</p>
               )}
             </>
           )}
           {(() => {
             const line = coverageVerdictLine(getEvidenceCounts(candidate.requirement_rows));
-            return line ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {line}
-              </p>
-            ) : null;
+            return line ? <p className="mt-2 text-sm text-muted-foreground">{line}</p> : null;
           })()}
           {candidate.summary && (
-            <p className="mt-3 text-sm leading-relaxed text-foreground/90">
-              {candidate.summary}
-            </p>
+            <p className="mt-3 text-sm leading-relaxed text-foreground/90">{candidate.summary}</p>
           )}
           {candidate.last_updated && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Scored {formatDate((candidate.last_updated))}
+              Scored {formatDate(candidate.last_updated)}
             </p>
           )}
         </div>
@@ -364,9 +322,7 @@ export const WhyWeShortlisted = memo(function WhyWeShortlisted({
             {l.claim ? (
               <p className="mt-1 text-sm text-muted-foreground">{l.claim}</p>
             ) : l.underReview ? (
-              <p className="mt-1 text-sm text-muted-foreground italic">
-                Evidence under review
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground italic">Evidence under review</p>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground italic">
                 No evidence captured for this yet — we will not claim it.
@@ -409,20 +365,22 @@ function saysTheSame(a: string | null, b: string | null): boolean {
 }
 
 export const RequirementRowView = memo(function RequirementRowView({
-
   row,
   claim = null,
 }: {
   row: RequirementRow;
   /** Optional shortlist-rationale claim, shown as one line inside this row. */
   claim?: string | null;
-})  {
+}) {
   // Render-time safety: an unresolved requirement reads as "Not evidenced",
   // never as work in progress.
   const status = resolveRequirementStatus(row);
   const badge = statusBadge(status);
   // A requirement a recruiter decided says so: "Partly met (recruiter verified)".
-  const verifiedLabel = recruiterVerifiedLabel({ status, recruiter_verified: row.recruiter_verified });
+  const verifiedLabel = recruiterVerifiedLabel({
+    status,
+    recruiter_verified: row.recruiter_verified,
+  });
   // Presentation hygiene: identical and near-identical snippets collapse to
   // one, nothing repeats the summary line above, and a quote that survives as
   // a broken fragment is not shown at all.
@@ -449,7 +407,12 @@ export const RequirementRowView = memo(function RequirementRowView({
   // Rather than keep tuning a text comparison, the row now states the evidence
   // once. The summary is preferred when the requirement carries one; otherwise
   // the strongest quote stands in, so a row is never left blank.
-  const evidence = presentEvidenceList(row.evidence, []);
+  // A quote shown as proof must mention what it proves (display only; the
+  // verdict is unchanged). With none that does, a recruiter-verified row
+  // leans on its badge and others show no quote rather than an unrelated one.
+  const evidence = presentEvidenceList(row.evidence, []).filter((e) =>
+    quoteSupports(row.label, e.quote),
+  );
   const shownExplanation = safeExplanation ?? evidence[0]?.quote ?? null;
 
   return (
@@ -535,8 +498,8 @@ export const RequirementCoverage = memo(function RequirementCoverage({
                   but nothing said so, and it read as one (launch pass, 2 Sep). */}
               {quoted === total && counts.met < total && (
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Every requirement has a supporting quote. How fully each one is met is
-                  the separate figure above.
+                  Every requirement has a supporting quote. How fully each one is met is the
+                  separate figure above.
                 </p>
               )}
             </>
@@ -578,7 +541,6 @@ export const WhyThisCandidate = memo(function WhyThisCandidate({
     claimByKey.set(l.requirement.trim().toLowerCase(), l.claim);
   }
 
-
   const counts = getEvidenceCounts(candidate.requirement_rows);
 
   return (
@@ -591,7 +553,6 @@ export const WhyThisCandidate = memo(function WhyThisCandidate({
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{rationale.summary}</span>
       </div>
-
 
       {withCoverage && counts.total > 0 && (
         <div className="mt-4">
@@ -629,19 +590,13 @@ export const WhyThisCandidate = memo(function WhyThisCandidate({
           <RequirementRowView
             key={row.id}
             row={row}
-            claim={
-              claimByKey.get(row.id) ??
-              claimByKey.get(row.label.trim().toLowerCase()) ??
-              null
-            }
+            claim={claimByKey.get(row.id) ?? claimByKey.get(row.label.trim().toLowerCase()) ?? null}
           />
         ))}
       </ul>
-
     </SectionCard>
   );
 });
-
 
 export const WhatNeedsValidation = memo(function WhatNeedsValidation({
   candidate,
@@ -700,9 +655,7 @@ export const WhatNeedsValidation = memo(function WhatNeedsValidation({
             key={item.id}
             className={cn(
               "flex items-start gap-2 rounded-md border p-3 text-sm",
-              item.tone === "warning"
-                ? "taas-bd-warning taas-bg-warning-soft"
-                : "bg-muted/30",
+              item.tone === "warning" ? "taas-bd-warning taas-bg-warning-soft" : "bg-muted/30",
             )}
           >
             <Info
@@ -747,4 +700,3 @@ export const WhatNeedsValidation = memo(function WhatNeedsValidation({
     </SectionCard>
   );
 });
-

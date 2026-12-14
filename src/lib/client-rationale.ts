@@ -45,7 +45,9 @@ export type ShortlistRationale = {
 };
 
 function clean(s: unknown): string {
-  return String(s ?? "").replace(/\s+/g, " ").trim();
+  return String(s ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function truncate(s: string, max = 160): string {
@@ -55,7 +57,10 @@ function truncate(s: string, max = 160): string {
 
 /** Normalise text for comparison, ignoring case, punctuation and spacing. */
 function norm(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 /** A claim that only restates the requirement is not evidence. */
@@ -89,7 +94,7 @@ export function normaliseSource(raw: string | null | undefined): ClaimSource {
 }
 
 import { resolveRequirementStatus } from "@/lib/client/requirement-status";
-import { getEvidenceCounts } from "@/lib/client/evidence-counts";
+import { coverageSummary, getEvidenceCounts } from "@/lib/client/evidence-counts";
 
 const VERDICT_LABEL: Record<RationaleVerdict, string> = {
   met: "Meets this",
@@ -212,10 +217,7 @@ export function buildShortlistRationale(
   // bar and the score breakdown show, so it comes from the canonical counter.
   const canonical = getEvidenceCounts((c.requirement_rows ?? []).filter((r) => clean(r.label)));
   const summary =
-    canonical.total === 0
-      ? "0 of 0 requirements evidenced"
-      : `${canonical.evidenced} of ${canonical.total} requirements evidenced`;
-
+    canonical.total === 0 ? "0 of 0 requirements evidenced" : coverageSummary(canonical);
 
   return { lines, evidenced, gaps, summary };
 }
