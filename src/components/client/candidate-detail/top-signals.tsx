@@ -13,8 +13,11 @@ import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
  */
 export const TopSignals = memo(function TopSignals({
   candidate,
+  showChecks = true,
 }: {
   candidate: ClientCandidateDTO;
+  /** Off where a "to confirm" list already sits on the same page. */
+  showChecks?: boolean;
 }) {
   const evidenced = candidate.requirement_rows
     .filter((r) => r.status === "met" && r.evidence.length > 0)
@@ -43,24 +46,24 @@ export const TopSignals = memo(function TopSignals({
             source: null,
           }));
 
+  const flags = buildValidationList(candidate.requirement_rows, candidate.concerns, {
+    hideRequirementEvidenceNotes: true,
+  });
 
-  const flags = buildValidationList(candidate.requirement_rows, candidate.concerns, { hideRequirementEvidenceNotes: true });
-
-  const displayFlags = flags.slice(0, 2);
+  const displayFlags = showChecks ? flags.slice(0, 2) : [];
 
   if (strengths.length === 0 && displayFlags.length === 0) return null;
-
 
   return (
     <section aria-labelledby="signals-heading" className="rounded-xl border bg-card p-4">
       <h2 id="signals-heading" className="text-sm font-semibold">
-        Why — and what to check
+        {showChecks ? "Why — and what to check" : "Why they fit"}
       </h2>
       <ul className="mt-2 space-y-1.5 text-sm">
         {strengths.map((s) => (
           <li key={s.id} className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 taas-fg-success" aria-hidden />
-            <span className="min-w-0 truncate">
+            <span className="min-w-0 line-clamp-2">
               <span className="font-medium">{s.text}</span>
               {s.detail && (
                 <span className="text-muted-foreground">

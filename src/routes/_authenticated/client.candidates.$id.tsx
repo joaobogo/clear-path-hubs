@@ -50,6 +50,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { ScoreFreshnessNote } from "@/components/client/score-freshness-note";
 import { ScoreBreakdown } from "@/components/client/candidate-detail/score-breakdown";
+import { TopSignals } from "@/components/client/candidate-detail/top-signals";
+import { AskInInterview } from "@/components/client/candidate-detail/ask-in-interview";
 import {
   FitHero,
   WhyThisCandidate,
@@ -162,6 +164,12 @@ function CandidateDetailPage() {
       document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
     );
   }, [id]);
+  const openInterviewGuide = () => {
+    setActiveTab("interview");
+    window.requestAnimationFrame(() =>
+      document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
+    );
+  };
   const undoFn = useServerFn(undoClientDecision);
 
   // Exact cache key of the detail query. Optimistic writes and rollbacks must
@@ -404,6 +412,11 @@ function CandidateDetailPage() {
           ) : verdictTrusted ? (
             <div id="sec-fit" className="scroll-mt-24 space-y-3">
               <FitHero candidate={candidate} />
+              {/* Why they fit, in three evidence-backed lines (v2 profile order). */}
+              <TopSignals candidate={candidate} showChecks={false} />
+              {candidate.stage !== "hired" && candidate.stage !== "not_moving_forward" && (
+                <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
+              )}
             </div>
           ) : (
             <div className="rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground">
@@ -415,8 +428,8 @@ function CandidateDetailPage() {
           {assessmentVisible && (
             <JumpNav
               items={[
-                { id: "sec-score", label: "Score" },
                 { id: "sec-facts", label: "Pay & availability" },
+                { id: "sec-score", label: "Score" },
                 { id: "sec-evidence", label: "Evidence" },
                 ...(candidate.stage !== "hired"
                   ? [{ id: "sec-confirm", label: "Confirm in interview" }]
@@ -424,15 +437,6 @@ function CandidateDetailPage() {
                 { id: "sec-profile", label: "Profile" },
               ]}
             />
-          )}
-
-          {/* 3 — THE NUMBER EXPLAINED: sits directly under the verdict it explains.
-      It used to sit below the evidence and the interview checklist, so the
-      figure and the reasoning behind it were a scroll apart. */}
-          {assessmentVisible && (
-            <div id="sec-score" className="scroll-mt-24">
-              <ScoreBreakdown candidate={candidate} hideRequirementRows />
-            </div>
           )}
 
           {/* 4 — THE DEAL-BREAKER FACTS: pay and availability decide as many rejections
@@ -462,6 +466,14 @@ function CandidateDetailPage() {
             <AvailabilityPanel candidate={candidate} />
           </div>
 
+          {/* 5 — THE NUMBER EXPLAINED, then the evidence behind it. v2 puts the
+      pay and availability facts first; the breakdown opens the evidence. */}
+          {assessmentVisible && (
+            <div id="sec-score" className="scroll-mt-24">
+              <ScoreBreakdown candidate={candidate} hideRequirementRows />
+            </div>
+          )}
+
           {/* 5 — THE EVIDENCE: requirements listed once, with coverage folded in */}
           {assessmentVisible && (
             <div id="sec-evidence" className="scroll-mt-24 space-y-4">
@@ -481,7 +493,7 @@ function CandidateDetailPage() {
             </div>
           )}
 
-          {/* 4 — CONTACT (mobile keeps it in the main flow, after the evidence) */}
+          {/* CONTACT (mobile keeps it in the main flow, after the evidence) */}
           <ContactBlock candidate={candidate} instanceId="contact-mobile" className="lg:hidden" />
         </div>
 
