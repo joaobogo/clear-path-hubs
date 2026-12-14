@@ -1,20 +1,20 @@
 import { formatEnumLabel } from "@/lib/human-labels";
 import { vocabularyEntry } from "@/lib/vocabulary";
 import { useMemo, useState } from "react";
-import { getEvidenceCounts, getCoverageRatio, formatCoveragePct } from "@/lib/client/evidence-counts";
+import {
+  getEvidenceCounts,
+  getCoverageRatio,
+  formatCoveragePct,
+} from "@/lib/client/evidence-counts";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { Info } from "lucide-react";
 import { Link, useSearch } from "@tanstack/react-router";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { VisibilityNote } from "@/components/client/visibility-note";
 import { UnicornMarker } from "@/components/unicorn-marker";
 import { ComparisonPdfExportButton } from "@/components/client/candidates/comparison-pdf-export";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   buildCompareMatrix,
   compareEligibility,
@@ -27,10 +27,6 @@ import { humanizeConcernSentence } from "@/lib/client/validation-list";
 import { verifiedStrengths } from "@/lib/client/score-breakdown";
 import { renderQuote, humanizeSource } from "@/lib/evidence/quote-hygiene";
 import { zoneDisplay } from "@/lib/time/zone-label";
-
-
-
-
 
 const STATUS_META: Record<
   CompareStatus,
@@ -97,11 +93,13 @@ function buildObservations(cands: ClientCandidateDTO[]): string[] {
     );
   }
 
-
   const exp = [...cands]
     .filter((c) => c.candidate.years_experience != null)
     .sort((a, b) => (b.candidate.years_experience ?? 0) - (a.candidate.years_experience ?? 0));
-  if (exp.length >= 2 && exp[0].candidate.years_experience !== exp[exp.length - 1].candidate.years_experience) {
+  if (
+    exp.length >= 2 &&
+    exp[0].candidate.years_experience !== exp[exp.length - 1].candidate.years_experience
+  ) {
     notes.push(
       `Experience depth differs — ${exp[0].candidate.display_name} reports the most years of experience (${exp[0].candidate.years_experience}+).`,
     );
@@ -126,7 +124,10 @@ function buildObservations(cands: ClientCandidateDTO[]): string[] {
     const who =
       most.length === 1
         ? most[0]!.n
-        : `${most.slice(0, -1).map((m) => m.n).join(", ")} and ${most[most.length - 1]!.n}`;
+        : `${most
+            .slice(0, -1)
+            .map((m) => m.n)
+            .join(", ")} and ${most[most.length - 1]!.n}`;
     notes.push(
       `Validation load differs — ${who} ${most.length === 1 ? "has" : "each have"} ${maxConcerns} area${
         maxConcerns === 1 ? "" : "s"
@@ -154,7 +155,10 @@ export function CompareTray({
 }) {
   if (selected.length === 0) return null;
   return (
-    <div data-consent-offset className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] rounded-xl border bg-card shadow-lg px-4 py-3 flex items-center gap-3 max-w-[calc(100vw-2rem)]">
+    <div
+      data-consent-offset
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] rounded-xl border bg-card shadow-lg px-4 py-3 flex items-center gap-3 max-w-[calc(100vw-2rem)]"
+    >
       <div className="text-sm">
         <span className="font-medium">{selected.length} selected</span>
         <span className="hidden sm:inline text-muted-foreground ml-2">
@@ -162,7 +166,9 @@ export function CompareTray({
         </span>
       </div>
       {disabledReason && (
-        <span className="text-xs text-warning-foreground dark:text-warning-foreground">{disabledReason}</span>
+        <span className="text-xs text-warning-foreground dark:text-warning-foreground">
+          {disabledReason}
+        </span>
       )}
       <Button size="sm" onClick={onOpen} disabled={selected.length < 2 || !!disabledReason}>
         Compare
@@ -206,25 +212,18 @@ export function CompareSheet({
     return vals.every((v) => (v ?? "") === (first ?? ""));
   };
 
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-
-      <SheetContent side="right" className="w-full sm:max-w-5xl overflow-y-auto print:!max-w-none print:!w-full">
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-5xl overflow-y-auto print:!max-w-none print:!w-full"
+      >
         <SheetHeader>
           <SheetTitle>Candidate comparison</SheetTitle>
         </SheetHeader>
-        {/* Explicit close, wired to the same handler the sheet uses, so the
-            first click always registers. */}
-        <div className="mt-2 flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-        </div>
+        {/* One close control: the sheet's own X (fix brief A7). */}
 
         <VisibilityNote className="mt-3" variant="card" />
-
-
 
         {!positionSafe ? (
           <div className="mt-4 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
@@ -235,7 +234,10 @@ export function CompareSheet({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 text-xs text-muted-foreground">
                 {positionTitle && (
-                  <>Role: <span className="font-medium text-foreground">{positionTitle}</span> · {candidates.length} candidates</>
+                  <>
+                    Role: <span className="font-medium text-foreground">{positionTitle}</span> ·{" "}
+                    {candidates.length} candidates
+                  </>
                 )}
               </div>
               <div className="flex items-center gap-2 print:hidden">
@@ -257,17 +259,23 @@ export function CompareSheet({
               </div>
             </div>
 
-
             {guard.mismatched && (
-              <div
-                role="alert"
-                className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
-              >
-                <div className="font-medium text-warning-foreground">
-                  Requirements changed between reviews
-                </div>
-                <p className="mt-1 text-foreground/90">{guard.warning}</p>
-              </div>
+              // A one-line badge; the explanation sits in the tooltip (fix brief A7).
+              <TooltipProvider delayDuration={120}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      role="status"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning-foreground"
+                    >
+                      <Info className="h-3 w-3" aria-hidden />
+                      Requirements changed between reviews
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs text-xs">{guard.warning}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             )}
 
             {/* Requirement grid — met / partially met / unknown, evidence on hover */}
@@ -299,7 +307,7 @@ export function CompareSheet({
               className="mt-4 grid gap-3 sticky top-0 bg-background/95 backdrop-blur py-3 border-b z-10"
               style={{ gridTemplateColumns: `160px repeat(${cols}, minmax(0, 1fr))` }}
             >
-              <div className="text-xs font-medium text-muted-foreground">Requirement</div>
+              <div className="text-xs font-medium text-muted-foreground">Candidate</div>
               {candidates.map((c) => (
                 <div key={c.match_id} className="min-w-0">
                   <div className="font-semibold truncate">
@@ -340,11 +348,16 @@ export function CompareSheet({
             <ComparisonRow
               label="Recommendation"
               cols={cols}
-              hide={diffOnly && allSame(candidates.map((c) =>
-                c.stage === "hired" || c.stage === "not_moving_forward"
-                  ? c.stage
-                  : c.fit.recommendation,
-              ))}
+              hide={
+                diffOnly &&
+                allSame(
+                  candidates.map((c) =>
+                    c.stage === "hired" || c.stage === "not_moving_forward"
+                      ? c.stage
+                      : c.fit.recommendation,
+                  ),
+                )
+              }
             >
               {candidates.map((c) => (
                 <div key={c.match_id} className="text-xs text-foreground/90">
@@ -472,7 +485,9 @@ export function CompareSheet({
                 };
                 return (
                   <div key={c.match_id} className="text-xs space-y-1">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone[comp.verdict]}`}>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone[comp.verdict]}`}
+                    >
                       {labels[comp.verdict]}
                     </span>
                     <div>
@@ -514,7 +529,10 @@ export function CompareSheet({
             <ComparisonRow
               label="Requirement coverage"
               cols={cols}
-              hide={diffOnly && allSame(candidates.map((c) => getCoverageRatio(c.requirement_rows) ?? -1))}
+              hide={
+                diffOnly &&
+                allSame(candidates.map((c) => getCoverageRatio(c.requirement_rows) ?? -1))
+              }
             >
               {candidates.map((c) => {
                 const counts = getEvidenceCounts(c.requirement_rows);
@@ -532,7 +550,6 @@ export function CompareSheet({
                 );
               })}
             </ComparisonRow>
-
 
             {/* Strengths */}
             <ComparisonRow label="Strengths" cols={cols}>
@@ -645,7 +662,9 @@ export function CompareSheet({
                           </li>
                         )}
                         {c.interview_guide.length === 0 && (
-                          <li className="list-none text-muted-foreground">No suggestions available.</li>
+                          <li className="list-none text-muted-foreground">
+                            No suggestions available.
+                          </li>
                         )}
                       </>
                     )}
@@ -766,7 +785,11 @@ function RequirementGrid({
               </div>
 
               {rows.map((r) => (
-                <div key={r.key} className="grid items-stretch gap-2 border-b py-2" style={template}>
+                <div
+                  key={r.key}
+                  className="grid items-stretch gap-2 border-b py-2"
+                  style={template}
+                >
                   <div className="min-w-0 pr-2">
                     <div className="text-sm leading-snug">{r.label}</div>
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -827,7 +850,6 @@ function RequirementGrid({
   );
 }
 
-
 function ComparisonRow({
   label,
   cols,
@@ -851,7 +873,6 @@ function ComparisonRow({
   );
 }
 
-
 /**
  * Strengths bullets shown in the comparison — the same list the candidate's own
  * page prints under "What lifts the score", so the "Verified strengths" number
@@ -871,7 +892,6 @@ function strengthBullets(c: ClientCandidateDTO): string[] {
   }
   return out;
 }
-
 
 /**
  * Visual ranking board — shows relative strength per axis using dots (●○○).
@@ -945,12 +965,18 @@ function RelativeStrengthBoard({ candidates }: { candidates: ClientCandidateDTO[
           return (
             <div key={axis.key} className="grid gap-3 sm:grid-cols-[9rem_1fr] items-center">
               <div className="text-xs font-medium text-foreground/80">{axis.label}</div>
-              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${candidates.length}, minmax(0, 1fr))` }}>
+              <div
+                className="grid gap-2"
+                style={{ gridTemplateColumns: `repeat(${candidates.length}, minmax(0, 1fr))` }}
+              >
                 {candidates.map((c, i) => {
                   const v = axis.values[i];
                   const { dot, cls } = dotFor(v);
                   return (
-                    <div key={c.match_id} className="flex items-center gap-2 rounded-md border bg-card px-2 py-1.5">
+                    <div
+                      key={c.match_id}
+                      className="flex items-center gap-2 rounded-md border bg-card px-2 py-1.5"
+                    >
                       <span className={`text-lg leading-none ${cls}`} aria-hidden>
                         {dot}
                       </span>
@@ -971,8 +997,8 @@ function RelativeStrengthBoard({ candidates }: { candidates: ClientCandidateDTO[
         })}
       </div>
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-        Ranking is per axis. No single candidate is the winner across all dimensions —
-        weigh these signals against your team fit and interview evidence.
+        Ranking is per axis. No single candidate is the winner across all dimensions — weigh these
+        signals against your team fit and interview evidence.
       </p>
     </div>
   );
