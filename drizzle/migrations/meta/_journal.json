@@ -134,6 +134,13 @@
       "when": 1797206400000,
       "tag": "0018_admin_index_video_bonus_stops_at_99",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797286743560,
+      "tag": "0019_apply_pending_admin_index_video_cap",
+      "breakpoints": true
     }
   ]
 }
