@@ -112,3 +112,23 @@ describe("client comparison", () => {
     expect(defaultCompareSelection([])).toEqual([]);
   });
 });
+
+describe("compareConcerns", () => {
+  it("lists partly-met requirements so concerns never read 'None flagged' beside them", async () => {
+    const { compareConcerns } = await import("@/lib/client-compare");
+    const rows: Array<[string, "must_have", string, string?]> = [
+      ["SQL", "must_have", "met", "x"],
+      ["Kubernetes", "must_have", "partial", "y"],
+    ];
+    const ana = cand("Ana", { rows });
+    const m = buildCompareMatrix([ana, cand("Ben", { rows })]);
+    const concerns = compareConcerns(ana, m);
+    expect(concerns.some((c) => /Kubernetes/.test(c))).toBe(true);
+    expect(concerns.some((c) => /SQL/.test(c))).toBe(false);
+  });
+
+  it("says who was assessed against which version when they differ", () => {
+    const mixed = rubricGuard([cand("Ana"), cand("Ben", { blueprint: "bp-2" })]);
+    expect(mixed.detail?.length).toBeGreaterThan(1);
+  });
+});

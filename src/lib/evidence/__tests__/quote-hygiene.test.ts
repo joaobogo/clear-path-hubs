@@ -25,9 +25,10 @@ describe("renderQuote — opening fragments (F9)", () => {
     expect(out.startsWith("SQL")).toBe(true);
   });
 
-  it("keeps legitimate CV headings intact", () => {
+  it("drops a whole CV heading but keeps the passage under it", () => {
+    // Headings are labels, not what the candidate wrote (re-test, Dec 2026).
     const out = renderQuote("LANGUAGES - Portuguese (native), English (fluent), Spanish (conversational), French (basic)");
-    expect(out.startsWith("LANGUAGES")).toBe(true);
+    expect(out.startsWith("Portuguese")).toBe(true);
   });
 
   it("keeps real years at the start of a quote", () => {

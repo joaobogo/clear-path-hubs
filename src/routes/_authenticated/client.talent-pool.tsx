@@ -104,6 +104,12 @@ function TalentPoolPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Your organization&apos;s private network of candidates.
         </p>
+        {/* The pool holds only people kept for later, so a shortlisted
+            candidate missing from it read as a short count (re-test, Dec 2026). */}
+        <p className="mt-1 text-xs text-muted-foreground">
+          It lists the people kept for future roles. Everyone on your current shortlists is under
+          Candidates.
+        </p>
       </header>
 
       {ctxError || poolError ? (

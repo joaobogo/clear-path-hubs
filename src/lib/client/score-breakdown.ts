@@ -108,7 +108,14 @@ function preferredTakeaway(c: { met: number; partial: number; related: number; t
   const signals = c.related > 0 ? ` ${plural(c.related, "possible signal")} not quoted.` : "";
   if (evidenced === 0)
     return `None of the ${c.total} preferred requirements are quoted yet.${signals}`;
-  return `${evidenced} of ${c.total} preferred requirements add to the ranking.${signals}`;
+  // Say met and partly met apart: "4 of 4 add to the ranking" right after
+  // "2 met · 2 partly" read as full coverage (re-test, Dec 2026).
+  if (c.partial === 0) {
+    return c.met === c.total
+      ? `All ${c.total} preferred requirements are met.${signals}`
+      : `${c.met} of ${c.total} preferred requirements are met.${signals}`;
+  }
+  return `${c.met} of ${c.total} preferred requirements met, ${c.partial} partly; partly met ones count for less.${signals}`;
 }
 
 /**

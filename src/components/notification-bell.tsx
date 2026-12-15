@@ -166,9 +166,14 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
           }}
           className="relative h-11 w-11 sm:h-9 sm:w-9"
           aria-label={
-            badgeCount > 0
-              ? `Notifications, ${badgeCount} unread${needsAttention > 0 ? `, ${needsAttention} need attention` : ""}`
-              : "Notifications, none unread"
+            // Until the list has loaded (or when the read failed) the count is
+            // unknown, not zero: saying "none unread" there made the count
+            // appear to jump from 20 to none and back between page loads.
+            !data
+              ? "Notifications"
+              : badgeCount > 0
+                ? `Notifications, ${badgeCount} unread${needsAttention > 0 ? `, ${needsAttention} need attention` : ""}`
+                : "Notifications, none unread"
           }
         >
           <Bell className="h-5 w-5" aria-hidden="true" />

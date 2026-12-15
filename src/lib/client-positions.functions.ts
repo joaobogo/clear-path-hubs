@@ -117,6 +117,17 @@ export const getClientPositions = createServerFn({ method: "GET" })
       "archived",
     ];
     const statusFilter: string[] = data.status ? statusesForRoleTab(data.status) : ALL_STATUSES;
+    // The role figures and the feedback queue depend only on the workspace, so
+    // they start now and run alongside the roles read instead of after it.
+    const rowsPromise = loadKpiRows(context.supabase, data.orgId);
+    const feedbackPromise = import("@/lib/client/interviews-awaiting-feedback.server").then(
+      ({ getInterviewsAwaitingFeedback }) =>
+        getInterviewsAwaitingFeedback(context.supabase, data.orgId),
+    );
+    // Keep a failure in either from surfacing as an unhandled rejection while
+    // the roles read is still in flight; Promise.all below still rethrows it.
+    rowsPromise.catch(() => undefined);
+    feedbackPromise.catch(() => undefined);
     const { data: positions, error } = await context.supabase
       .from("positions")
       .select(
@@ -132,21 +143,21 @@ export const getClientPositions = createServerFn({ method: "GET" })
       (p) => !isQaFixtureTitle(p.title),
     );
 
-    const rows = await loadKpiRows(context.supabase, data.orgId);
-    const stageDates = await loadRoleStageDates(
-      context.supabase,
-      data.orgId,
-      visiblePositions.map((p) => p.id as string),
-    );
+    const [rows, stageDates, allFeedback] = await Promise.all([
+      rowsPromise,
+      loadRoleStageDates(
+        context.supabase,
+        data.orgId,
+        visiblePositions.map((p) => p.id as string),
+      ),
+      feedbackPromise,
+    ]);
     const byPosition = new Map<string, KpiRow[]>();
     for (const r of rows) {
       if (!byPosition.has(r.position_id)) byPosition.set(r.position_id, []);
       byPosition.get(r.position_id)!.push(r);
     }
-    // Feedback due per role, so the sentence matches every "Waiting on you".
-    const { getInterviewsAwaitingFeedback } =
-      await import("@/lib/client/interviews-awaiting-feedback.server");
-    const allFeedback = await getInterviewsAwaitingFeedback(context.supabase, data.orgId);
+    // Feedback due per role (read above), so the sentence matches every "Waiting on you".
     return visiblePositions.map((p) => {
       const posRows = byPosition.get(p.id) ?? [];
       const kpi = computeKpis(posRows, 0);

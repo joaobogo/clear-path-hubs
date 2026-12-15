@@ -18,6 +18,7 @@ import { ComparisonPdfExportButton } from "@/components/client/candidates/compar
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   buildCompareMatrix,
+  compareConcerns,
   compareEligibility,
   rubricGuard,
   STATUS_LABEL,
@@ -276,7 +277,12 @@ export function CompareSheet({
                         Requirements changed between reviews
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-xs">{guard.warning}</TooltipContent>
+                    <TooltipContent className="max-w-xs space-y-1 text-xs">
+                      <p>{guard.warning}</p>
+                      {guard.detail?.map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                    </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               )}
@@ -572,26 +578,32 @@ export function CompareSheet({
 
               {/* Concerns / validation areas */}
               <ComparisonRow label="Concerns" cols={cols}>
-                {candidates.map((c) => (
-                  <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
-                    {c.concerns.slice(0, 4).map((s, i) => (
-                      <li key={i}>{humanizeConcernSentence(s)}</li>
-                    ))}
-                    {/* A comparison that hides concerns unevenly is worse than
+                {candidates.map((candidate) => {
+                  // Flagged concerns plus every requirement the grid marks as
+                  // not fully met, so "None flagged" never sits beside a
+                  // partly-met requirement.
+                  const c = { ...candidate, concerns: compareConcerns(candidate, matrix) };
+                  return (
+                    <ul key={c.match_id} className="text-xs list-disc pl-4 space-y-0.5">
+                      {c.concerns.slice(0, 4).map((s, i) => (
+                        <li key={i}>{humanizeConcernSentence(s)}</li>
+                      ))}
+                      {/* A comparison that hides concerns unevenly is worse than
                       no comparison: a candidate with nine flagged concerns and
                       one with four both showed four, side by side, with
                       nothing to distinguish them. Skills below already counted
                       its overflow; this did not. */}
-                    {c.concerns.length > 4 && (
-                      <li className="list-none text-muted-foreground">
-                        +{c.concerns.length - 4} more — open the candidate to read them all
-                      </li>
-                    )}
-                    {c.concerns.length === 0 && (
-                      <li className="list-none text-muted-foreground">None flagged.</li>
-                    )}
-                  </ul>
-                ))}
+                      {c.concerns.length > 4 && (
+                        <li className="list-none text-muted-foreground">
+                          +{c.concerns.length - 4} more — open the candidate to read them all
+                        </li>
+                      )}
+                      {c.concerns.length === 0 && (
+                        <li className="list-none text-muted-foreground">None flagged.</li>
+                      )}
+                    </ul>
+                  );
+                })}
               </ComparisonRow>
 
               {/* Skills */}

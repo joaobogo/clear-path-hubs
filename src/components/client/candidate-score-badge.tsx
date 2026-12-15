@@ -14,6 +14,8 @@
  * Standout candidates carry no extra chip on a client screen: the fit band
  * already says what the client needs to know.
  */
+import { Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toFitPresentation, type FitPresentation } from "@/lib/client-fit-presentation";
 import { getEvidenceCounts } from "@/lib/client/evidence-counts";
 import { CV_ONLY_EXPLANATION, CV_ONLY_LABEL } from "@/lib/scoring/cv-only";
@@ -155,12 +157,30 @@ export function CandidateScoreBadge({
         // to render the same words as the genuine human-review chip below, so
         // every stale candidate carried a fabricated specialist endorsement,
         // strongest exactly when the number was least reliable.
-        <span
-          className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
-          title={recheckNote}
-        >
-          Being re-checked
-        </span>
+        // A tooltip on a focusable chip, not a bare title attribute: the
+        // re-test found the pill unexplained, since a title only shows on a
+        // slow mouse hover and never on touch or keyboard.
+        <TooltipProvider delayDuration={120}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                aria-label={`Being re-checked. ${recheckNote}`}
+                // The badge also sits inside row links: explaining the chip
+                // must not open the candidate.
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                Being re-checked
+                <Info className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs text-xs">{recheckNote}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
       {evidencePending && !rechecking && (
         <span

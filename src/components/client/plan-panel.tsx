@@ -354,7 +354,7 @@ export function PlanPanel({
       {canMutate && (
         <div className="mt-5 space-y-4 border-t pt-5">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">{hasPlan ? "Change plan" : "Buy a plan"}</h3>
+            <h3 className="text-sm font-semibold">{hasPlan ? "Other plans" : "Plans"}</h3>
             <Button size="sm" variant="ghost" onClick={() => setShowAll((v) => !v)}>
               {showAll ? "Hide options" : hasPlan ? "Change plan" : "Buy a plan"}
             </Button>

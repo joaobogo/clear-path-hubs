@@ -113,7 +113,44 @@ export type RubricGuard = {
   versions: string[];
   mismatched: boolean;
   warning: string | null;
+  /**
+   * What differs, in plain words: who was assessed against which version, and
+   * the requirements that appear in one version but not the other. Null when
+   * the versions match.
+   */
+  detail: string[] | null;
 };
+
+const PARTLY_LABEL: Partial<Record<CompareStatus, string>> = {
+  // The same phrases the scorer writes, so humanizeConcernSentence renders
+  // them in the wording the profile uses.
+  partial: "Only partial evidence for required",
+  unknown: "No evidence of required",
+  contradicted: "Contradicting evidence for required",
+};
+
+/**
+ * Concerns as the Compare view shows them: the recruiter's flagged concerns,
+ * then every requirement the grid above marks as not fully met for this
+ * candidate. "None flagged" beside two partly-met requirements read as a
+ * contradiction (re-test, Dec 2026).
+ */
+export function compareConcerns(
+  candidate: ClientCandidateDTO,
+  matrix: CompareMatrixRow[],
+): string[] {
+  const out = [...(candidate.concerns ?? [])];
+  const known = out.join(" ").toLowerCase();
+  for (const row of matrix) {
+    const cell = row.cells.find((c) => c.match_id === candidate.match_id);
+    const prefix = cell ? PARTLY_LABEL[cell.status] : undefined;
+    if (!prefix) continue;
+    if (known.includes(row.label.toLowerCase())) continue;
+    const label = row.importance === "must_have" ? row.label : `${row.label} (preferred)`;
+    out.push(`${prefix}: ${label}`);
+  }
+  return out;
+}
 
 export function rubricVersion(c: ClientCandidateDTO): string {
   const blueprint = c.evaluation.blueprint_version?.trim() || "unversioned";
@@ -129,9 +166,32 @@ export function rubricVersion(c: ClientCandidateDTO): string {
 export function rubricGuard(candidates: ClientCandidateDTO[]): RubricGuard {
   const versions = Array.from(new Set(candidates.map(rubricVersion)));
   const mismatched = versions.length > 1;
+  let detail: string[] | null = null;
+  if (mismatched) {
+    detail = [];
+    const groups = versions.map((v) => candidates.filter((c) => rubricVersion(c) === v));
+    const names = (cs: ClientCandidateDTO[]) =>
+      cs.map((c) => c.candidate.display_name || "This candidate").join(", ");
+    groups.forEach((g, i) => {
+      detail!.push(`Version ${i + 1}: ${names(g)}`);
+    });
+    const labelsOf = (cs: ClientCandidateDTO[]) =>
+      new Set(cs.flatMap((c) => c.requirement_rows.map((r) => r.label.trim())));
+    const sets = groups.map(labelsOf);
+    const all = new Set(sets.flatMap((set) => [...set]));
+    const differing = [...all].filter((l) => !sets.every((set) => set.has(l)));
+    if (differing.length > 0) {
+      const shown = differing.slice(0, 4).join("; ");
+      const more = differing.length > 4 ? ` and ${differing.length - 4} more` : "";
+      detail.push(`Assessed for some candidates only: ${shown}${more}`);
+    } else {
+      detail.push("The requirements are the same; how they were weighed was updated.");
+    }
+  }
   return {
     versions,
     mismatched,
+    detail,
     warning: mismatched
       ? "These candidates were assessed against different versions of this role's requirements, so the same requirement may have been judged differently. Compare the evidence in each cell rather than the pattern of ticks."
       : null,

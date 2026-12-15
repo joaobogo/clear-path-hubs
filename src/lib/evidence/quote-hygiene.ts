@@ -459,6 +459,71 @@ function hasProse(text: string): boolean {
   return /\b[a-zà-ÿ]{3,}\b/.test(text);
 }
 
+/** CV section headings: labels, never part of what the candidate wrote. */
+const SECTION_HEADINGS = [
+  "LANGUAGES", "LANGUAGE", "WORK HISTORY", "HISTORY", "PROFESSIONAL SUMMARY", "SUMMARY",
+  "WORK EXPERIENCE", "PROFESSIONAL EXPERIENCE", "EXPERIENCE", "EDUCATION", "TECHNICAL SKILLS",
+  "KEY SKILLS", "SKILLS", "PROFILE", "PROJECTS", "EMPLOYMENT", "CERTIFICATIONS", "TOOLS",
+  "OBJECTIVE", "ABOUT ME", "HIGHLIGHTS", "ACHIEVEMENTS", "TECH STACK",
+];
+const HEADING_RE = new RegExp(
+  `(?:^|\\s)[—–\\-|:]*\\s*(?:${SECTION_HEADINGS.map((h) => h.replace(/ /g, "\\s+")).join("|")})\\b\\s*[—–\\-|:]*(?=\\s|$)`,
+  "g",
+);
+
+/**
+ * Split a passage at the CV section headings inside it and keep the part
+ * that reads as prose. "— SUMMARY Principal full-stack engineer…" keeps the
+ * summary without its label; "…product features EXPERIENCE Led the…" keeps
+ * whichever side carries the most prose (re-test, Dec 2026).
+ */
+function stripSectionHeadings(text: string): string {
+  const parts = text
+    .split(HEADING_RE)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  if (parts.length <= 1) return parts[0] ?? "";
+  const scored = parts.map((p) => ({
+    p,
+    prose: (p.match(/\b[a-zà-ÿ]{3,}\b/g) ?? []).length - (isKeywordRun(p) ? 100 : 0),
+  }));
+  scored.sort((a, b) => b.prose - a.prose);
+  return scored[0].p;
+}
+
+const FUNCTION_WORDS = new Set([
+  "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for", "with", "from",
+  "as", "into", "over", "across", "was", "were", "is", "are", "my", "our", "their", "i", "we",
+  "built", "led", "ran", "wrote", "owned", "shipped", "grew", "made", "set", "took", "drove",
+  "won", "cut", "own", "lead", "build", "run", "manage", "design",
+]);
+
+/**
+ * A run of CV keywords ("Vitest Playwright multi-tenant SaaS LLM product
+ * features") names tools without saying anything was done with them: no
+ * function word, no verb, no figure. It is not a quotable passage.
+ */
+export function isKeywordRun(text: string): boolean {
+  const words = text
+    .replace(/[…]/g, " ")
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .filter(Boolean);
+  if (words.length < 5) return false;
+  if (/[.;!?]\s/.test(text) || /\d/.test(text)) return false;
+  // Punctuated lists ("Portuguese (native), English (fluent)") say something
+  // about each item; only an unbroken run of names is a keyword dump.
+  if (/[,()]|\s[-–—]\s/.test(text)) return false;
+  return !words.some((w) => {
+    const lower = w.toLowerCase();
+    return FUNCTION_WORDS.has(lower) || /(?:ed|ing)$/.test(lower);
+  });
+}
+
+/** Lowercase joining words that cannot start a sentence after an acronym. */
+const CONTINUATION_AFTER_ACRONYM =
+  /^[A-Z][A-Z0-9]{1,5}\s+(?:and|or|of|to|with|in|for)\s+(?:the|a|an|my|our|their)\s/;
+
 export function renderQuote(raw: string | null | undefined): string {
   if (!raw) return "";
   if (isTemplatedEvidence(raw) || isLinkHubDebris(raw)) return "";
@@ -471,8 +536,10 @@ export function renderQuote(raw: string | null | undefined): string {
   );
   if (!scrubbed) return "";
 
+  const unlabelled = stripSectionHeadings(scrubbed);
+  if (!unlabelled) return "";
   const base = renderDropOpeningFragment(
-    renderStripLeadingJunk(renderDropTruncatedOpeningToken(renderStripLeadingJunk(scrubbed))),
+    renderStripLeadingJunk(renderDropTruncatedOpeningToken(renderStripLeadingJunk(unlabelled))),
   );
   const trimmedStart = renderSnapStart(base);
   const ended = renderSnapEnd(trimmedStart);
@@ -481,7 +548,11 @@ export function renderQuote(raw: string | null | undefined): string {
   if (out.length < QUOTE_MIN_CHARS) return "";
   // A run of section headers or a bare technology list is not a passage.
   if (!hasProse(out)) return "";
-  if (/^[a-z]/.test(out)) out = `…${out}`;
+  // A list of tools is not a passage either, however it is cased.
+  if (isKeywordRun(out)) return "";
+  // An offset slice that opens on "SQL and the relational data modelling…"
+  // starts mid-sentence even though its first letter is a capital.
+  if (/^[a-z]/.test(out) || CONTINUATION_AFTER_ACRONYM.test(out)) out = `…${out}`;
   return out;
 }
 

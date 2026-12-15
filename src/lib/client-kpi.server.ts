@@ -1420,13 +1420,31 @@ export async function loadRoleStageDates(
         (q as any).in("position_id", positionIds)
       : q;
 
-  // Sourcing — first outreach campaign started for the role.
-  const { data: campaigns } = await scoped(
-    supabase
-      .from("outreach_campaigns")
-      .select("position_id, started_at, created_at, is_test_record")
-      .eq("organization_id", orgId),
-  );
+  // The three reads below are independent, so they go out together.
+  const [{ data: campaigns }, { data: matches }, { data: history }] = await Promise.all([
+    // Sourcing — first outreach campaign started for the role.
+    scoped(
+      supabase
+        .from("outreach_campaigns")
+        .select("position_id, started_at, created_at, is_test_record")
+        .eq("organization_id", orgId),
+    ),
+    // Screening — see below.
+    scoped(
+      supabase
+        .from("candidate_matches")
+        .select("position_id, created_at, delivered_at, stage, client_visibility")
+        .eq("organization_id", orgId),
+    ),
+    // Shortlist / Offer — first time a candidate actually reached that stage.
+    scoped(
+      supabase
+        .from("candidate_stage_history")
+        .select("position_id, to_stage, created_at")
+        .eq("organization_id", orgId)
+        .in("to_stage", ["shortlisted", "interview_process", "offer", "hired"]),
+    ),
+  ]);
   for (const c of (campaigns as AnyRow[]) ?? []) {
     if (c.is_test_record || !c.position_id) continue;
     const row = take(c.position_id);
@@ -1439,12 +1457,6 @@ export async function loadRoleStageDates(
   // "Screening — Upcoming" while eight applications were mid-review
   // (audit C-07). Shortlist/offer below still derive from client-facing
   // stages, which imply visibility.
-  const { data: matches } = await scoped(
-    supabase
-      .from("candidate_matches")
-      .select("position_id, created_at, delivered_at, stage, client_visibility")
-      .eq("organization_id", orgId),
-  );
   // Shortlist / Offer come from the recorded stage entry — the same timestamp
   // the Offers page and the client KPIs age. A delivery date is only used when
   // no stage entry was ever recorded, otherwise the Roles caption would report
@@ -1472,13 +1484,6 @@ export async function loadRoleStageDates(
   }
 
   // Shortlist / Offer — first time a candidate actually reached that stage.
-  const { data: history } = await scoped(
-    supabase
-      .from("candidate_stage_history")
-      .select("position_id, to_stage, created_at")
-      .eq("organization_id", orgId)
-      .in("to_stage", ["shortlisted", "interview_process", "offer", "hired"]),
-  );
   for (const h of (history as AnyRow[]) ?? []) {
     if (!h.position_id) continue;
     const row = take(h.position_id);
