@@ -119,7 +119,7 @@ export function IntroVideoPanel({
               <img
                 src={probe.data.thumbnail_url}
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-contain"
                 decoding="async"
               />
             ) : null}
