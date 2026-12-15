@@ -320,7 +320,11 @@ export const WhyWeShortlisted = memo(function WhyWeShortlisted({
               <span className="text-[11px] text-muted-foreground">{l.verdictLabel}</span>
             </div>
             {l.claim ? (
-              <p className="mt-1 text-sm text-muted-foreground">{l.claim}</p>
+              // A claim that does not mention what it proves is not shown;
+              // the verdict beside it still stands.
+              quoteSupports(l.requirement, l.claim) ? (
+                <p className="mt-1 text-sm text-muted-foreground">{l.claim}</p>
+              ) : null
             ) : l.underReview ? (
               <p className="mt-1 text-sm text-muted-foreground italic">Evidence under review</p>
             ) : (
@@ -390,7 +394,11 @@ export const RequirementRowView = memo(function RequirementRowView({
   // quotes inside "Show evidence" were already cleaned; these two lines, which
   // are the ones actually read, were not. Same helper, same treatment.
   const safeExplanation = renderQuote(row.explanation) || null;
-  const safeClaim = renderQuote(claim) || null;
+  // The rationale claim is a quote too, and is held to the same test: the
+  // English row showed "LANGUAGES - Portuguese - native." through this line
+  // after the summary and quotes were already filtered (re-test, 15 Dec).
+  const renderedClaim = renderQuote(claim) || null;
+  const safeClaim = renderedClaim && quoteSupports(row.label, renderedClaim) ? renderedClaim : null;
   // The claim is NOT in the exclusion list: suppressing a quote for restating
   // the rationale made "Show evidence (2)" in Requirement coverage and
   // "Show evidence (1)" in Why this candidate for the same requirement

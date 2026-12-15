@@ -29,7 +29,14 @@ export function formatVideoLength(seconds: number | null | undefined): string | 
 function withAutoplay(embedUrl: string): string {
   try {
     const u = new URL(embedUrl);
-    if (u.hostname.endsWith("loom.com")) u.searchParams.set("autoplay", "1");
+    if (u.hostname.endsWith("loom.com")) {
+      u.searchParams.set("autoplay", "1");
+      // A client watches; they do not react or comment on a candidate's video.
+      u.searchParams.set("hide_share", "true");
+      u.searchParams.set("hideEmbedTopBar", "true");
+      u.searchParams.set("hide_owner", "true");
+      u.searchParams.set("hide_title", "true");
+    }
     return u.toString();
   } catch {
     return embedUrl;
@@ -84,7 +91,7 @@ export function IntroVideoPanel({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
         <h2 className="text-sm font-semibold">
-          {candidateName.split(" ")[0] ?? candidateName} introduces themselves
+          Introduction from {candidateName.split(" ")[0] ?? candidateName}
         </h2>
         {length && <span className="text-xs text-muted-foreground">{length}</span>}
       </div>

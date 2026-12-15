@@ -135,3 +135,22 @@ describe("overdue and order agree with the wait (audit 14 Dec, H4)", () => {
     expect(q.upcoming.map((r) => r.key)).toEqual(["new"]);
   });
 });
+
+describe("nothing is overdue for longer than it has waited (re-test 15 Dec)", () => {
+  it("moves a due date before the wait began to the wait start", () => {
+    const now = new Date("2026-12-15T12:00:00Z");
+    const groups = buildQueue(
+      [
+        {
+          id: "f1",
+          kind: "feedback",
+          waiting_since: "2026-08-27T09:00:00Z",
+          due_at: "2026-08-26T09:00:00Z",
+        } as never,
+      ],
+      now,
+    );
+    const row = [...groups.overdue, ...groups.upcoming][0]!;
+    expect(row.due_at).toBe("2026-08-27T09:00:00Z");
+  });
+});

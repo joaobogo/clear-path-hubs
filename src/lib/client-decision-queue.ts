@@ -114,7 +114,15 @@ export type QueueGroups = {
 export const DEFAULT_DECISION_WINDOW_DAYS = 5;
 
 function effectiveDueAt(item: QueueItem): string | null {
-  if (item.due_at) return item.due_at;
+  if (item.due_at) {
+    // Nothing is due before it started waiting: feedback due on the interview
+    // day but asked for the day after read "111 days overdue · Waiting 110
+    // days" (re-test, 15 Dec). The wait start is the earliest it can be due.
+    const due = new Date(item.due_at).getTime();
+    const since = item.waiting_since ? new Date(item.waiting_since).getTime() : NaN;
+    if (!Number.isNaN(due) && !Number.isNaN(since) && due < since) return item.waiting_since;
+    return item.due_at;
+  }
   if (item.kind !== "decision" || !item.waiting_since) return null;
   const t = new Date(item.waiting_since).getTime();
   if (Number.isNaN(t)) return null;
