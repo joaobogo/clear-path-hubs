@@ -179,21 +179,25 @@ export type ClientKpis = {
 export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiRow[]> {
   // Confirmed hires come from the offer records through the one selector, so
   // every KPI built on these rows agrees with the Offers page.
-  const confirmedHires = indexConfirmedHires(await loadConfirmedHires(supabase, orgId));
-
-  const { data: matches, error } = await supabase
-    .from("candidate_matches")
-    .select(
-      `id, candidate_profile_id, position_id, stage, approved_score_run_id, delivered_at,
+  // The hires read and the matches read are independent, so they go out together.
+  const [confirmedHireRows, matchesRes] = await Promise.all([
+    loadConfirmedHires(supabase, orgId),
+    supabase
+      .from("candidate_matches")
+      .select(
+        `id, candidate_profile_id, position_id, stage, approved_score_run_id, delivered_at,
        client_decision_due_at, recommendation, contact_released_at, intro_video_url,
        candidate_profiles(full_name),
        score_runs:approved_score_run_id (score, final_score, fit_label, fit_band),
        organizations!inner(name)`,
-    )
-    .eq("organization_id", orgId)
-    .eq("client_visibility", "visible")
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .eq("is_test_record" as any, false);
+      )
+      .eq("organization_id", orgId)
+      .eq("client_visibility", "visible")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .eq("is_test_record" as any, false),
+  ]);
+  const confirmedHires = indexConfirmedHires(confirmedHireRows);
+  const { data: matches, error } = matchesRes;
   if (error) throw new Error(error.message);
 
   const matchIds = (matches as AnyRow[]).map((m) => m.id);
@@ -204,11 +208,27 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
   let evidenceByMatch = new Map<string, ClientEvidenceRow[]>();
 
   if (matchIds.length > 0) {
-    // When each candidate entered its current stage — the clock clients see.
-    const { data: history } = await supabase
-      .from("candidate_stage_history")
-      .select("candidate_match_id, to_stage, created_at")
-      .in("candidate_match_id", matchIds);
+    // Stage history, recorded client decisions and client-visible evidence
+    // each depend only on the match ids, so they are read together.
+    const [{ data: history }, answeredIds, evidence] = await Promise.all([
+      // When each candidate entered its current stage — the clock clients see.
+      supabase
+        .from("candidate_stage_history")
+        .select("candidate_match_id, to_stage, created_at")
+        .in("candidate_match_id", matchIds),
+      // Recorded client decisions — the only thing that clears a delivered
+      // candidate out of "waiting on your decision".
+      // A reversed answer, or a stage move that never took, leaves the client
+      // still holding the decision (see waiting-on-you.ts).
+      import("@/lib/client/waiting-on-you.server").then(({ loadAnsweredMatchIds }) =>
+        loadAnsweredMatchIds(supabase, matchIds),
+      ),
+      // Client-visible evidence comes from the one canonical read model
+      // (`candidate_evidence_client`), not a nested embed — candidate_matches has
+      // no direct relationship to the evidence tables, so the embed failed the
+      // whole KPI read and every page built on it.
+      loadClientEvidenceItems(supabase, matchIds),
+    ]);
     const stageByMatch = new Map<string, string>(
       (matches as AnyRow[]).map((m) => [m.id as string, String(m.stage)]),
     );
@@ -219,19 +239,8 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
       const prev = stageEnteredAt.get(h.candidate_match_id);
       if (!prev || at > prev) stageEnteredAt.set(h.candidate_match_id, at);
     }
-
-    // Recorded client decisions — the only thing that clears a delivered
-    // candidate out of "waiting on your decision".
-    // A reversed answer, or a stage move that never took, leaves the client
-    // still holding the decision (see waiting-on-you.ts).
-    const { loadAnsweredMatchIds } = await import("@/lib/client/waiting-on-you.server");
-    for (const id of await loadAnsweredMatchIds(supabase, matchIds)) decidedMatches.add(id);
-
-    // Client-visible evidence comes from the one canonical read model
-    // (`candidate_evidence_client`), not a nested embed — candidate_matches has
-    // no direct relationship to the evidence tables, so the embed failed the
-    // whole KPI read and every page built on it.
-    evidenceByMatch = await loadClientEvidenceItems(supabase, matchIds);
+    for (const id of answeredIds) decidedMatches.add(id);
+    evidenceByMatch = evidence;
   }
 
   return (matches as AnyRow[]).map((m) => ({

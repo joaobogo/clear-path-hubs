@@ -116,6 +116,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       import("@/integrations/supabase/client.server"),
     ]);
 
+    const kpiRowsPromise = loadKpiRows(s, data.orgId);
     const [
       interviewsAwaitingFeedback,
       openItemsResponse,
@@ -135,8 +136,12 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     ] = await Promise.all([
       getInterviewsAwaitingFeedback(context.supabase, data.orgId),
       // 1. Unified open items and blocked roles.
-      loadClientOpenItems(context.supabase, context.userId, data.orgId),
-      loadKpiRows(s, data.orgId),
+      // Open items reuse the KPI rows read here, and access was checked above.
+      loadClientOpenItems(context.supabase, context.userId, data.orgId, {
+        kpiRows: kpiRowsPromise,
+        accessChecked: true,
+      }),
+      kpiRowsPromise,
       // Seats come from the one reader, so Overview, Account, Team & roles
       // and the staff account summary print the same figure.
       readSeatsForOrg(context.supabase, data.orgId),

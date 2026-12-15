@@ -153,23 +153,24 @@ async function getLegacyInterviewsAwaitingFeedback(
   });
   if (list.length === 0) return [];
 
-  // 3. Exclude those that already have a scorecard
-  const { data: cards } = await supabase
-    .from("interview_scorecards")
-    .select("interview_id")
-    .eq("organization_id", orgId)
-    .in(
-      "interview_id",
-      list.map((i) => i.id as string),
-    );
-  const done = new Set(((cards as AnyRow[] | null) ?? []).map((c) => c.interview_id as string));
-
-  // 4. Resolve candidate names properly (hydration)
+  // 3 and 4. Scorecards (to exclude interviews already scored) and candidate
+  // names depend only on the list, so they are read together.
   const matchIds = list.map((iv) => iv.candidate_match_id as string);
-  const { data: nameData } = await supabase
-    .from("candidate_matches")
-    .select("id, candidate_profile_id, candidate_profiles:candidate_profile_id(id, full_name)")
-    .in("id", Array.from(new Set(matchIds)));
+  const [{ data: cards }, { data: nameData }] = await Promise.all([
+    supabase
+      .from("interview_scorecards")
+      .select("interview_id")
+      .eq("organization_id", orgId)
+      .in(
+        "interview_id",
+        list.map((i) => i.id as string),
+      ),
+    supabase
+      .from("candidate_matches")
+      .select("id, candidate_profile_id, candidate_profiles:candidate_profile_id(id, full_name)")
+      .in("id", Array.from(new Set(matchIds))),
+  ]);
+  const done = new Set(((cards as AnyRow[] | null) ?? []).map((c) => c.interview_id as string));
 
   const { hydrateClientCandidateProfiles } = await import("@/lib/client-candidate-hydrate.server");
   const hydrated = await hydrateClientCandidateProfiles((nameData as AnyRow[]) ?? []);

@@ -1,7 +1,7 @@
 import { excludeTestRecords } from "@/lib/client/test-record-filter";
 import { isOverdue, sortOpenItems, dedupeOpenItems, type OpenItem } from "@/lib/client/open-items";
 import { assertWorkspaceAccess } from "@/lib/authz/workspace-access";
-import { loadKpiRows, isAwaitingClientDecision } from "@/lib/client-kpi.server";
+import { loadKpiRows, isAwaitingClientDecision, type KpiRow } from "@/lib/client-kpi.server";
 import { buildOfferRow } from "@/lib/client-offer-holder";
 import { stageEnteredAt } from "@/lib/offer-stall";
 
@@ -24,95 +24,122 @@ type AnyRow = any;
 
 const FEEDBACK_WINDOW_MS = 2 * 86_400_000;
 
+export type LoadClientOpenItemsOptions = {
+  /**
+   * KPI rows the caller has already started loading for the same org. The
+   * Overview passes its own read so the rows are fetched once, not twice.
+   */
+  kpiRows?: Promise<KpiRow[]> | KpiRow[];
+  /** The caller has already checked workspace access for this user and org. */
+  accessChecked?: boolean;
+};
+
 export async function loadClientOpenItems(
   supabase: AnyRow,
   userId: string,
   orgId: string,
+  options: LoadClientOpenItemsOptions = {},
 ): Promise<OpenItemsResponse> {
-  await assertWorkspaceAccess(supabase, userId, orgId);
-  const kpiRows = await loadKpiRows(supabase, orgId);
+  if (!options.accessChecked) await assertWorkspaceAccess(supabase, userId, orgId);
 
-  const requestsRes = await supabase
-    .from("position_info_requests")
-    .select("id, position_id, question, brief_field, created_at")
-    .eq("organization_id", orgId)
-    .eq("status", "open")
-    .order("created_at", { ascending: true })
-    .limit(50);
+  // Every read in this first round depends only on the org, so they go out
+  // together; the dependent reads (scorecards, offers, names) follow in one
+  // second round. This used to be a serial chain of about a dozen awaits and
+  // set the Overview's load time.
+  const [kpiRows, requestsRes, interviewsRes, positionsRes] = await Promise.all([
+    options.kpiRows ?? loadKpiRows(supabase, orgId),
+    supabase
+      .from("position_info_requests")
+      .select("id, position_id, question, brief_field, created_at")
+      .eq("organization_id", orgId)
+      .eq("status", "open")
+      .order("created_at", { ascending: true })
+      .limit(50),
+    supabase
+      .from("interviews")
+      .select("id, candidate_match_id, position_id, completed_at, status")
+      .eq("organization_id", orgId)
+      .eq("status", "completed")
+      .not("completed_at", "is", null)
+      .order("completed_at", { ascending: true })
+      .limit(100),
+    excludeTestRecords(
+      supabase
+        .from("positions")
+        .select(
+          "id, title, status, description, location, work_model, employment_type, seniority, requirements, compensation, intake_context",
+        )
+        .eq("organization_id", orgId)
+        .in("status", ["active", "approved", "needs_clarification"]),
+    ),
+  ]);
   const requests = (requestsRes.data as AnyRow[]) ?? [];
-
-  const interviewsRes = await supabase
-    .from("interviews")
-    .select("id, candidate_match_id, position_id, completed_at, status")
-    .eq("organization_id", orgId)
-    .eq("status", "completed")
-    .not("completed_at", "is", null)
-    .order("completed_at", { ascending: true })
-    .limit(100);
   const interviews = (interviewsRes.data as AnyRow[]) ?? [];
+  const positions = (positionsRes as AnyRow).data as AnyRow[] | null;
 
   const interviewIds = interviews.map((interview) => interview.id as string);
-  const scored = new Set<string>();
-  if (interviewIds.length > 0) {
-    const { data: cards } = await supabase
-      .from("interview_scorecards")
-      .select("interview_id")
-      .in("interview_id", interviewIds);
-    for (const card of (cards as AnyRow[]) ?? []) scored.add(card.interview_id as string);
-  }
-
   const offerMatchIds = kpiRows.filter((row) => row.stage === "offer").map((row) => row.id);
-  const offerMap = new Map<string, { due: string | null; holder: string; movedAt: string | null }>();
-  if (offerMatchIds.length > 0) {
-    const { data: offerRows } = await supabase
-      .from("hire_records")
-      .select("candidate_match_id, expected_response_date, status, drafted_at, sent_at, negotiating_at, accepted_at, declined_at, hired_at, closed_at, last_nudged_at")
-      .eq("organization_id", orgId)
-      .in("candidate_match_id", offerMatchIds);
-    for (const offer of (offerRows as AnyRow[]) ?? []) {
-      const built = buildOfferRow(offer as never);
-      // The queue ages the offer from the same movement mark the Offers page
-      // reads (stage entry, or the last nudge if that is more recent), so both
-      // surfaces quote the same number of days.
-      const entered = stageEnteredAt(offer as never);
-      const marks = [entered, offer.last_nudged_at as string | null]
-        .filter((t): t is string => Boolean(t) && !Number.isNaN(Date.parse(t as string)))
-        .sort();
-      offerMap.set(offer.candidate_match_id as string, {
-        due: (offer.expected_response_date as string | null) ?? null,
-        holder: built.holder_label,
-        movedAt: marks.length > 0 ? marks[marks.length - 1] : null,
-      });
-    }
-  }
-
   // Candidate names for the rows that act on one person, so interview and offer
   // rows read like the feedback rows ("… for Carla Nunes").
   const namedMatchIds = [...offerMatchIds].filter(Boolean);
-  const matchNames = new Map<string, string>();
-  if (namedMatchIds.length > 0) {
-    const { data: matchRows } = await supabase
-      .from("candidate_matches")
-      .select("id, candidate_profiles(full_name)")
-      .eq("organization_id", orgId)
-      .in("id", Array.from(new Set(namedMatchIds)));
-    for (const row of (matchRows as AnyRow[]) ?? []) {
-      const profile = Array.isArray(row.candidate_profiles)
-        ? row.candidate_profiles[0]
-        : row.candidate_profiles;
-      const name = String(profile?.full_name ?? "").trim();
-      if (name) matchNames.set(row.id as string, name);
-    }
+  const empty = Promise.resolve({ data: [] as AnyRow[] });
+
+  const [cardsRes, offerRowsRes, matchRowsRes] = await Promise.all([
+    interviewIds.length > 0
+      ? supabase
+          .from("interview_scorecards")
+          .select("interview_id")
+          .in("interview_id", interviewIds)
+      : empty,
+    offerMatchIds.length > 0
+      ? supabase
+          .from("hire_records")
+          .select(
+            "candidate_match_id, expected_response_date, status, drafted_at, sent_at, negotiating_at, accepted_at, declined_at, hired_at, closed_at, last_nudged_at",
+          )
+          .eq("organization_id", orgId)
+          .in("candidate_match_id", offerMatchIds)
+      : empty,
+    namedMatchIds.length > 0
+      ? supabase
+          .from("candidate_matches")
+          .select("id, candidate_profiles(full_name)")
+          .eq("organization_id", orgId)
+          .in("id", Array.from(new Set(namedMatchIds)))
+      : empty,
+  ]);
+
+  const scored = new Set<string>();
+  for (const card of (cardsRes.data as AnyRow[]) ?? []) scored.add(card.interview_id as string);
+
+  const offerMap = new Map<
+    string,
+    { due: string | null; holder: string; movedAt: string | null }
+  >();
+  for (const offer of (offerRowsRes.data as AnyRow[]) ?? []) {
+    const built = buildOfferRow(offer as never);
+    // The queue ages the offer from the same movement mark the Offers page
+    // reads (stage entry, or the last nudge if that is more recent), so both
+    // surfaces quote the same number of days.
+    const entered = stageEnteredAt(offer as never);
+    const marks = [entered, offer.last_nudged_at as string | null]
+      .filter((t): t is string => Boolean(t) && !Number.isNaN(Date.parse(t as string)))
+      .sort();
+    offerMap.set(offer.candidate_match_id as string, {
+      due: (offer.expected_response_date as string | null) ?? null,
+      holder: built.holder_label,
+      movedAt: marks.length > 0 ? marks[marks.length - 1] : null,
+    });
   }
 
-
-  const { data: positions } = await excludeTestRecords(
-    supabase
-      .from("positions")
-      .select("id, title, status, description, location, work_model, employment_type, seniority, requirements, compensation, intake_context")
-      .eq("organization_id", orgId)
-      .in("status", ["active", "approved", "needs_clarification"]),
-  );
+  const matchNames = new Map<string, string>();
+  for (const row of (matchRowsRes.data as AnyRow[]) ?? []) {
+    const profile = Array.isArray(row.candidate_profiles)
+      ? row.candidate_profiles[0]
+      : row.candidate_profiles;
+    const name = String(profile?.full_name ?? "").trim();
+    if (name) matchNames.set(row.id as string, name);
+  }
 
   const titles = new Map<string, string>();
   const blockedRoles: BlockedRole[] = [];
@@ -156,7 +183,9 @@ export async function loadClientOpenItems(
       label: request.question as string,
       context: roleLine(request.position_id),
       position_id: request.position_id ?? null,
-      href: request.position_id ? `/client/positions/${request.position_id}#information-needed` : "/client",
+      href: request.position_id
+        ? `/client/positions/${request.position_id}#information-needed`
+        : "/client",
       due_at: null,
       overdue: false,
       waiting_since: request.created_at,
