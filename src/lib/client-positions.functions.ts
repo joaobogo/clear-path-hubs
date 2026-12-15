@@ -456,10 +456,11 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
       }));
     const roleWaiting = waitingOnYou(roleKpiRows, roleFeedback);
     const roleFeedbackDue = roleWaiting.filter((i) => i.kind === "feedback").length;
-    const pipelineLine = buildPipelineStatusLine({
+    const roleLanguage = {
       ...pipelineLanguageInput(roleKpiRows, String(position.status)),
       feedbackDue: roleFeedbackDue,
-    });
+    };
+    const pipelineLine = buildPipelineStatusLine(roleLanguage);
 
     const positionStageDates = stageDatesMap.get(data.positionId);
 
@@ -588,6 +589,13 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
         offers: stageCounts.offer,
         not_moving_forward: stageCounts.not_moving_forward,
         pipeline_line: pipelineLine,
+        // The one next step for this role, the same label and link the Roles
+        // list card shows, so the role page leads with what to do next.
+        action_required: buildPipelineActionLabel(roleLanguage),
+        action_target: buildPipelineActionTarget({
+          ...roleLanguage,
+          positionId: String(data.positionId),
+        }),
         client_status: computeClientRoleStatus({
           status: String(position.status),
           hires: stageCounts.hired,

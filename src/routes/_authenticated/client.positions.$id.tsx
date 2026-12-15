@@ -33,6 +33,7 @@ import { RoleStoryPanel } from "@/components/client/position-detail/role-story";
 import { useDetailCrumb } from "@/lib/workspace/crumb-label";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 import { positionDetailQuery } from "@/lib/client-position-detail-query";
+import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
@@ -209,6 +210,13 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         clientStatus={data?.summary?.client_status}
       />
 
+      <RoleNextStep
+        label={summary.action_required ?? null}
+        target={summary.action_target ?? null}
+        positionId={id}
+        org={orgSearchParam ?? undefined}
+      />
+
       <div id="information-needed" className="scroll-mt-24">
         <InfoRequestList
           requests={infoRequests}
@@ -315,5 +323,53 @@ function RoleNumber({
         {suffix && <span className="ml-1 text-sm font-normal text-muted-foreground">{suffix}</span>}
       </div>
     </div>
+  );
+}
+
+/**
+ * The role page leads with one next step: the same label and link the Roles
+ * list card shows for this role, so the client never has to work out what to
+ * do from the numbers below. Nothing renders when nothing is waiting on them.
+ */
+function RoleNextStep({
+  label,
+  target,
+  positionId,
+  org,
+}: {
+  label: string | null;
+  target: PipelineActionTarget | null;
+  positionId: string;
+  /** Staff support view: keeps the workspace in the link. */
+  org?: string;
+}) {
+  if (!label) return null;
+  const link =
+    target?.kind === "offer_response"
+      ? { search: target.search, text: "Track the offer →" }
+      : target?.kind === "review_candidates"
+        ? { search: target.search, text: "Review candidates →" }
+        : // Feedback only: interviews are tracked on the candidates board.
+          {
+            search: { position: positionId, stage: "interview_process", view: "board" },
+            text: "Give feedback →",
+          };
+  return (
+    <section
+      aria-label="Next step"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border taas-bd-warning taas-bg-warning-soft px-4 py-3 text-sm"
+    >
+      <div className="min-w-0">
+        <span className="font-semibold">Next step: </span>
+        <span>{label}</span>
+      </div>
+      <Link
+        to="/client/candidates"
+        search={{ ...link.search, ...(org ? { org } : {}) } as never}
+        className="shrink-0 text-sm font-medium text-primary hover:underline"
+      >
+        {link.text}
+      </Link>
+    </section>
   );
 }
