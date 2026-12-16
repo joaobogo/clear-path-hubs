@@ -141,6 +141,13 @@
       "when": 1797286743560,
       "tag": "0019_apply_pending_admin_index_video_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797451004692,
+      "tag": "0020_restrict_positions_read_to_staff_org_and_applicants",
+      "breakpoints": true
     }
   ]
 }
