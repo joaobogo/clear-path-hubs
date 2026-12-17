@@ -41,7 +41,7 @@ import {
 } from "@/config/pricing-core";
 import { FIRST_SHORTLIST_TIMING_SHORT, RESPONSE_TIME_SENTENCE, TIMING_FINE_PRINT } from "@/config/offer-facts";
 import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
-import { CTA_PRIMARY, HERO_SUBLINE, PRICE_SENTENCE, REVIEW_SENTENCE } from "@/config/cta";
+import { CTA_PRIMARY, HERO_SUBLINE, PAY_SENTENCE, REVIEW_SENTENCE } from "@/config/cta";
 
 type Props = {
   verticalSlug: string;
@@ -183,7 +183,7 @@ export function VerticalLeadCatcher({ verticalSlug, verticalName }: Props) {
             Run your {verticalName.toLowerCase()} role.
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
-            {HERO_SUBLINE} {PRICE_SENTENCE} {REVIEW_SENTENCE}
+            {HERO_SUBLINE} {PAY_SENTENCE} {REVIEW_SENTENCE}
           </p>
           <div className="mt-5">
             <Button asChild>

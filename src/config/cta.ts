@@ -71,6 +71,12 @@ export const CTA_PRICING = {
 export const PRICE_SENTENCE = `$${PRICE_PILOT_USD} for your first role. You pay only once we've confirmed the brief with you.`;
 
 /** The one review sentence on the self-serve path (decision 1, 17 Dec). */
+/**
+ * The sign-up path names no figure: the price is set per client and lives on
+ * the pricing page only (John, 17 Dec). Honest about when money comes in.
+ */
+export const PAY_SENTENCE = "Nothing to pay today. We confirm the brief and the price with you before the search starts.";
+
 export const REVIEW_SENTENCE = "We review every new role within 1 business day, then the agents start.";
 
 /** The homepage hero sub-line. */

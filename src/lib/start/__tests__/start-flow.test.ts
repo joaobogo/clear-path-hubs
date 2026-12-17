@@ -65,7 +65,7 @@ describe("/intake → /start redirect (signed out)", () => {
 
 describe("first-time flow copy", () => {
   it("states the terms, the review promise and the deploy steps", () => {
-    expect(START_TERMS_LINE).toBe("I accept the Terms and Privacy policy (one $699 pilot per company).");
+    expect(START_TERMS_LINE).toBe("I accept the Terms and Privacy policy.");
     expect(START_REVIEW_LINE).toBe("We review every new role within 1 business day, then the agents start.");
     expect(REVIEW_LINE).toBe(START_REVIEW_LINE);
     expect(NEW_ROLE_RADAR_LINE).toBe("Paste the job description below and I'll fill in the rest.");

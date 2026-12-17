@@ -250,7 +250,7 @@ function StartPage() {
         checked={terms}
         onChange={(e) => setTerms(e.target.checked)}
         className="mt-0.5 h-4 w-4 shrink-0"
-        aria-label="I accept the Terms and Privacy policy (one $699 pilot per company)"
+        aria-label="I accept the Terms and Privacy policy"
         data-testid="start-terms"
       />
       <span>
@@ -261,8 +261,8 @@ function StartPage() {
         and{" "}
         <Link to="/privacy" target="_blank" className="underline">
           Privacy policy
-        </Link>{" "}
-        (one $699 pilot per company).
+        </Link>
+        .
       </span>
     </label>
   );
@@ -314,7 +314,7 @@ function StartPage() {
               )}
             </p>
             <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }}>
-              $699 for your first role. You pay only once we've confirmed the brief with you.
+              Nothing to pay today. We confirm the brief and the price with you before the search starts.
             </p>
           </section>
 

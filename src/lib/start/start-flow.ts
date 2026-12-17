@@ -82,5 +82,5 @@ export function intakeGoesToStart(search: Record<string, unknown>): boolean {
   return !keep.some((k) => search[k] !== undefined && search[k] !== null && search[k] !== "");
 }
 
-export const START_TERMS_LINE = "I accept the Terms and Privacy policy (one $699 pilot per company).";
+export const START_TERMS_LINE = "I accept the Terms and Privacy policy.";
 export const START_REVIEW_LINE = "We review every new role within 1 business day, then the agents start.";
