@@ -176,13 +176,12 @@ export function ScoringReveal(props: {
           <h2 id="reveal-evidence" className="mc-eyebrow">
             Must-haves · evidence
           </h2>
-          <div className="mt-3 space-y-2">
+          {/* Same <ul> + RequirementRowView (<li>) markup as the detail page. */}
+          <ul className="mc-reveal-rows mt-3 list-none space-y-2" data-finished={finished ? "" : undefined}>
             {c.requirement_rows.map((r, i) => (
-              <div key={`${r.label}-${i}`} className="mc-rise" style={finished ? undefined : { animationDelay: `${i * 120}ms` }}>
-                <RequirementRowView row={r} />
-              </div>
+              <RequirementRowView key={`${r.label}-${i}`} row={r} />
             ))}
-          </div>
+          </ul>
         </section>
       </div>
 
