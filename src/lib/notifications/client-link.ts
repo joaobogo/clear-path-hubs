@@ -47,3 +47,25 @@ export function resolveClientNotificationLink(n: LinkableNotification): string |
   // Admin path (or no path at all): fall back to the client page for the record.
   return clientPathForEntity(n);
 }
+
+/**
+ * Splits a stored link ("/client/positions/x?tab=a#information-needed") into
+ * what the router's <Link> takes. The hash used to stay glued to the path, so
+ * a link with a #section matched no route.
+ */
+export function toRouterLink(path: string): {
+  to: string;
+  search?: Record<string, string>;
+  hash?: string;
+} {
+  const h = path.indexOf("#");
+  const hash = h === -1 ? undefined : path.slice(h + 1) || undefined;
+  const beforeHash = h === -1 ? path : path.slice(0, h);
+  const q = beforeHash.indexOf("?");
+  if (q === -1) return hash ? { to: beforeHash, hash } : { to: beforeHash };
+  const search: Record<string, string> = {};
+  new URLSearchParams(beforeHash.slice(q + 1)).forEach((value, key) => {
+    search[key] = value;
+  });
+  return { to: beforeHash.slice(0, q), search, ...(hash ? { hash } : {}) };
+}

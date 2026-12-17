@@ -31,7 +31,7 @@ import { staggerStyle, useArrivals, useJustChanged } from "@/lib/motion/use-moti
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toastError } from "@/lib/toast-error";
 import { formatDateTime } from "@/lib/format/datetime";
-import { isAdminPath, resolveClientNotificationLink } from "@/lib/notifications/client-link";
+import { isAdminPath, resolveClientNotificationLink, toRouterLink } from "@/lib/notifications/client-link";
 
 export const NOTIFICATIONS_QUERY_KEY = ["notifications", "mine"] as const;
 
@@ -507,7 +507,7 @@ function NotificationRow({
         : lead.link_path
       : lead.link_path;
   const link = safePath && !(role === "client" && isAdminPath(safePath))
-    ? parseLinkPath(safePath)
+    ? toRouterLink(safePath)
     : null;
 
   return (
@@ -521,6 +521,7 @@ function NotificationRow({
         <Link
           to={link.to}
           search={link.search}
+          hash={link.hash}
           onClick={() => unreadIds.length > 0 && onRead(unreadIds)}
           className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -531,18 +532,6 @@ function NotificationRow({
       )}
     </li>
   );
-}
-
-function parseLinkPath(path: string): { to: string; search?: Record<string, string> } {
-  const q = path.indexOf("?");
-  if (q === -1) return { to: path };
-  const to = path.slice(0, q);
-  const search: Record<string, string> = {};
-  const params = new URLSearchParams(path.slice(q + 1));
-  params.forEach((value, key) => {
-    search[key] = value;
-  });
-  return { to, search };
 }
 
 const DELIVERY_SEVERITY: DeliveryState[] = ["bounced", "suppressed", "failed", "pending", "sent"];
