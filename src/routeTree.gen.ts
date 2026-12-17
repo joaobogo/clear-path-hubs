@@ -192,6 +192,7 @@ import { Route as AuthenticatedAdminReviewMatchIdRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminScoringCalibrationRouteImport } from './routes/_authenticated/admin.scoring.calibration'
 import { Route as AuthenticatedClientCandidatesIndexRouteImport } from './routes/_authenticated/client.candidates.index'
 import { Route as AuthenticatedClientCandidatesIdRouteImport } from './routes/_authenticated/client.candidates.$id'
+import { Route as AuthenticatedClientCandidatesRevealRouteImport } from './routes/_authenticated/client.candidates.reveal'
 import { Route as AuthenticatedClientConversationsIndexRouteImport } from './routes/_authenticated/client.conversations.index'
 import { Route as AuthenticatedClientConversationsConversationIdRouteImport } from './routes/_authenticated/client.conversations.$conversationId'
 import { Route as AuthenticatedClientConversationsNewRouteImport } from './routes/_authenticated/client.conversations.new'
@@ -1210,6 +1211,12 @@ const AuthenticatedClientCandidatesIdRoute =
     path: '/$id',
     getParentRoute: () => AuthenticatedClientCandidatesRoute,
   } as any)
+const AuthenticatedClientCandidatesRevealRoute =
+  AuthenticatedClientCandidatesRevealRouteImport.update({
+    id: '/reveal',
+    path: '/reveal',
+    getParentRoute: () => AuthenticatedClientCandidatesRoute,
+  } as any)
 const AuthenticatedClientConversationsIndexRoute =
   AuthenticatedClientConversationsIndexRouteImport.update({
     id: '/conversations/',
@@ -1588,6 +1595,7 @@ export interface FileRoutesByFullPath {
   '/admin/review/$matchId': typeof AuthenticatedAdminReviewMatchIdRoute
   '/admin/scoring/calibration': typeof AuthenticatedAdminScoringCalibrationRoute
   '/client/candidates/$id': typeof AuthenticatedClientCandidatesIdRoute
+  '/client/candidates/reveal': typeof AuthenticatedClientCandidatesRevealRoute
   '/client/conversations/$conversationId': typeof AuthenticatedClientConversationsConversationIdRoute
   '/client/conversations/new': typeof AuthenticatedClientConversationsNewRoute
   '/client/positions/$id': typeof AuthenticatedClientPositionsIdRoute
@@ -1796,6 +1804,7 @@ export interface FileRoutesByTo {
   '/admin/review/$matchId': typeof AuthenticatedAdminReviewMatchIdRoute
   '/admin/scoring/calibration': typeof AuthenticatedAdminScoringCalibrationRoute
   '/client/candidates/$id': typeof AuthenticatedClientCandidatesIdRoute
+  '/client/candidates/reveal': typeof AuthenticatedClientCandidatesRevealRoute
   '/client/conversations/$conversationId': typeof AuthenticatedClientConversationsConversationIdRoute
   '/client/conversations/new': typeof AuthenticatedClientConversationsNewRoute
   '/client/positions/$id': typeof AuthenticatedClientPositionsIdRoute
@@ -2016,6 +2025,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/review/$matchId': typeof AuthenticatedAdminReviewMatchIdRoute
   '/_authenticated/admin/scoring/calibration': typeof AuthenticatedAdminScoringCalibrationRoute
   '/_authenticated/client/candidates/$id': typeof AuthenticatedClientCandidatesIdRoute
+  '/_authenticated/client/candidates/reveal': typeof AuthenticatedClientCandidatesRevealRoute
   '/_authenticated/client/conversations/$conversationId': typeof AuthenticatedClientConversationsConversationIdRoute
   '/_authenticated/client/conversations/new': typeof AuthenticatedClientConversationsNewRoute
   '/_authenticated/client/positions/$id': typeof AuthenticatedClientPositionsIdRoute
@@ -2236,6 +2246,7 @@ export interface FileRouteTypes {
     | '/admin/review/$matchId'
     | '/admin/scoring/calibration'
     | '/client/candidates/$id'
+    | '/client/candidates/reveal'
     | '/client/conversations/$conversationId'
     | '/client/conversations/new'
     | '/client/positions/$id'
@@ -2444,6 +2455,7 @@ export interface FileRouteTypes {
     | '/admin/review/$matchId'
     | '/admin/scoring/calibration'
     | '/client/candidates/$id'
+    | '/client/candidates/reveal'
     | '/client/conversations/$conversationId'
     | '/client/conversations/new'
     | '/client/positions/$id'
@@ -2663,6 +2675,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/review/$matchId'
     | '/_authenticated/admin/scoring/calibration'
     | '/_authenticated/client/candidates/$id'
+    | '/_authenticated/client/candidates/reveal'
     | '/_authenticated/client/conversations/$conversationId'
     | '/_authenticated/client/conversations/new'
     | '/_authenticated/client/positions/$id'
@@ -4107,6 +4120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientCandidatesIdRouteImport
       parentRoute: typeof AuthenticatedClientCandidatesRoute
     }
+    '/_authenticated/client/candidates/reveal': {
+      id: '/_authenticated/client/candidates/reveal'
+      path: '/reveal'
+      fullPath: '/client/candidates/reveal'
+      preLoaderRoute: typeof AuthenticatedClientCandidatesRevealRouteImport
+      parentRoute: typeof AuthenticatedClientCandidatesRoute
+    }
     '/_authenticated/client/conversations/': {
       id: '/_authenticated/client/conversations/'
       path: '/conversations'
@@ -4525,12 +4545,15 @@ const AuthenticatedAdminRouteWithChildren =
 
 interface AuthenticatedClientCandidatesRouteChildren {
   AuthenticatedClientCandidatesIdRoute: typeof AuthenticatedClientCandidatesIdRoute
+  AuthenticatedClientCandidatesRevealRoute: typeof AuthenticatedClientCandidatesRevealRoute
   AuthenticatedClientCandidatesIndexRoute: typeof AuthenticatedClientCandidatesIndexRoute
 }
 
 const AuthenticatedClientCandidatesRouteChildren: AuthenticatedClientCandidatesRouteChildren =
   {
     AuthenticatedClientCandidatesIdRoute: AuthenticatedClientCandidatesIdRoute,
+    AuthenticatedClientCandidatesRevealRoute:
+      AuthenticatedClientCandidatesRevealRoute,
     AuthenticatedClientCandidatesIndexRoute:
       AuthenticatedClientCandidatesIndexRoute,
   }

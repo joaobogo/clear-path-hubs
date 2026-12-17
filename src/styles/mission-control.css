@@ -612,6 +612,68 @@
 }
 @keyframes mc-dash { to { stroke-dashoffset: -20; } }
 
+/* ── Phase 4: section chips (Screen 9) ─────────────────────────────────── */
+.tf-mc .mc-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-border);
+  background: var(--mc-panel);
+  color: var(--mc-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tf-mc .mc-chip:hover { border-color: var(--mc-blue); color: var(--mc-link); }
+.tf-mc .mc-chip:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
+.tf-mc [data-candidate-sections] > nav { position: sticky; top: 56px; z-index: 5; background: var(--mc-bg); padding-top: 6px; }
+
+.tf-mc .mc-mini-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-border);
+  background: var(--mc-input);
+  color: var(--mc-link);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Screen 7 score ring: fills from 0 to the published score while motion is on. */
+.tf-mc[data-motion="on"] .mc-score-ring { transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0, 0, 1); }
+/* ── Phase 4: compare tray (Screen 8) ───────────────────────────────────── */
+.tf-mc .mc-compare-tray {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: min(960px, calc(100vw - 2rem));
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #0B1F4D;
+  color: #FFFFFF;
+  box-shadow: 0 12px 40px rgba(11, 31, 77, 0.35);
+}
+.tf-mc .mc-compare-tray__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+}
+.tf-mc .mc-compare-tray__clear { font-size: 13px; color: #C8D7EE; text-decoration: underline; min-height: 36px; padding: 0 6px; }
+.tf-mc .mc-compare-tray__clear:focus-visible { outline: 2px solid #5CD0FF; outline-offset: 2px; }
+
 /* Reduced motion: a still, glossy sphere and final states everywhere. */
 @media (prefers-reduced-motion: reduce) {
   .tf-mc *, .tf-mc *::before, .tf-mc *::after {

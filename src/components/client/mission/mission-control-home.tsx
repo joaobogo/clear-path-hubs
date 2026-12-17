@@ -8,6 +8,9 @@
  * way. Every feature of today's Overview is still here: the banners first,
  * then the briefing, roles and activity, and everything else in "More".
  */
+import { useAuthUserId } from "@/hooks/use-auth-user-id";
+import { newSinceLastVisit, readSeen, seenKey } from "@/lib/client/scoring-reveal";
+import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -106,6 +109,21 @@ export function MissionControlHome() {
       }),
     [visibleRoles, queue, kpis, selectedRole, data, o.rolesNeedingDetails, o.pendingRoles, o.showOnboarding, o.hasSubmittedRole],
   );
+
+  // Same rule as the reveal page: delivered since the last visit, published,
+  // not yet played for this user.
+  const userId = useAuthUserId();
+  const newCandidates = useMemo(() => {
+    const rows = (o.candidatesQuery.data ?? null) as ClientCandidateDTO[] | null;
+    if (!rows || !userId || !orgId) return 0;
+    let seen: Set<string> | null = null;
+    try {
+      seen = readSeen(window.localStorage, seenKey(userId, orgId));
+    } catch {
+      seen = null;
+    }
+    return newSinceLastVisit(rows, o.lastSeen ?? null, seen ?? new Set()).length;
+  }, [o.candidatesQuery.data, o.lastSeen, userId, orgId]);
 
   const cards = useMemo(
     () =>
@@ -236,6 +254,24 @@ export function MissionControlHome() {
       ) : overviewPanel.isError && !data ? null : (
         <RadarBriefingCard briefing={briefing} canCreateRoles={canSubmit} />
       )}
+
+      {/* Screen 7 entry: candidates delivered since this user's last visit. */}
+      {newCandidates > 0 && o.lastSeen ? (
+        <p className="mc-card flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+          <span>
+            <span className="font-semibold">{newCandidates}</span>{" "}
+            {newCandidates === 1 ? "new candidate" : "new candidates"} since your last visit
+          </span>
+          <Link
+            to="/client/candidates/reveal"
+            search={{ since: o.lastSeen } as never}
+            className="font-semibold"
+            style={{ color: "var(--mc-link)" }}
+          >
+            Watch {newCandidates === 1 ? "it" : "them"}
+          </Link>
+        </p>
+      ) : null}
 
       {/* Your roles */}
       {!o.showOnboarding && (loadingFirst || cards.length > 0) && (

@@ -118,7 +118,14 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     // a submitted role goes to its launch sequence (edit route), and the
     // launch page is the role page when it is off. Nothing else may branch
     // on it (shared data, settings and links must behave the same either way).
+    // Phase 4: the candidate page shows its tabs as sections; the list page
+    // adds the listening strip, compare tray and J/K; the board adds the
+    // intro-video chip; the reveal page is the list when it is off.
     expect(readers.sort()).toEqual([
+      "src/components/client/position-detail/pipeline-board.tsx",
+      "src/routes/_authenticated/client.candidates.$id.tsx",
+      "src/routes/_authenticated/client.candidates.index.tsx",
+      "src/routes/_authenticated/client.candidates.reveal.tsx",
       "src/routes/_authenticated/client.index.tsx",
       "src/routes/_authenticated/client.positions.$id.tsx",
       "src/routes/_authenticated/client.positions.$id_.edit.tsx",
