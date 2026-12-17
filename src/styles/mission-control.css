@@ -181,6 +181,10 @@
   color: var(--mc-text);
   font-family: var(--mc-font-body);
   min-height: 100dvh;
+  /* An orb's halo reaches 22% past its box; it must never widen the page on a
+     phone. clip, not hidden: hidden would make this a scroll container and
+     break the sticky top bar (same reason as html/body in styles.css). */
+  overflow-x: clip;
 }
 
 /* The workspace shell reads these. The light client rule in
@@ -399,7 +403,7 @@
 .tf-mc .mc-orb[data-size="S"] .o-ring,
 .tf-mc .mc-orb[data-size="S"] .o-caustic { display: none; }
 .tf-mc .mc-orb[data-size="S"] .o-sw { filter: blur(4px); }
-.tf-mc .mc-orb__label {
+.tf-mc .mc-orb > .mc-orb__label {
   position: absolute;
   inset: 0;
   display: grid;
