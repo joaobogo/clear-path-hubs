@@ -1,3 +1,8 @@
+import { handleListKey } from "@/lib/client/list-keyboard";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { ListeningStrip } from "@/components/client/mission/listening-strip";
+import { MissionCompareTray } from "@/components/client/mission/compare-tray";
+import { topTitle } from "@/lib/client/listening-strip";
 import {
   makeRouteErrorComponent,
   makeRouteNotFoundComponent,
@@ -97,6 +102,16 @@ function CandidatesPage() {
   const overviewFn = useServerFn(loadClientOverview);
   const positionsFn = useServerFn(getClientPositions);
   const orgSearch = useClientOrgSearch();
+  // Client experience switch (Phase 4, Screens 6 and 8).
+  const experienceV2 = useClientExperienceV2();
+  // Switch on: J / K move through the candidates (spec 9B).
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!experienceV2) return;
+    const onKey = (e: KeyboardEvent) => void handleListKey(e, listRef.current);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [experienceV2]);
 
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -433,12 +448,38 @@ function CandidatesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowsRaw]);
 
+  // "Your top 6 · Senior IP Attorney" when one role is selected (Screen 6).
+  const v2Title = topTitle(
+    rowsStatus === "success" ? filtered.length : 0,
+    search.position
+      ? (positions as Array<{ id: string; title: string }>).find((p) => p.id === search.position)?.title
+      : null,
+  );
+
   return (
-    <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-28">
+    <div ref={listRef} className="mx-auto max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-28">
+      {/* Switch on: Deep Search Radar is listening (Screen 6). */}
+      {experienceV2 && orgId ? (
+        <ListeningStrip
+          orgId={orgId}
+          positionId={search.position || null}
+          rows={rowsStatus === "success" ? (filtered as ClientCandidateDTO[]) : null}
+        />
+      ) : null}
+
       {/* Header */}
       <header className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Candidates</h1>
+          {experienceV2 && v2Title ? (
+            <>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{v2Title}</h1>
+              <p className="mt-1 text-sm" style={{ color: "var(--mc-muted)" }}>
+                Ranked, vetted and reviewed by senior recruiters. Tap a candidate to see the evidence.
+              </p>
+            </>
+          ) : (
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Candidates</h1>
+          )}
 
           <VisibilityNote className="mt-2" />
         </div>
@@ -599,6 +640,25 @@ function CandidatesPage() {
       {isFetching && (rowsRaw as ClientCandidateDTO[]).length > 0 && (
         <div className="mt-3 text-xs text-muted-foreground">Refreshing…</div>
       )}
+
+      {/* Switch on: the sticky compare tray (Screen 8), with the same controls. */}
+      {experienceV2 ? (
+        <MissionCompareTray selected={selectedCandidates} onClear={clearCompare}>
+          <Button
+            size="sm"
+            onClick={() => setCompareOpen(true)}
+            disabled={!compareCheck.ok}
+            title={compareCheck.reason ?? undefined}
+          >
+            Compare side by side
+          </Button>
+          <BulkCvDownloadButton
+            targets={cvTargets}
+            label="Download CVs (ZIP)"
+            disabledReason={bulkDownloadDisabledReason}
+          />
+        </MissionCompareTray>
+      ) : null}
 
       <CompareSheet
         open={compareOpen && compareCheck.ok}

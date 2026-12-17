@@ -35,6 +35,8 @@ type BoardRow = {
   score_runs: Record<string, unknown>;
   dealbreaker_warnings: ClientCandidateDTO["dealbreaker_warnings"];
   position: { title: string } | null;
+  /** Shown as an "Intro video" chip with the client experience switch on. */
+  has_intro_video: boolean;
 };
 
 function toBoardRow(c: ClientCandidateDTO): BoardRow {
@@ -55,6 +57,7 @@ function toBoardRow(c: ClientCandidateDTO): BoardRow {
     },
     score_runs: { score: c.score ?? null, fit_label: c.fit_label ?? c.fit?.band ?? null },
     position: c.position ? { title: c.position.title } : null,
+    has_intro_video: !!c.intro_video,
   };
 }
 

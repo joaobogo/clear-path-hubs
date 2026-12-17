@@ -13,6 +13,7 @@ import { plural } from "@/lib/format/plural";
 import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
 import { DealbreakerWarnings } from "@/components/client/dealbreaker-warning";
 import { UnicornMarker } from "@/components/unicorn-marker";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { isUnicornMatch } from "@/lib/scoring/bands";
 import {
   publishedScore,
@@ -69,6 +70,7 @@ export function PipelineBoard({
   showRole?: boolean;
   emptyHint?: string;
 }) {
+  const experienceV2 = useClientExperienceV2();
   return (
     <section aria-label="Candidates by stage">
       <div className="flex items-center justify-between mb-2">
@@ -194,6 +196,10 @@ export function PipelineBoard({
                           })}
                           hideEvidenceChip
                         />
+                        {/* Switch on (Screen 8): the intro video chip. */}
+                        {experienceV2 && m.has_intro_video ? (
+                          <span className="mc-mini-chip">Intro video</span>
+                        ) : null}
                       </div>
 
                       <DealbreakerWarnings
