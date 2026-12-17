@@ -148,6 +148,13 @@
       "when": 1797451004692,
       "tag": "0020_restrict_positions_read_to_staff_org_and_applicants",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797527364415,
+      "tag": "0021_client_experience_v2_switch",
+      "breakpoints": true
     }
   ]
 }
