@@ -162,6 +162,13 @@
       "when": 1797539254204,
       "tag": "0022_apply_pending_client_experience_v2_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797548921201,
+      "tag": "0023_apply_pending_client_draft_tracking_and_demo_board",
+      "breakpoints": true
     }
   ]
 }
