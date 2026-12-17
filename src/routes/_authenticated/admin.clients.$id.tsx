@@ -20,6 +20,7 @@ import { toastError } from "@/lib/toast-error";
 import { FieldError } from "@/components/ui/field-error";
 import { requiredText } from "@/lib/form-validation";
 import { RecordActivityTab } from "@/components/admin/record-activity-tab";
+import { setClientExperienceFlag } from "@/lib/client/experience-flag.functions";
 import {
   getClient,
   updateOrganization,
@@ -782,6 +783,7 @@ function SettingsTab({ org }: { org: any }) {
   return (
     <section className="space-y-4">
       <TestRecordToggle org={org} />
+      <ClientExperienceToggle org={org} />
       <div className="rounded-lg border p-4 text-sm">
         <div className="font-medium">Identifiers</div>
         <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-muted-foreground font-mono text-xs">
@@ -910,6 +912,62 @@ function TestRecordToggle({ org }: { org: any }) {
   );
 }
 
+
+/**
+ * Client experience v2 switch (build spec v2, section 3.1). Staff only: the
+ * server function checks platform staff, then writes with the server client
+ * (signed-in users cannot write this column) and records an audit event.
+ * Before migration 0021 is applied the column is absent from `org`, and the
+ * switch says so instead of offering a toggle that would fail.
+ */
+function ClientExperienceToggle({ org }: { org: any }) {
+  const qc = useQueryClient();
+  const available = Object.prototype.hasOwnProperty.call(org, "client_experience_v2");
+  const on = org.client_experience_v2 === true;
+  const m = useMutation({
+    mutationFn: (enabled: boolean) =>
+      setClientExperienceFlag({ data: { orgId: org.id, enabled } }),
+    onSuccess: (res) => {
+      toast.success(
+        res.v2
+          ? "New client experience is on. The client sees it on their next page load."
+          : "New client experience is off. The client is back on today's screens on their next page load.",
+      );
+      qc.invalidateQueries({ queryKey: ["admin-client", org.id] });
+      qc.invalidateQueries({ queryKey: ["client", "experience", org.id] });
+    },
+    onError: (e: Error) => toastError(e),
+  });
+
+  return (
+    <div className="rounded-lg border p-4 text-sm" data-qa-section="client-experience-v2">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="font-medium">New client experience (beta)</div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {available
+              ? "Turns on the mission control look for everyone in this workspace. Same data and numbers; turning it off returns them to today's screens on their next page load. Every change is audited."
+              : "Not available yet: the client experience migration (0021) has not been applied to the database."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={on ? "default" : "outline"}
+            size="sm"
+            role="switch"
+            aria-checked={on}
+            aria-label="New client experience (beta)"
+            disabled={!available || m.isPending}
+            onClick={() => m.mutate(!on)}
+            data-qa-action="toggle-client-experience-v2"
+          >
+            {m.isPending ? "Saving…" : on ? "On" : "Off"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ── Contacts tab ──────────────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
