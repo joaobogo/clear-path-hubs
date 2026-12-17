@@ -43,6 +43,11 @@ import { CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
 import { OrgSwitcher } from "@/components/workspace/org-switcher";
 import { EmptyState, PermissionDenied } from "@/components/client/states";
 import { QueryErrorCard } from "@/components/client/query-error";
+import {
+  ClientExperienceContext,
+  useClientExperienceV2Query,
+} from "@/hooks/use-client-experience-v2";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 
 /**
  * A bad workspace id in the URL is a bad LINK, not a page failure.
@@ -230,6 +235,10 @@ function ClientLayout() {
     ],
   );
 
+  // Client experience v2 (build spec v2, section 3.2). Read once here for the
+  // active workspace; anything but a confirmed "on" keeps today's screens.
+  const experienceV2 = useClientExperienceV2Query(active?.organization_id ?? null);
+
   const effectiveRole = staffMembershipsElsewhere
     ? permissionPreview
     : (active?.role ?? "client_viewer");
@@ -362,7 +371,7 @@ function ClientLayout() {
   const showOnboarding =
     !supportView.active && !!data?.active && (data.onboarding?.dismissed_at ?? null) === null;
 
-  return (
+  const workspace = (
     <SupportViewContext.Provider value={supportView}>
       <ClientCoordinator orgId={active.organization_id} />
       <WorkspaceShell
@@ -423,6 +432,15 @@ function ClientLayout() {
         )}
       </WorkspaceShell>
     </SupportViewContext.Provider>
+  );
+
+  // Switch off: exactly today's tree, no wrapper. Switch on: the same tree
+  // inside the mission control scope, with the answer provided to every page.
+  if (!experienceV2) return workspace;
+  return (
+    <ClientExperienceContext.Provider value={true}>
+      <MissionControlScope>{workspace}</MissionControlScope>
+    </ClientExperienceContext.Provider>
   );
 }
 

@@ -1,0 +1,452 @@
+/* Mission control theme (light). Applies only inside .tf-mc (client area, switch on).
+ *
+ * Build spec v3 (17 Dec 2026), Appendix A. Light, in the brochure's white and
+ * blue; the .dark variant is never turned on. Every selector in this file is
+ * scoped to .tf-mc, and the fonts below are only downloaded by a browser when
+ * an element inside .tf-mc uses them, so a workspace with the switch off loads
+ * and renders exactly as before.
+ *
+ * Contrast adjustments (reported in the Phase 1 report). Three v3 colours are
+ * under 4.5:1 as small text on --mc-bg: --mc-link #0E7FC0 (4.09), --mc-green
+ * #11865A (4.30) and --mc-amber #B86E00 (3.74). Text uses --mc-link #0A6FA8
+ * (5.12), --mc-green-ink #0E7A52 (5.02) and --mc-amber-ink #9A5C00 (5.05);
+ * the spec's green and amber stay for bars, fills, borders and big numbers.
+ */
+
+/* Self-hosted Space Grotesk and Inter (SIL Open Font License 1.1, licence
+   files beside the fonts in /fonts/mission-control). Latin and Latin Extended
+   only. The family names are private so no other page picks them up. */
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/mission-control/space-grotesk-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "TF Mission Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/mission-control/inter-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+.tf-mc {
+  --mc-bg: #F4F8FE;          --mc-bg-deep: #EEF4FD;
+  --mc-panel: #FFFFFF;       --mc-input: #F7FAFF;
+  --mc-track: #DCE6F5;       --mc-border: #D6E2F3;
+  --mc-border-2: #C8D7EE;    --mc-border-strong: #B9CBE6;
+  --mc-nav-active: #E3EDFF;
+  --mc-text: #0B1F4D;        --mc-text-2: #33476E;
+  --mc-muted: #5B6B8C;       --mc-faint: #7A89A8;
+  --mc-blue: #1F66E5;        --mc-link: #0A6FA8;
+  --mc-glow-a: #2F7BFF;      --mc-glow-b: #5CD0FF; /* orb + radar only, never text */
+  --mc-green: #11865A;       --mc-amber: #B86E00;
+  --mc-green-ink: #0E7A52;   --mc-amber-ink: #9A5C00;
+  --mc-shadow: 0 6px 24px rgba(15, 45, 110, 0.06);
+  --mc-shadow-hero: 0 10px 40px rgba(15, 45, 110, 0.08);
+  --mc-radius-card: 20px;    --mc-radius-hero: 26px;
+  --mc-radius-btn: 12px;     --mc-radius-input: 12px;
+  --mc-font-display: "TF Mission Space Grotesk", "Space Grotesk", var(--font-run), system-ui, sans-serif;
+  --mc-font-body: "TF Mission Inter", "Inter", var(--font-run), system-ui, sans-serif;
+
+  /* shadcn tokens, so existing components restyle without edits. */
+  --background: var(--mc-bg);
+  --foreground: var(--mc-text);
+  --card: var(--mc-panel);
+  --card-foreground: var(--mc-text);
+  --popover: var(--mc-panel);
+  --popover-foreground: var(--mc-text);
+  --primary: var(--mc-blue);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--mc-bg-deep);
+  --secondary-foreground: var(--mc-text);
+  --muted: var(--mc-bg-deep);
+  --muted-foreground: var(--mc-muted);
+  --accent: var(--mc-nav-active);
+  --accent-foreground: var(--mc-text);
+  --border: var(--mc-border);
+  --input: var(--mc-border-2);
+  --ring: var(--mc-blue);
+  --sidebar: var(--mc-panel);
+  --sidebar-foreground: var(--mc-text);
+  --sidebar-border: var(--mc-border);
+  --sidebar-accent: var(--mc-nav-active);
+  --sidebar-accent-foreground: var(--mc-text);
+  --sidebar-ring: var(--mc-blue);
+
+  /* TaaSFlow surface tokens used by .ws-surface and friends. */
+  --taas-surface-page: var(--mc-bg);
+  --taas-surface-card: var(--mc-panel);
+  --taas-surface-elevated: var(--mc-panel);
+  --taas-surface-muted: var(--mc-bg-deep);
+  --taas-surface-sunken: var(--mc-bg-deep);
+  --taas-text-primary: var(--mc-text);
+  --taas-text-secondary: var(--mc-text-2);
+  --taas-text-tertiary: var(--mc-muted);
+  --taas-border-subtle: var(--mc-border);
+  --taas-border-default: var(--mc-border);
+  --taas-border-strong: var(--mc-border-strong);
+  --taas-interactive-hover: var(--mc-bg-deep);
+  --taas-brand-primary: var(--mc-blue);
+  --taas-font-sans: var(--mc-font-body);
+  --taas-font-display: var(--mc-font-display);
+  --font-sans: var(--mc-font-body);
+  --font-display: var(--mc-font-display);
+  --brand-navy: var(--mc-text);
+
+  background: var(--mc-bg);
+  color: var(--mc-text);
+  font-family: var(--mc-font-body);
+  min-height: 100dvh;
+}
+
+/* The workspace shell reads these. The light client rule in
+   workspace-system.css (:root:not(.dark) [data-workspace-role="client"]) is
+   matched with equal specificity here and loses on source order. */
+:root .tf-mc [data-workspace-role="client"],
+:root .tf-mc [data-workspace-role] {
+  --taas-shell-bg-gradient:
+    radial-gradient(1100px 620px at 50% -12%, rgba(47, 123, 255, 0.08), transparent 62%),
+    var(--mc-bg);
+  --taas-shell-sidebar-bg: var(--mc-panel);
+  --taas-shell-sidebar-border: var(--mc-border);
+  --taas-shell-topbar-bg: rgba(255, 255, 255, 0.9);
+  --taas-shell-topbar-border: var(--mc-border);
+  --taas-shell-nav-active-bg: var(--mc-nav-active);
+  --taas-shell-nav-active-fg: var(--mc-text);
+  --taas-shell-nav-hover-bg: var(--mc-bg-deep);
+  --taas-shell-nav-rail: var(--mc-blue);
+}
+
+.tf-mc :where(h1, h2, h3, .mc-display) {
+  font-family: var(--mc-font-display);
+  letter-spacing: -0.01em;
+}
+/* Page titles keep the client hierarchy, in the mission control face. */
+:root .tf-mc [data-workspace-role="client"] main h1:not(.text-lg) {
+  font-family: var(--mc-font-display);
+  color: var(--mc-text);
+}
+:root .tf-mc [data-workspace-role="client"] .ws-kicker {
+  color: var(--mc-muted);
+}
+
+.tf-mc .mc-eyebrow {
+  font-family: var(--mc-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--mc-link);
+}
+.tf-mc .mc-card {
+  background: var(--mc-panel);
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc .mc-card--hero {
+  border-radius: var(--mc-radius-hero);
+  box-shadow: var(--mc-shadow-hero);
+}
+.tf-mc .mc-card--needs-you { border-color: #9FD8BF; }
+.tf-mc .mc-card--attention { border-color: rgba(184, 110, 0, 0.45); }
+.tf-mc :focus-visible {
+  outline: 2px solid var(--mc-blue);
+  outline-offset: 2px;
+}
+.tf-mc .mc-num {
+  font-family: var(--mc-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Buttons. 44px minimum hit area everywhere (spec rule 8). */
+.tf-mc .mc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--mc-radius-btn);
+  font-family: var(--mc-font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.tf-mc .mc-btn:disabled,
+.tf-mc .mc-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.tf-mc .mc-btn--primary {
+  background: var(--mc-blue);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -10px rgba(31, 102, 229, 0.6);
+}
+.tf-mc .mc-btn--primary:hover:not(:disabled) { background: #1A58C8; }
+.tf-mc .mc-btn--secondary {
+  background: var(--mc-panel);
+  color: var(--mc-text);
+  border: 1px solid var(--mc-border-strong);
+}
+.tf-mc .mc-btn--secondary:hover:not(:disabled) { background: var(--mc-bg-deep); }
+.tf-mc .mc-btn--block { width: 100%; }
+
+/* Pills: text colours are the -ink shades so 12px text passes 4.5:1. */
+.tf-mc .mc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.tf-mc .mc-pill--green { color: var(--mc-green-ink); background: #E8F6EF; border-color: #9FD8BF; }
+.tf-mc .mc-pill--cyan { color: var(--mc-link); background: #EAF4FB; border-color: var(--mc-border-2); }
+.tf-mc .mc-pill--amber { color: var(--mc-amber-ink); background: #FDF3E4; border-color: rgba(184, 110, 0, 0.35); }
+.tf-mc .mc-pill--neutral { color: var(--mc-text-2); background: var(--mc-bg-deep); border-color: var(--mc-border-2); }
+
+/* Stage bar */
+.tf-mc .mc-stagebar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tf-mc .mc-stagebar__seg { height: 4px; border-radius: 999px; background: var(--mc-track); }
+.tf-mc .mc-stagebar__seg[data-on="true"][data-tone="green"] { background: var(--mc-green); }
+.tf-mc .mc-stagebar__seg[data-on="true"][data-tone="cyan"] { background: var(--mc-blue); }
+.tf-mc .mc-stagebar__seg[data-on="true"][data-tone="amber"] { background: var(--mc-amber); }
+.tf-mc .mc-stagebar[data-inactive="true"] .mc-stagebar__seg[data-on="true"] { opacity: 0.45; }
+.tf-mc .mc-stagebar__label { font-size: 11px; color: var(--mc-muted); }
+.tf-mc .mc-stagebar__label[data-on="true"] { color: var(--mc-text-2); }
+
+/* Stat tile */
+.tf-mc .mc-stat {
+  background: var(--mc-panel);
+  border: 1px solid var(--mc-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  min-width: 0;
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc .mc-stat__label { font-size: 12px; font-weight: 500; color: var(--mc-muted); }
+.tf-mc .mc-stat__value { margin-top: 4px; font-size: 26px; font-weight: 600; color: var(--mc-text); }
+.tf-mc .mc-stat__value[data-empty="true"] { font-family: var(--mc-font-body); font-size: 13px; font-weight: 500; color: var(--mc-muted); }
+
+/* Inputs */
+.tf-mc .mc-input {
+  min-height: 44px;
+  width: 100%;
+  border-radius: var(--mc-radius-input);
+  background: var(--mc-input);
+  border: 1px solid var(--mc-border-2);
+  color: var(--mc-text);
+  padding: 0 14px;
+  font-size: 14px;
+}
+.tf-mc .mc-input::placeholder { color: var(--mc-muted); }
+
+/* Deep Search Radar orb (section 4.3). Layers: halo, core, clipped plasma
+   swirls + caustic, specular highlight, tilted orbit with a particle. */
+.tf-mc .mc-orb { display: block; position: relative; border-radius: 50%; flex: none; }
+.tf-mc .mc-orb > span,
+.tf-mc .mc-orb i { position: absolute; border-radius: 50%; display: block; }
+.tf-mc .mc-orb .o-halo {
+  inset: -22%;
+  background: radial-gradient(circle, rgba(47, 123, 255, 0.38), rgba(92, 208, 255, 0.12) 45%, rgba(47, 123, 255, 0) 68%);
+}
+.tf-mc .mc-orb .o-core {
+  inset: 0;
+  background: radial-gradient(circle at 32% 28%, #F2FBFF 0%, #9BE2FF 9%, #3E90FF 32%, #1A4FD6 58%, #0B2580 82%, #061445 100%);
+  box-shadow: inset -14px -18px 34px rgba(3, 10, 60, 0.55), inset 10px 12px 26px rgba(200, 240, 255, 0.35),
+    0 18px 50px rgba(31, 102, 229, 0.35);
+}
+.tf-mc .mc-orb .o-clip { inset: 0; overflow: hidden; }
+.tf-mc .mc-orb .o-sw { inset: -25%; filter: blur(10px); mix-blend-mode: screen; }
+.tf-mc .mc-orb .o-a {
+  background: conic-gradient(from 0deg, rgba(92, 208, 255, 0) 0deg, rgba(120, 220, 255, 0.75) 50deg,
+    rgba(255, 255, 255, 0) 110deg, rgba(140, 110, 255, 0.45) 190deg, rgba(92, 208, 255, 0) 250deg,
+    rgba(80, 200, 255, 0.5) 320deg, rgba(92, 208, 255, 0) 360deg);
+}
+.tf-mc .mc-orb .o-b {
+  inset: -10%;
+  background: conic-gradient(from 90deg, rgba(255, 255, 255, 0), rgba(170, 235, 255, 0.55) 70deg,
+    rgba(255, 255, 255, 0) 140deg, rgba(60, 140, 255, 0.5) 230deg, rgba(255, 255, 255, 0) 300deg);
+}
+.tf-mc .mc-orb .o-caustic {
+  inset: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle at 70% 78%, rgba(140, 225, 255, 0.75), rgba(140, 225, 255, 0) 38%);
+}
+.tf-mc .mc-orb .o-spec {
+  inset: 9% 46% 58% 16%;
+  filter: blur(1.5px);
+  transform: rotate(-28deg);
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 70%);
+}
+.tf-mc .mc-orb .o-ring {
+  inset: -16%;
+  border: 1.5px solid rgba(47, 123, 255, 0.35);
+  transform: rotate(-18deg) scaleY(0.3);
+}
+.tf-mc .mc-orb .o-orbit { inset: 0; }
+.tf-mc .mc-orb .o-orbit::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #BDEBFF;
+  box-shadow: 0 0 10px 3px rgba(92, 208, 255, 0.9);
+}
+.tf-mc .mc-orb .o-done {
+  inset: -8%;
+  border: 2px solid var(--mc-green);
+  opacity: 0;
+}
+.tf-mc .mc-orb[data-state="attention"] .o-halo {
+  background: radial-gradient(circle, rgba(184, 110, 0, 0.30), rgba(184, 110, 0, 0) 68%);
+}
+.tf-mc .mc-orb[data-state="working"] .o-halo {
+  background: radial-gradient(circle, rgba(47, 123, 255, 0.5), rgba(92, 208, 255, 0.18) 45%, rgba(47, 123, 255, 0) 68%);
+}
+/* Small orbs lose the layers that would be noise at 40px. */
+.tf-mc .mc-orb[data-size="S"] .o-ring,
+.tf-mc .mc-orb[data-size="S"] .o-caustic { display: none; }
+.tf-mc .mc-orb[data-size="S"] .o-sw { filter: blur(4px); }
+.tf-mc .mc-orb__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mc-font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #FFFFFF;
+  text-shadow: 0 1px 8px rgba(5, 15, 51, 0.8);
+  border-radius: 0;
+}
+.tf-mc button.mc-orb { cursor: pointer; padding: 0; border: 0; background: transparent; }
+
+/* Motion. Only transform and opacity animate, so nothing shifts layout.
+   It runs only while data-motion="on" (tab visible) and the orb itself is on
+   screen (data-visible="true", set by an IntersectionObserver). */
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] { animation: mc-float 6s ease-in-out infinite; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] .o-halo { animation: mc-breathe 4s ease-in-out infinite; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] .o-a { animation: mc-spin 9s linear infinite; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] .o-b { animation: mc-spin 14s linear infinite reverse; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] .o-caustic { animation: mc-drift 7s ease-in-out infinite; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"] .o-orbit { animation: mc-spin 6s linear infinite; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="working"] .o-a { animation-duration: 4.5s; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="working"] .o-b { animation-duration: 7s; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="working"] .o-orbit { animation-duration: 3s; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="attention"] .o-a { animation-duration: 18s; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="attention"] .o-b { animation-duration: 28s; }
+.tf-mc[data-motion="on"] .mc-orb[data-visible="true"][data-state="done"] .o-done { animation: mc-bloom 2s ease-out 1 both; }
+.tf-mc[data-motion="on"] .mc-rise { animation: mc-rise 450ms cubic-bezier(0.2, 0, 0, 1) both; }
+/* Hidden tab: everything holds still until the client comes back. */
+.tf-mc[data-motion="paused"] *,
+.tf-mc[data-motion="paused"] *::before,
+.tf-mc[data-motion="paused"] *::after { animation-play-state: paused !important; }
+
+@keyframes mc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes mc-breathe { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes mc-spin { to { transform: rotate(360deg); } }
+@keyframes mc-drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-14%, -10%); } }
+@keyframes mc-bloom { 0% { opacity: 0; transform: scale(0.9); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes mc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Reduced motion: a still, glossy sphere and final states everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  .tf-mc *, .tf-mc *::before, .tf-mc *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,45 @@
+import {
+  ROLE_PROGRESS_LABELS,
+  ROLE_PROGRESS_STAGES,
+} from "@/lib/client-role-progress";
+
+/**
+ * Five-step role progress bar. Labels come from ROLE_PROGRESS_LABELS, the same
+ * words today's role progress uses, and the whole bar is announced as text
+ * ("Stage 3 of 5: Screening"), never by colour alone.
+ *
+ * `index` is the current stage, 0-based, as computeRoleProgress reports it.
+ * `count` is the number of stages shown (5 today).
+ */
+export function StageBar(props: {
+  index: number;
+  count?: number;
+  inactive?: boolean;
+  tone: "green" | "cyan" | "amber";
+}) {
+  const stages = ROLE_PROGRESS_STAGES.slice(0, props.count ?? ROLE_PROGRESS_STAGES.length);
+  const current = Math.max(0, Math.min(props.index, stages.length - 1));
+  const label = `Stage ${current + 1} of ${stages.length}: ${ROLE_PROGRESS_LABELS[stages[current]]}`;
+  return (
+    <div role="img" aria-label={label} data-testid="stage-bar">
+      <div className="mc-stagebar" data-inactive={props.inactive ? "true" : "false"}>
+        {stages.map((s, i) => (
+          <span
+            key={s}
+            aria-hidden="true"
+            className="mc-stagebar__seg"
+            data-on={i <= current ? "true" : "false"}
+            data-tone={props.tone}
+          />
+        ))}
+      </div>
+      <div className="mc-stagebar mt-1.5" aria-hidden="true">
+        {stages.map((s, i) => (
+          <span key={s} className="mc-stagebar__label truncate" data-on={i <= current ? "true" : "false"}>
+            {ROLE_PROGRESS_LABELS[s]}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
