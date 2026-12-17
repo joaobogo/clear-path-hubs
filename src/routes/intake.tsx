@@ -1,3 +1,13 @@
+import { ActivationGate } from "@/components/client/mission/activation-gate";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { RadarGuide } from "@/components/client/mission/radar-guide";
+import {
+  ACTIVATION_LOOK_PARAM,
+  DEPLOY_LABEL,
+  INTAKE_RADAR_LINES,
+  activationLookOn,
+  radarLine,
+} from "@/lib/client/intake-v2";
 import { quickReadJd } from "@/lib/jd-quick-read";
 import { requestJdParse } from "@/lib/jd-parse-client";
 import {
@@ -176,12 +186,15 @@ export const Route = createFileRoute("/intake")({
    */
   validateSearch: (
     search: Record<string, unknown>,
-  ): { carry?: string; duplicate?: string; role?: string } => {
+  ): { carry?: string; duplicate?: string; role?: string; look?: string } => {
     const carry = typeof search["carry"] === "string" ? (search["carry"] as string).trim() : "";
     const duplicate =
       typeof search["duplicate"] === "string" ? (search["duplicate"] as string).trim() : "";
     const role = roleFromSearch(search["role"]);
+    // Phase 5 · Screen 1: ?look=v2 shows the activation look, on preview hosts only.
+    const look = search["look"] === ACTIVATION_LOOK_PARAM ? ACTIVATION_LOOK_PARAM : "";
     return {
+      ...(look ? { look } : {}),
       ...(carry ? { carry } : {}),
       ...(duplicate ? { duplicate } : {}),
       ...(role ? { role } : {}),
@@ -457,7 +470,13 @@ function ExpressIntakePage() {
   const suggestedForRef = useRef<string>("");
   const lastIntentRef = useRef<"pay" | "call">("pay");
   const hydratedRef = useRef(false);
-  const { carry: carryParam, duplicate: duplicateParam, role: roleParam } = Route.useSearch();
+  const { carry: carryParam, duplicate: duplicateParam, role: roleParam, look: lookParam } = Route.useSearch();
+  // Phase 5 · Screen 1. Read the host after mount so the server render and the
+  // first client render match; on the live site this stays false.
+  const [activationLook, setActivationLook] = useState(false);
+  useEffect(() => {
+    setActivationLook(activationLookOn(window.location.hostname, lookParam));
+  }, [lookParam]);
   const loadCompanyCarry = useServerFn(getCompanyCarryForward);
   const loadDuplicateDraft = useServerFn(getPositionDuplicateDraft);
   // Duplicating a role copies the brief and nothing else. What came across and
@@ -2336,7 +2355,7 @@ function ExpressIntakePage() {
     );
   }
 
-  return (
+  const page = (
     <FormShell
       width="lg"
       exitLabel="Save and exit"
@@ -2365,6 +2384,16 @@ function ExpressIntakePage() {
           if (hydratedRef.current) queueSave();
         }}
       >
+        {activationLook && (
+          <MissionControlScope>
+            <RadarGuide
+              line={radarLine(INTAKE_RADAR_LINES, currentStep.key)}
+              step={stepIndex + 1}
+              total={INTAKE_STEPS.length}
+              stepLabel={currentStep.title}
+            />
+          </MissionControlScope>
+        )}
         {pilotNotice && (
           <div
             className="rounded-xl border border-amber-300 bg-amber-50 p-4"
@@ -4106,6 +4135,8 @@ function ExpressIntakePage() {
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
                         Creating your workspace…
                       </>
+                    ) : activationLook ? (
+                      DEPLOY_LABEL
                     ) : (
                       "Create my workspace"
                     )}
@@ -4252,6 +4283,8 @@ function ExpressIntakePage() {
       </div>
     </FormShell>
   );
+  // A signed-in visitor (or a restored session) goes straight to the form.
+  return activationLook && !authed ? <ActivationGate>{page}</ActivationGate> : page;
 }
 
 
