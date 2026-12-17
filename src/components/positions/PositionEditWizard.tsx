@@ -94,6 +94,8 @@ import {
 } from "@/lib/express-intake-schema";
 import { DEAL_BREAKER_WHY_IT_MATTERS } from "@/lib/client-deal-breakers";
 import { stripInlineMarkup } from "@/lib/marketing/inline-format";
+import { applyJdPrefill, takeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { JdReadSummary } from "@/components/positions/jd-read-summary";
 
 /**
  * The intake's own sections, in its own order and words: the edit screen is
@@ -302,6 +304,23 @@ export function PositionEditWizard({
 
   const set = <K extends keyof State>(k: K, v: State[K]) =>
     setState((s) => ({ ...s, [k]: v }));
+
+  // --- Filled from a job description (New role → Read my job description) --
+  // Read once on arrival; only empty fields are filled, nothing is overwritten.
+  const [jdFilled, setJdFilled] = useState<(keyof JdPrefill)[] | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const prefill = takeJdPrefill(initial.id);
+    if (!prefill) return;
+    const applied = applyJdPrefill(
+      initialState(initial) as unknown as Record<string, unknown>,
+      prefill,
+    );
+    if (applied.filled.length === 0) return;
+    setState(applied.state as unknown as State);
+    setJdFilled(applied.filled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial.id]);
 
   const toggleIn = (key: keyof State, opt: string) => {
     const arr = state[key] as string[];
@@ -650,6 +669,14 @@ export function PositionEditWizard({
               step={step}
               total={STEPS.length}
               stepLabel={STEPS[step - 1].label}
+            />
+          )}
+          {jdFilled && (
+            <JdReadSummary
+              filled={jdFilled}
+              values={state as unknown as Record<string, unknown>}
+              onChange={(n) => setStep(n)}
+              onDismiss={() => setJdFilled(null)}
             />
           )}
           <div aria-label="Progress">

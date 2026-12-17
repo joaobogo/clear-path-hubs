@@ -18,6 +18,8 @@ import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { RadarFormLayout, RadarGuide } from "@/components/client/mission/radar-guide";
 import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
 import { NEW_ROLE_RADAR_LINE } from "@/lib/client/intake-v2";
+import { JdQuickStartFields, useJdQuickStart } from "@/components/positions/jd-quick-start";
+import { storeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
 
 /**
  * In-app role creation. A signed-in workspace never sees the public signup
@@ -52,6 +54,7 @@ function NewRolePage() {
   const createFn = useServerFn(createWorkspacePosition);
   const orgSearch = useClientOrgSearch();
   const [title, setTitle] = useState("");
+  const jd = useJdQuickStart();
 
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -62,17 +65,25 @@ function NewRolePage() {
 
   const queryClient = useQueryClient();
   const create = useMutation({
-    mutationFn: (input: { orgId: string; title: string }) => createFn({ data: input }),
-    onSuccess: (res) => {
+    mutationFn: (input: { orgId: string; title: string; prefill?: JdPrefill | null }) =>
+      createFn({ data: { orgId: input.orgId, title: input.title } }),
+    onSuccess: (res, input) => {
       // The Roles list is cached for a minute; without this the new draft is
       // missing from the Draft tab until the cache expires.
       void queryClient.invalidateQueries({ queryKey: kpiCacheKeys.client.positions(orgId) });
       void queryClient.invalidateQueries({ queryKey: kpiCacheKeys.client.overview(orgId) });
-      toast.success("Draft role created — you'll find it on the Draft tab of Roles");
+      if (input.prefill) {
+        // Read from the description: the wizard opens on its last step with
+        // everything filled and laid out to check, ready to deploy.
+        storeJdPrefill(res.id, input.prefill);
+        toast.success("Role drafted from your job description. Check it, then deploy.");
+      } else {
+        toast.success("Draft role created — you'll find it on the Draft tab of Roles");
+      }
       void router.navigate({
         to: "/client/positions/$id/edit",
         params: { id: res.id },
-        search: { step: undefined, fresh: true },
+        search: { step: input.prefill ? 4 : undefined, fresh: true },
       });
     },
     // Never leak database prose: toastError keeps human messages and swaps
@@ -81,12 +92,34 @@ function NewRolePage() {
       toastError(e, { fallback: "We couldn't create the role. Nothing was saved — please try again." }),
   });
 
-  const valid = !!orgId && title.trim().length >= 2;
-  // Client experience switch (Phase 5 · Screen 3): same field, same call.
+  // A title, or a description to read one from.
+  const valid = !!orgId && (title.trim().length >= 2 || jd.hasDescription);
+  const busy = create.isPending || jd.reading;
+  // Client experience switch (Phase 5 · Screen 3): same fields, same calls.
   const experienceV2 = useClientExperienceV2();
-  const startRole = () => {
-    if (valid && !create.isPending) create.mutate({ orgId: orgId!, title: title.trim() });
+  const startRole = async () => {
+    if (!valid || busy) return;
+    if (!jd.hasDescription) {
+      create.mutate({ orgId: orgId!, title: title.trim() });
+      return;
+    }
+    const read = await jd.read(title.trim());
+    if (!read) return;
+    const finalTitle = (read.title ?? "").trim();
+    if (finalTitle.length < 2) {
+      jd.setError("We couldn't find the role title in the description. Type it above, then try again.");
+      return;
+    }
+    create.mutate({ orgId: orgId!, title: finalTitle.slice(0, 200), prefill: read });
   };
+  const submitLabel = jd.reading
+    ? "Reading your job description…"
+    : create.isPending
+      ? "Creating…"
+      : jd.hasDescription
+        ? "Read it and build my role"
+        : "Create role";
+
 
   // A failed workspace read must not look like an empty form that silently
   // refuses to submit: show the shared failure surface with a way out.
@@ -123,27 +156,27 @@ function NewRolePage() {
                 id="new-role-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Senior Backend Engineer"
+                placeholder="Senior Backend Engineer (or leave blank and we'll read it)"
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") startRole();
+                  if (e.key === "Enter") void startRole();
                 }}
+                disabled={busy}
                 data-qa-action="client-new-role-title"
               />
             </div>
-            <ul className="mt-5 flex flex-wrap gap-2" aria-label="Essential for launch">
-              {ESSENTIALS.map((item) => (
-                <li key={item} className="mc-mini-chip">
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <div className="mt-5">
+              <JdQuickStartFields jd={jd} disabled={busy} />
+            </div>
+            <p className="mt-3 text-xs" style={{ color: "var(--mc-muted)" }}>
+              With a job description we fill the role for you: {ESSENTIALS.slice(0, 5).join(", ").toLowerCase()}. You check it, then deploy.
+            </p>
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-              <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={create.isPending}>
+              <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={busy}>
                 Cancel
               </SecondaryButton>
-              <PrimaryButton disabled={!valid || create.isPending} onClick={startRole} data-qa-action="client-new-role-submit">
-                {create.isPending ? "Creating…" : "Create role"}
+              <PrimaryButton disabled={!valid || busy} onClick={() => void startRole()} data-qa-action="client-new-role-submit">
+                {submitLabel}
               </PrimaryButton>
             </div>
           </section>
@@ -171,16 +204,16 @@ function NewRolePage() {
                 id="new-role-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Senior Backend Engineer"
+                placeholder="Senior Backend Engineer (or leave blank and we'll read it)"
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && valid && !create.isPending) {
-                    create.mutate({ orgId: orgId!, title: title.trim() });
-                  }
+                  if (e.key === "Enter") void startRole();
                 }}
+                disabled={busy}
                 data-qa-action="client-new-role-title"
               />
             </div>
+            <JdQuickStartFields jd={jd} disabled={busy} />
           </div>
 
           <div className="space-y-3 rounded-lg border bg-muted/40 p-4">
@@ -193,7 +226,7 @@ function NewRolePage() {
               ))}
             </ul>
             <p className="mt-2 text-[11px] text-muted-foreground italic">
-              You can enrich the brief with advanced details after these {ESSENTIALS.length} essentials.
+              Paste the job description and we fill these for you. You check them, then submit.
             </p>
           </div>
 
@@ -201,16 +234,16 @@ function NewRolePage() {
             <Button
               variant="ghost"
               onClick={() => void router.navigate({ to: "/client/positions" })}
-              disabled={create.isPending}
+              disabled={busy}
             >
               Cancel
             </Button>
             <Button
-              disabled={!valid || create.isPending}
-              onClick={() => create.mutate({ orgId: orgId!, title: title.trim() })}
+              disabled={!valid || busy}
+              onClick={() => void startRole()}
               data-qa-action="client-new-role-submit"
             >
-              {create.isPending ? "Creating…" : "Create role"}
+              {submitLabel}
             </Button>
           </div>
         </CardContent>

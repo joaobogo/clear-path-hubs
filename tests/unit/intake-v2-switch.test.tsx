@@ -44,7 +44,9 @@ describe("Phase 5 · same payloads, same rules", () => {
   });
   it("the new-role page calls the same create with the same input either way", () => {
     const page = read("src/routes/_authenticated/client.positions.new.tsx");
-    expect(page.match(/create\.mutate\(\{ orgId: orgId!, title: title\.trim\(\) \}\)/g)?.length).toBe(3);
+    // One start path for both looks: both buttons and Enter go through startRole.
+    expect(page.match(/void startRole\(\)/g)?.length).toBe(4);
+    expect(page.match(/create\.mutate\(/g)?.length).toBe(2);
     expect(page).toMatch(/if \(experienceV2\) \{/);
   });
   it("the edit route passes the switch, nothing else", () => {
