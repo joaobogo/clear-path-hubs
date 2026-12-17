@@ -273,16 +273,22 @@ function ReasonColumn({
 export const ScoreBreakdown = memo(function ScoreBreakdown({
   candidate,
   hideRequirementRows = false,
+  hideWatch = false,
 }: {
   candidate: ClientCandidateDTO;
   /** Set when the requirements are already listed once in the evidence panel. */
   hideRequirementRows?: boolean;
+  /**
+   * Set when the gaps are listed once elsewhere (client experience switch:
+   * the Interview tab's plan). Only "What lifts the score" is shown then.
+   */
+  hideWatch?: boolean;
 }) {
   const b = buildScoreBreakdown(candidate);
   if (b.empty) return null;
 
   const positives = b.reasons.filter((r: BreakdownReason) => r.tone === "positive");
-  const watch = b.reasons.filter((r: BreakdownReason) => r.tone === "watch");
+  const watch = hideWatch ? [] : b.reasons.filter((r: BreakdownReason) => r.tone === "watch");
 
   return (
     <SectionCard
@@ -375,7 +381,7 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
 
       {/* The short answer: what lifted the score, and what holds it back. */}
       {(positives.length > 0 || watch.length > 0) && (
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className={cn("mt-5 grid gap-3", !hideWatch && "sm:grid-cols-2")}>
           <ReasonColumn
             title="What lifts the score"
             icon={<TrendingUp className="h-3.5 w-3.5" aria-hidden />}
@@ -384,6 +390,7 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
             emptyText="No evidenced strengths recorded yet."
             className="border-success/30 bg-success/5"
           />
+          {!hideWatch && (
           <ReasonColumn
             title="What holds it back"
             icon={<TrendingDown className="h-3.5 w-3.5" aria-hidden />}
@@ -392,6 +399,7 @@ export const ScoreBreakdown = memo(function ScoreBreakdown({
             emptyText="Nothing outstanding — every requirement is fully met."
             className="bg-muted/30"
           />
+          )}
         </div>
       )}
 

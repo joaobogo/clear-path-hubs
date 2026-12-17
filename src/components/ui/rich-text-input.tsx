@@ -43,13 +43,36 @@ export function RichTextInput({
     el.innerHTML = toEditorHtml(value ?? "");
   }, [value]);
 
+  const timer = React.useRef<number | null>(null);
   const emit = React.useCallback(() => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
     const el = ref.current;
     if (!el) return;
     const next = sanitizeInlineMarkup(el.innerHTML);
+    if (next === emitted.current) return;
     emitted.current = next;
     onChange(next);
   }, [onChange]);
+  // Typing is reported after a short pause, not on every keystroke: each
+  // report re-renders the whole form around this field, and on a long job
+  // description (or with a grammar extension rewriting the DOM) that froze
+  // the tab (QA 17 Dec). Blur, paste and toolbar actions still report at once.
+  const emitSoon = React.useCallback(() => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(emit, 250);
+  }, [emit]);
+  React.useEffect(
+    () => () => {
+      if (timer.current !== null) {
+        window.clearTimeout(timer.current);
+        emit();
+      }
+    },
+    [emit],
+  );
 
   const apply = (command: "bold" | "italic" | "underline") => {
     ref.current?.focus();
@@ -57,7 +80,9 @@ export function RichTextInput({
     emit();
   };
 
-  const isEmpty = !(value ?? "").trim();
+  // The placeholder follows what is on screen, not the delayed value.
+  const [typed, setTyped] = React.useState(false);
+  const isEmpty = !(value ?? "").trim() && !typed;
 
   return (
     <div className={cn("rounded-md border border-input bg-background", className)}>
@@ -96,7 +121,10 @@ export function RichTextInput({
           aria-label={ariaLabel}
           contentEditable
           suppressContentEditableWarning
-          onInput={emit}
+          onInput={(e) => {
+            setTyped(((e.currentTarget as HTMLDivElement).textContent ?? "").trim().length > 0);
+            emitSoon();
+          }}
           onBlur={emit}
           onPaste={(e) => {
             // Paste is always reduced to plain text; the toolbar is the only

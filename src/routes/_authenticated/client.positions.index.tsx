@@ -63,8 +63,13 @@ import { makeWorkspacePending, WorkspaceRowsSkeleton } from "@/components/worksp
 import { Skeleton } from "@/components/ui/skeleton";
 import { countRolesByTab, roleStatusTabLabel, roleTabForRow } from "@/lib/client-role-status-tabs";
 import { plural } from "@/lib/format/plural";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { MissionRolesGrid } from "@/components/client/mission/roles-grid";
 
 function PositionsPage() {
+  // Client experience switch: the Overview's role cards and look. Same rows,
+  // same filters, same tabs; switch off renders exactly as before.
+  const experienceV2 = useClientExperienceV2();
   const { status, q, location, view, sort, shortlist } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [searchInput, setSearchInput] = useState(q);
@@ -231,10 +236,22 @@ function PositionsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+    <div
+      className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8"
+      data-mc-surface={experienceV2 ? "roles" : undefined}
+    >
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Roles</h1>
+          {experienceV2 ? <p className="mc-eyebrow">Deep Search Radar · your roles</p> : null}
+          <h1
+            className={
+              experienceV2
+                ? "mt-1 text-3xl font-semibold tracking-tight sm:text-4xl"
+                : "text-2xl font-semibold tracking-tight sm:text-3xl"
+            }
+          >
+            Roles
+          </h1>
           <p className="text-sm text-muted-foreground mt-1">{tabSubtitle[status] ?? ""}</p>
         </div>
         <div className="text-xs text-muted-foreground text-right">
@@ -320,6 +337,8 @@ function PositionsPage() {
           content={resolveFilteredEmptyState(activeChips.map((c) => c.label))}
           onAction={clearAll}
         />
+      ) : experienceV2 && view !== "list" ? (
+        <MissionRolesGrid rows={filtered} />
       ) : (
         <CompactList rows={filtered} />
       )}

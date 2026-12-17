@@ -38,17 +38,31 @@ export function missionLaunchModel(
   const paused = status === "paused" || status === "on_hold";
   const m = launch.metrics;
   const expected = launch.firstCandidatesExpected;
+  const firstStage = launch.stages?.find((s) => s.key === "first_expected");
+  const deliveredAt = firstStage?.state === "done" ? (firstStage.at ?? null) : null;
+  const delivered = firstStage?.state === "done";
+  const metrics = LAUNCH_METRICS.map(([key, label]) => ({
+    key,
+    label,
+    value: m ? ((m[key] as number | null | undefined) ?? null) : null,
+  }));
+  // Candidates came from somewhere the funnel doesn't record (our database,
+  // a specialist): zeros beside "Qualified 15" read as a contradiction, so
+  // show only the figures that carry data.
+  const qualified = metrics.find((x) => x.key === "qualified")?.value ?? null;
+  const upstreamEmpty = metrics.filter((x) => x.key !== "qualified").every((x) => !x.value);
+  const shownMetrics = qualified && qualified > 0 && upstreamEmpty ? metrics.filter((x) => x.key === "qualified") : metrics;
   return {
     headline: launch.headline,
     stages: launch.stages,
     channels: launch.channels,
-    metrics: LAUNCH_METRICS.map(([key, label]) => ({
-      key,
-      label,
-      value: m ? (m[key] ?? null) : null,
-    })),
+    metrics: shownMetrics,
     nextAction: m?.nextAction?.trim() ? m.nextAction : null,
-    expectedLine: expected
+    expectedLine: delivered
+      ? deliveredAt
+        ? `First candidates delivered ${formatExpected(deliveredAt)}. Deep Search Radar keeps scoring every candidate who comes in.`
+        : null
+      : expected
       ? launch.delayed
         ? `First candidates were expected ${formatExpected(expected)}.`
         : `First candidates expected ${formatExpected(expected)}. Deep Search Radar scores every candidate who comes in, and a senior recruiter reviews each one before it reaches you.`

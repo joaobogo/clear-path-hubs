@@ -68,6 +68,7 @@ export function JobQualityPanel({
   editTo,
   draft,
   onReadiness,
+  quiet,
 }: {
   positionId: string;
   onJumpToStep?: (step: number) => void;
@@ -84,6 +85,12 @@ export function JobQualityPanel({
    * control can be gated on exactly the items marked "Required to submit".
    */
   onReadiness?: (v: { blocking: QualityGap[]; summary: string }) => void;
+  /**
+   * A role being created right now: nothing is "missing" before the client
+   * has had a chance to answer. Neutral colours and a plain heading until
+   * they press Continue or Deploy (QA 17 Dec: red box on an untouched step 1).
+   */
+  quiet?: boolean;
 }) {
   const load = useServerFn(getRequisitionQuality);
   const { data, isLoading } = useQuery({
@@ -114,8 +121,14 @@ export function JobQualityPanel({
   }
 
   return (
-    <div className={`rounded-md border p-3 ${TONE[view.readiness]}`}>
-      <p className="text-sm font-medium">{view.summary}</p>
+    <div
+      className={`rounded-md border p-3 ${
+        quiet && view.readiness === "not_scoreable" ? "border-border bg-muted/40" : TONE[view.readiness]
+      }`}
+    >
+      <p className="text-sm font-medium">
+        {quiet && view.readiness === "not_scoreable" ? "Before you deploy" : view.summary}
+      </p>
       {!compact && (
         <div className="mt-3 space-y-3">
           {/* Blocking only. The panel used to list all three groups, so a role

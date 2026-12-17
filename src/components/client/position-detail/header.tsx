@@ -10,6 +10,7 @@ import { formatEnumLabel } from "@/lib/human-labels";
 import { normalizeDealBreakers } from "@/lib/client-deal-breakers";
 import { type ClientRoleStatus, clientRoleStatusLabel } from "@/lib/client-role-status";
 import { isArchivedStatus } from "@/lib/role-closure";
+import { ShareShortlistButton } from "@/components/client/position-detail/share-shortlist-button";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
@@ -224,6 +225,9 @@ export function PositionHeader({
             subject={position.title}
             label="Conversation"
           />
+        )}
+        {orgId && !supportReadOnly && (
+          <ShareShortlistButton orgId={orgId} positionId={position.id} positionTitle={position.title} />
         )}
         {canEdit && !supportReadOnly && (
           <RoleLifecycleMenu

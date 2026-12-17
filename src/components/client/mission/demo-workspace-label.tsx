@@ -21,11 +21,18 @@ export function DemoWorkspaceLabel({ orgId }: { orgId: string | null }) {
 
 export function DemoWorkspaceChip({ show }: { show: boolean }) {
   if (!show) return null;
+  // A thin bar in the page flow at the top, not a floating chip: a fixed chip
+  // covered content on phones and the sidebar's Collapse control.
   return (
-    <div className="pointer-events-none fixed bottom-3 left-3 z-50" data-testid="demo-workspace-label">
+    <div
+      className="border-b px-4 py-1 text-center text-xs"
+      style={{ borderColor: "var(--mc-border)", background: "var(--mc-bg-2, transparent)" }}
+      data-testid="demo-workspace-label"
+    >
       <span className="mc-demo-label" role="note">
         Demo workspace
-      </span>
+      </span>{" "}
+      <span style={{ color: "var(--mc-muted)" }}>Sample data for demonstrations. Nothing here is a real client.</span>
     </div>
   );
 }

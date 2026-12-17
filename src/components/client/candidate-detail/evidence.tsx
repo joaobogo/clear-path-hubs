@@ -428,7 +428,7 @@ export const RequirementRowView = memo(function RequirementRowView({
   const shownExplanation = (explanationFits ? safeExplanation : null) ?? evidence[0]?.quote ?? null;
 
   return (
-    <li className="rounded-md border bg-background/40 p-3">
+    <li className="rounded-md border bg-background/40 p-3" data-req-row="">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

@@ -10,11 +10,13 @@ import { SYSTEM_HEALTH_QUERY_KEY } from "@/components/client/system-health-strip
 
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getWorkspaceTimezone, setWorkspaceTimezone } from "@/lib/format/datetime";
 import { z } from "zod";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { getClientContext } from "@/lib/client-context.functions";
+import { clearWarm, readWarm, setWarmUser, warmKeys, writeWarm } from "@/lib/client/warm-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { getActiveSupportSession } from "@/lib/support-audit.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { NOTIFICATIONS_QUERY_KEY } from "@/components/notification-bell";
@@ -150,6 +152,34 @@ const MANAGE_ONLY_PATHS = Object.keys(MANAGE_ONLY_LABELS);
 
 function ClientLayout() {
   const search = Route.useSearch();
+  const queryClient = useQueryClient();
+  // Read once per mount; the session check below drops it if it is not ours.
+  const [warmContext] = useState(() => readWarm<unknown>(warmKeys.context(search.org ?? null)));
+  const warmUser = useRef<string | null>(warmContext?.userId ?? null);
+  useEffect(() => {
+    let live = true;
+    void supabase.auth.getSession().then(({ data: auth }) => {
+      if (!live) return;
+      const uid = auth.session?.user?.id ?? null;
+      if (warmUser.current && uid !== warmUser.current) {
+        // Someone else's remembered workspace: forget it and reload ours.
+        clearWarm(uid);
+        void queryClient.resetQueries({ queryKey: ["client-context"] });
+      }
+      warmUser.current = uid;
+      setWarmUser(uid);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setWarmUser(null);
+        clearWarm();
+      }
+    });
+    return () => {
+      live = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [queryClient]);
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const getCtx = useServerFn(getClientContext);
   const {
@@ -160,8 +190,17 @@ function ClientLayout() {
     refetch: refetchCtx,
   } = useQuery({
     queryKey: ["client-context", search.org ?? null],
-    queryFn: () => getCtx({ data: search.org ? { orgId: search.org } : {} }),
+    queryFn: async () => {
+      const res = await getCtx({ data: search.org ? { orgId: search.org } : {} });
+      // Remembered for the next full load (warm-start.ts); fresh reads win.
+      if (res?.active) writeWarm(warmKeys.context(search.org ?? null), warmUser.current, res);
+      return res;
+    },
     staleTime: 5 * 60 * 1000,
+    // Warm start: last session's context renders the workspace at once while
+    // this read refreshes it. Marked as old so it is always re-fetched.
+    initialData: () => warmContext?.data as Awaited<ReturnType<typeof getCtx>> | undefined,
+    initialDataUpdatedAt: 0,
   });
 
   // Realtime + focus + interval fallback is owned by ClientCoordinator below,
@@ -341,6 +380,8 @@ function ClientLayout() {
 
   const topBanner = (
     <>
+      {/* Switch on only: the demo label sits in the page flow, above everything. */}
+      {experienceV2 ? <DemoWorkspaceLabel orgId={active?.organization_id ?? null} /> : null}
       <SupportViewBanner />
       {supportView.active && (
         <div className="border-b bg-muted/40 px-4 py-1.5 text-xs">
@@ -442,7 +483,6 @@ function ClientLayout() {
     <ClientExperienceContext.Provider value={true}>
       <MissionControlScope>
         {workspace}
-        <DemoWorkspaceLabel orgId={active?.organization_id ?? null} />
       </MissionControlScope>
     </ClientExperienceContext.Provider>
   );

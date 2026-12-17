@@ -129,8 +129,12 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     // Phase 7: Radar emails and the shared shortlist read the owning
     // workspace's switch through radar-email.ts (fails closed); recipients,
     // timing and what a share link shows do not change.
+    // QA 17 Dec: the role page's candidate list starts with nothing ticked;
+    // the Roles list and the Compare drawer take the mission control look.
     expect(readers.sort()).toEqual([
+      "src/components/client/candidate-comparison.tsx",
       "src/components/client/position-detail/pipeline-board.tsx",
+      "src/components/client/position-detail/role-candidates.tsx",
       "src/lib/client/radar-email.ts",
       "src/routes/_authenticated/client.candidates.$id.tsx",
       "src/routes/_authenticated/client.candidates.index.tsx",
@@ -139,6 +143,7 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/routes/_authenticated/client.positions.$id.tsx",
       "src/routes/_authenticated/client.positions.$id_.edit.tsx",
       "src/routes/_authenticated/client.positions.$id_.launch.tsx",
+      "src/routes/_authenticated/client.positions.index.tsx",
       "src/routes/_authenticated/client.positions.new.tsx",
       "src/routes/_authenticated/client.tsx",
       "src/routes/intake.tsx",

@@ -89,7 +89,7 @@ export function CompactList({
         </thead>
         <tbody className="divide-y">
           {rows.map((c) => (
-            <tr key={c.match_id} className="hover:bg-muted/20">
+            <tr key={c.match_id} className="hover:bg-muted/20" data-candidate-row="">
               <td data-label="Compare" className="py-3 px-3 align-middle">
                 <input
                   type="checkbox"
@@ -107,6 +107,7 @@ export function CompactList({
                   params={{ id: c.match_id }}
                   search={orgSearch ? { org: orgSearch } : undefined}
                   className="block truncate font-medium hover:underline"
+                  data-candidate-link=""
                 >
                   {c.candidate.display_name}
                   <UnicornMarker unicorn={c.unicorn} className="ml-1" />

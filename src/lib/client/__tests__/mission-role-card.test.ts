@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { roleCardModel, rolesSummary, type CardRole } from "../mission-role-card";
 
 const base: CardRole = {
@@ -72,8 +72,18 @@ describe("mission role card (spec section 5 · role-card)", () => {
   it("sentence: caption, else hint, plus the promised date in the workspace zone", () => {
     expect(roleCardModel(base).sentence).toBe("Sourcing since 1 Dec.");
     expect(roleCardModel({ ...base, stage_caption: "" }).sentence).toBe("We're reaching out to candidates.");
-    const s = roleCardModel({ ...base, promised_shortlist_by: "2026-12-21T10:00:00.000Z" }).sentence ?? "";
-    expect(s).toMatch(/^Sourcing since 1 Dec\. Shortlist promised by Mon 21 Dec\.$/);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T09:00:00.000Z"));
+    try {
+      const s = roleCardModel({ ...base, promised_shortlist_by: "2026-12-21T10:00:00.000Z" }).sentence ?? "";
+      expect(s).toMatch(/^Sourcing since 1 Dec\. Shortlist promised by Mon 21 Dec\.$/);
+      // A promise already past is not repeated (QA 17 Dec).
+      expect(roleCardModel({ ...base, promised_shortlist_by: "2026-12-01T10:00:00.000Z" }).sentence).toBe(
+        "Sourcing since 1 Dec.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
     expect(roleCardModel({ ...base, stage_caption: "", stage_hint: "" }).sentence).toBeNull();
   });
 

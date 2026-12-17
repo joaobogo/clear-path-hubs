@@ -9,9 +9,16 @@ export function IntakeReviewPanel({
   review,
   loading = false,
   onEdit,
+  quietMissing = false,
 }: {
   review: IntakeReview;
   loading?: boolean;
+  /**
+   * Activation look only: before the client has pressed Deploy, what is still
+   * to answer is a plain list, not a red alert (QA 17 Dec). Off by default, so
+   * the live sign-up is unchanged.
+   */
+  quietMissing?: boolean;
   /** Sends the client back to the step and control the row came from. */
   onEdit: (target: { step: number; focusLabel: string | null; field: string }) => void;
 }) {
@@ -38,7 +45,7 @@ export function IntakeReviewPanel({
   return (
     <div className="space-y-4" data-testid="intake-review">
       {review.missing.length > 0 && (
-        <MissingList missing={review.missing} onEdit={onEdit} />
+        <MissingList missing={review.missing} onEdit={onEdit} quiet={quietMissing} />
       )}
 
       {review.groups.length === 0 ? (
@@ -104,20 +111,31 @@ function ReviewRow({
 function MissingList({
   missing,
   onEdit,
+  quiet = false,
 }: {
   missing: IntakeMissingField[];
   onEdit: (target: { step: number; focusLabel: string | null; field: string }) => void;
+  quiet?: boolean;
 }) {
   return (
     <div
-      role="alert"
+      role={quiet ? "status" : "alert"}
       data-testid="review-missing"
-      className="rounded-lg border border-[color:var(--brand-danger)]/30 bg-[color:var(--brand-danger)]/5 p-4"
+      data-quiet={quiet ? "true" : undefined}
+      className={
+        quiet
+          ? "rounded-lg border border-[color:var(--brand-navy)]/15 bg-[color:var(--brand-navy)]/4 p-4"
+          : "rounded-lg border border-[color:var(--brand-danger)]/30 bg-[color:var(--brand-danger)]/5 p-4"
+      }
     >
       <p className="text-sm font-semibold">
-        {missing.length === 1
-          ? "One required answer is still missing."
-          : `${missing.length} required answers are still missing.`}
+        {quiet
+          ? missing.length === 1
+            ? "One answer to add before you deploy."
+            : `${missing.length} answers to add before you deploy.`
+          : missing.length === 1
+            ? "One required answer is still missing."
+            : `${missing.length} required answers are still missing.`}
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {missing.map((m) => (

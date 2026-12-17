@@ -104,7 +104,11 @@ export function roleCardModel(
   const base = (role.stage_caption || role.stage_hint || "").trim();
   // "Mon 21 Dec" in the workspace's time zone (spec 4.6).
   const zone = getWorkspaceTimezone();
-  const promised = role.promised_shortlist_by
+  // A promise is only worth repeating while it is still ahead: a date in the
+  // past next to a delivered shortlist read as a broken promise (QA 17 Dec).
+  const promiseAhead =
+    !!role.promised_shortlist_by && new Date(role.promised_shortlist_by).getTime() >= Date.now() && waiting === 0;
+  const promised = promiseAhead && role.promised_shortlist_by
     ? `${formatWeekday(role.promised_shortlist_by, "", zone)} ${formatShortDayMonth(role.promised_shortlist_by, "", zone)}`.trim()
     : "";
   const parts = [base ? base.replace(/[.\s]+$/, "") + "." : "", promised ? `Shortlist promised by ${promised}.` : ""].filter(Boolean);

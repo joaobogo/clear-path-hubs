@@ -634,7 +634,16 @@
 }
 .tf-mc .mc-chip:hover { border-color: var(--mc-blue); color: var(--mc-link); }
 .tf-mc .mc-chip:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
-.tf-mc [data-candidate-sections] > nav { position: sticky; top: 56px; z-index: 5; background: var(--mc-bg); padding-top: 6px; }
+.tf-mc [data-candidate-sections] > [role="tablist"] { position: sticky; top: 56px; z-index: 5; background: var(--mc-bg); padding-top: 6px; scrollbar-width: none; }
+.tf-mc [data-candidate-sections] > [role="tablist"]::-webkit-scrollbar { display: none; }
+.tf-mc .mc-tab { cursor: pointer; flex-shrink: 0; }
+.tf-mc .mc-tab[data-active] { background: var(--mc-blue); border-color: var(--mc-blue); color: #fff; }
+.tf-mc .mc-tab[data-active]:hover { color: #fff; }
+/* Phone: a requirement's evidence uses the full card width, its badge goes below (QA 17 Dec). */
+@media (max-width: 639px) {
+  .tf-mc [data-req-row] > div:first-child { flex-direction: column; align-items: flex-start; }
+  .tf-mc [data-req-row] > div:first-child > div:first-child { flex-basis: auto; width: 100%; }
+}
 
 .tf-mc .mc-mini-chip {
   display: inline-flex;
@@ -679,6 +688,16 @@
 }
 .tf-mc .mc-compare-tray__clear { font-size: 13px; color: #C8D7EE; text-decoration: underline; min-height: 36px; padding: 0 6px; }
 .tf-mc .mc-compare-tray__clear:focus-visible { outline: 2px solid #5CD0FF; outline-offset: 2px; }
+/* QA 17 Dec: the outline Download button was white on white inside the navy tray. */
+.tf-mc .mc-compare-tray [data-qa-action="bulk-download-cvs"] {
+  background: transparent;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.tf-mc .mc-compare-tray [data-qa-action="bulk-download-cvs"]:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.tf-mc .mc-compare-tray [data-qa-action="bulk-download-cvs"]:disabled { color: #C8D7EE; opacity: 0.75; }
+/* J / K: the current candidate row is visibly highlighted. */
+.tf-mc [data-kbd-current] { background: rgba(37, 99, 235, 0.08); box-shadow: inset 3px 0 0 #2563EB; }
 
 /* Reduced motion: a still, glossy sphere and final states everywhere. */
 @media (prefers-reduced-motion: reduce) {
@@ -728,4 +747,86 @@
 @media print {
   .tf-mc .mc-share { background: #fff; }
   .tf-mc .mc-share [data-share-card] { box-shadow: none; }
+}
+
+/* QA 17 Dec · visual consistency. The Roles list, the role wizard and the
+   Compare drawer keep their components; under the switch these rules give
+   them the Overview's cards, fields and buttons. [data-mc-surface] is only
+   set when the switch is on (the drawer carries .tf-mc itself because it is
+   portalled outside the workspace). */
+.tf-mc [data-mc-surface] [data-slot="card"],
+.tf-mc[data-mc-surface] [data-slot="card"] {
+  background: var(--mc-panel);
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc [data-mc-surface] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.tf-mc [data-mc-surface] textarea,
+.tf-mc [data-mc-surface] [role="combobox"],
+.tf-mc [data-mc-surface] [role="textbox"],
+.tf-mc[data-mc-surface] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.tf-mc[data-mc-surface] [role="combobox"] {
+  border-radius: var(--mc-radius-input);
+  background: var(--mc-input);
+  border-color: var(--mc-border-2);
+}
+.tf-mc [data-mc-surface] button.rounded-md:not([role="checkbox"]):not([role="tab"]),
+.tf-mc[data-mc-surface] button.rounded-md:not([role="checkbox"]):not([role="tab"]) {
+  border-radius: var(--mc-radius-btn);
+  font-weight: 600;
+}
+.tf-mc [data-mc-surface] h2,
+.tf-mc [data-mc-surface] h3,
+.tf-mc [data-mc-surface] [data-slot="card"] .tracking-tight,
+.tf-mc[data-mc-surface] h2,
+.tf-mc[data-mc-surface] h3 {
+  font-family: var(--mc-font-display);
+}
+/* Wizard: the step list reads as the Overview's pills. */
+.tf-mc [data-mc-surface="wizard"] [aria-label="Progress"] ol button[class*="underline"] {
+  text-decoration: none;
+  background: var(--mc-nav-active);
+  border-radius: 999px;
+  padding: 2px 10px;
+  color: var(--mc-text);
+}
+.tf-mc [data-mc-surface="wizard"] [role="progressbar"] { background: var(--mc-track); height: 6px; border-radius: 999px; }
+.tf-mc [data-mc-surface="wizard"] [role="progressbar"] > div {
+  background: linear-gradient(90deg, var(--mc-glow-a), var(--mc-glow-b));
+}
+/* Roles list: tabs and summary tiles in the same soft panel language. */
+.tf-mc [data-mc-surface="roles"] [data-status-tabs] {
+  border-bottom: 0;
+  gap: 4px;
+}
+.tf-mc [data-mc-surface="roles"] [data-status-tabs] > button {
+  margin-bottom: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+.tf-mc [data-mc-surface="roles"] [data-status-tabs] > button[aria-pressed="true"] {
+  background: var(--mc-panel);
+  border-color: var(--mc-border);
+  box-shadow: var(--mc-shadow);
+  color: var(--mc-text);
+  font-weight: 600;
+}
+/* Compare drawer: panel, sticky candidate header and requirement cells. */
+.tf-mc.mc-compare-sheet {
+  min-height: 0;
+  background:
+    radial-gradient(900px 500px at 60% -10%, rgba(47, 123, 255, 0.07), transparent 62%),
+    var(--mc-bg);
+  border-left: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-hero) 0 0 var(--mc-radius-hero);
+}
+.tf-mc.mc-compare-sheet .sticky { background: rgba(244, 248, 254, 0.95); border-color: var(--mc-border); }
+.tf-mc.mc-compare-sheet :is(.rounded-lg.border, .rounded-md.border) {
+  border-radius: 14px;
+  border-color: var(--mc-border);
+}
+@media print {
+  .tf-mc.mc-compare-sheet { background: #fff; border-radius: 0; }
 }

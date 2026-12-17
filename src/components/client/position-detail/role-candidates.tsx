@@ -18,6 +18,7 @@ import { sortCandidates } from "@/lib/client-candidate-list-filter";
 import { COMPARE_MAX, COMPARE_MIN, topCompareSelection } from "@/lib/client-compare";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { plural } from "@/lib/format/plural";
 import { CompactList } from "@/components/client/candidates/compact-list";
 import { CandidatesBoardView } from "@/components/client/candidates/board-view";
@@ -62,11 +63,28 @@ export function RoleCandidates({
 
   // Pre-select the top three once, when the first rows arrive. After that the
   // ticks are the client's own; a background refetch never re-ticks anyone.
+  // Switch on: nothing is ticked on arrival (QA 17 Dec: three boxes already
+  // ticked read as a selection the client never made).
+  const experienceV2 = useClientExperienceV2();
+  const [autoSeed, setAutoSeed] = useState<string[] | null>(null);
   useEffect(() => {
     if (seeded || !q.data) return;
-    setCompareIds(topCompareSelection(q.data as ClientCandidateDTO[]));
+    if (!experienceV2) {
+      const top = topCompareSelection(q.data as ClientCandidateDTO[]);
+      setCompareIds(top);
+      setAutoSeed(top);
+    }
     setSeeded(true);
-  }, [q.data, seeded]);
+  }, [q.data, seeded, experienceV2]);
+  // The switch can arrive after the rows: drop the automatic ticks then, but
+  // never ticks the client made themselves.
+  useEffect(() => {
+    if (!experienceV2 || !autoSeed) return;
+    setCompareIds((prev) =>
+      prev.length === autoSeed.length && prev.every((id, i) => id === autoSeed[i]) ? [] : prev,
+    );
+    setAutoSeed(null);
+  }, [experienceV2, autoSeed]);
 
   const toggle = (id: string) =>
     setCompareIds((prev) =>

@@ -1,12 +1,16 @@
 import { ActivationGate } from "@/components/client/mission/activation-gate";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { RadarGuide } from "@/components/client/mission/radar-guide";
+import { RadarReadLog } from "@/components/intake/radar-read-log";
+import { ReadBriefCards } from "@/components/intake/read-brief-cards";
 import {
   ACTIVATION_LOOK_PARAM,
   DEPLOY_LABEL,
   INTAKE_RADAR_LINES,
   activationLookOn,
   radarLine,
+  radarReadLines,
+  type RadarRead,
 } from "@/lib/client/intake-v2";
 import { quickReadJd } from "@/lib/jd-quick-read";
 import { requestJdParse } from "@/lib/jd-parse-client";
@@ -446,6 +450,8 @@ function ExpressIntakePage() {
   const [accountBusy, setAccountBusy] = useState(false);
   const [signInMode, setSignInMode] = useState(false);
   const [reviewing, setReviewing] = useState(true);
+  /** Activation look: the missing list stays a plain list until Deploy is pressed. */
+  const [deployTried, setDeployTried] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   // Set while the client is away editing one answer from the review panel, so
   // Continue takes them straight back to review instead of walking the steps.
@@ -2120,6 +2126,7 @@ function ExpressIntakePage() {
   }, [state, jdFile, authed, review.missing]);
 
   const submit = async (intent: "pay" | "call" = PAYMENTS_ENABLED ? "pay" : "call") => {
+    setDeployTried(true);
     if (protectedFindings.length > 0) {
       toast.error("Some criteria can't be used as written. Use the suggested wording or remove them.");
       const reqStep = INTAKE_STEPS.findIndex((s) =>
@@ -2355,6 +2362,282 @@ function ExpressIntakePage() {
     );
   }
 
+  // Activation look: what the read filled, said back (log on step 1, cards
+  // on step 2). Lines only for fields the page still marks as read.
+  const reqsOf = (tag: string) =>
+    state.requirements.filter((r) => r.tag === tag && r.text.trim()).map((r) => r.text.trim());
+  const radarBrief: RadarRead = {
+    roleTitle: state.roleTitle,
+    seniority: state.seniority,
+    employmentType: state.employmentType,
+    workModel: state.workModel,
+    location: state.location,
+    salaryMin: state.salaryMin,
+    salaryMax: state.salaryMax,
+    currency: state.currency,
+    compensationPeriod: state.compensationPeriod,
+    mustHaves: reqsOf("must_have"),
+    niceToHaves: reqsOf("nice_to_have"),
+    trainable: reqsOf("trainable"),
+  };
+  const readReqs = isRead("requirements");
+  const radarLogLines = activationLook
+    ? radarReadLines({
+        roleTitle: isRead("roleTitle") ? state.roleTitle : undefined,
+        seniority: isRead("seniority") ? state.seniority : undefined,
+        employmentType: isRead("employmentType") ? state.employmentType : undefined,
+        workModel: isRead("workModel") ? state.workModel : undefined,
+        location: isRead("location") ? state.location : undefined,
+        ...(isRead("salaryMin")
+          ? {
+              salaryMin: state.salaryMin,
+              salaryMax: state.salaryMax,
+              currency: state.currency,
+              compensationPeriod: state.compensationPeriod,
+            }
+          : {}),
+        mustHaves: readReqs ? radarBrief.mustHaves : [],
+        niceToHaves: readReqs ? radarBrief.niceToHaves : [],
+        trainable: [],
+      })
+    : [];
+  const radarFound = {
+    mustHaves: readReqs,
+    niceToHaves: readReqs,
+    place: isRead("location") || isRead("workModel"),
+    salary: isRead("salaryMin"),
+    level: isRead("seniority") || isRead("employmentType"),
+  };
+  const jumpToCard = (card: "mustHaves" | "niceToHaves" | "place" | "salary" | "level") => {
+    const target =
+      card === "place"
+        ? { step: 2, focusLabel: "Where is the role based?", section: "section-practicalities" }
+        : card === "salary"
+          ? { step: 2, focusLabel: "From", section: "section-practicalities" }
+          : card === "level"
+            ? { step: 1, focusLabel: null, section: "section-role" }
+            : { step: 1, focusLabel: null, section: "section-people" };
+    if (target.focusLabel) {
+      editFromReview({ step: target.step, focusLabel: target.focusLabel });
+      return;
+    }
+    if (target.step !== stepIndex) setStepIndex(target.step);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.getElementById(target.section)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      ),
+    );
+  };
+
+  // The job description block. Under the activation look it leads step 1
+  // (the read fills the rest); otherwise it keeps its place after the account.
+  const jdSection =
+    step === 1 ? (
+        <Section id="section-jd" title="The job description" step={1}>
+          <p className="text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
+            Give us the description and we read the role out of it — the title, the
+            requirements, where it sits, what it pays. You confirm it on the next screen.
+          </p>
+          <div className="space-y-3">
+            <div className="flex items-baseline">
+              <Label htmlFor="jd-text" className="text-sm font-medium">
+                Job description
+              </Label>
+              {req["jobDescriptionText"] ? (
+                <span className="ml-1 text-sm text-[color:var(--brand-navy)]/70" aria-hidden="true">
+                  *
+                </span>
+              ) : (
+                <span className="ml-2 text-xs font-normal text-[color:var(--brand-navy)]/60">
+                  Optional
+                </span>
+              )}
+            </div>
+            {!jdFile && state.jdSourceName && state.jobDescriptionText.trim().length > 0 && (
+              <p className="rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3 text-xs text-[color:var(--brand-navy)]/80">
+                Read from <span className="font-medium">{state.jdSourceName}</span>. The text is
+                saved with your draft and shown below — re-upload the file only if it has changed.
+              </p>
+            )}
+            {jdFile ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <FileText className="h-5 w-5 shrink-0 text-[color:var(--brand-navy)]/75" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{jdFile.filename}</p>
+                    <p className="text-xs text-[color:var(--brand-navy)]/75">
+                      {(jdFile.size / 1024).toFixed(0)} KB
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    Replace
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setJdFile(null)}
+                    aria-label="Remove file"
+                    className="min-h-11"
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  void onPickFile(e.dataTransfer.files?.[0] ?? null);
+                }}
+                className={`flex ${activationLook ? "min-h-[180px]" : "min-h-[104px]"} w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-white p-4 text-center transition ${
+                  dragging
+                    ? "border-[color:var(--brand-teal)] bg-[color:var(--brand-teal)]/5"
+                    : "border-[color:var(--brand-navy)]/25 hover:border-[color:var(--brand-navy)]/50"
+                }`}
+              >
+                <Upload className="h-5 w-5 text-[color:var(--brand-navy)]/75" aria-hidden />
+                <span className={activationLook ? "text-base font-semibold" : "text-sm font-medium"}>
+                  {activationLook
+                    ? "Paste the job description or drop the file"
+                    : "Drop the job description here, or browse"}
+                </span>
+                <span className="text-xs text-[color:var(--brand-navy)]/75">
+                  {ACCEPTED_UPLOADS}, up to 10 MB
+                </span>
+              </button>
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              aria-label="Upload the job description file"
+              accept={JD_ACCEPT_ATTR}
+              className="sr-only"
+              onChange={(e) => void onPickFile(e.target.files?.[0] ?? null)}
+            />
+
+            <div className="relative">
+              <MarkdownToolbar
+                textareaRef={jdTextRef}
+                value={state.jobDescriptionText}
+                onChange={(next) => set("jobDescriptionText", next)}
+              />
+              <Textarea
+                id="jd-text"
+                ref={jdTextRef}
+                value={state.jobDescriptionText}
+                onChange={(e) => {
+                  set("jobDescriptionText", e.target.value);
+                  quickReadNow(e.target.value);
+                }}
+                onPaste={() => {
+                  pasteRef.current = true;
+                }}
+                onKeyDown={jdShortcuts}
+                rows={8}
+                className="rounded-t-none"
+                placeholder={
+                  jdFile
+                    ? "Anything else we should know about this role (optional)…"
+                    : "…or paste the job description here."
+                }
+                aria-invalid={Boolean(errors.jobDescriptionText)}
+                aria-describedby={errors.jobDescriptionText ? "intake-jobDescriptionText-error" : undefined}
+              />
+              {!jdFile && (
+                <p className="mt-1 text-xs text-[color:var(--brand-navy)]/75">
+                  Paste the job description, upload the file, or paste a link to it.
+                </p>
+              )}
+
+            </div>
+            {/* The third way in. A client whose role is already posted on
+                LinkedIn, Indeed or their own careers page has the description
+                at a URL, and retyping it is work we can do for them (audit
+                15 Sep, INT-014). Never required, and a site that blocks us
+                falls back to pasting without losing anything already entered. */}
+            <div className="space-y-1.5">
+              <Label htmlFor="jd-url" className="text-xs">
+                Or paste a link to the job posting
+              </Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id="jd-url"
+                  type="url"
+                  inputMode="url"
+                  value={jdUrl}
+                  onChange={(e) => setJdUrl(e.target.value)}
+                  placeholder="https://…"
+                  className="min-w-0 flex-1"
+                  aria-describedby="jd-url-help"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={!jdUrl.trim() || suggestions.kind === "loading"}
+                  onClick={() => {
+                    const url = jdUrl.trim();
+                    if (!url) return;
+                    suggestedForRef.current = `url:${url}`;
+                    set("jdSourceName", url);
+                    void runJdParse({ url, roleTitle: state.roleTitle });
+                  }}
+                >
+                  {suggestions.kind === "loading" ? "Reading…" : "Read the link"}
+                </Button>
+              </div>
+              <p id="jd-url-help" className="text-xs text-[color:var(--brand-navy)]/75">
+                We read the page and fill in what it says. If the site blocks us, paste the text
+                instead.
+              </p>
+            </div>
+            {jdReadSummary && (
+              <p className="text-xs text-[color:var(--brand-navy)]/75" aria-live="polite" data-testid="jd-quick-summary">
+                <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-[color:var(--brand-teal)]" aria-hidden="true" />
+                Read from your description: {jdReadSummary}. You confirm everything on the next screens.
+              </p>
+            )}
+            {jdReadNote && (
+              <p
+                className="rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3 text-xs text-[color:var(--brand-navy)]/80"
+                aria-live="polite"
+                data-testid="jd-read-note"
+              >
+                {jdReadNote}
+              </p>
+            )}
+            {suggestions.kind === "loading" && !jdReadNote && (
+              <p className="flex items-center gap-2 text-xs text-[color:var(--brand-navy)]/70" aria-live="polite">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Reading your description… You can carry on.
+              </p>
+            )}
+            {errors.jobDescriptionText && (
+              <p id="intake-jobDescriptionText-error" data-field-error="true" className="text-sm text-[color:var(--brand-danger)]">
+                {errors.jobDescriptionText}
+              </p>
+            )}
+          </div>
+        </Section>
+    ) : null;
+
   const page = (
     <FormShell
       width="lg"
@@ -2571,6 +2854,12 @@ function ExpressIntakePage() {
           </div>
         )}
 
+        {activationLook && jdSection}
+        {activationLook && step === 1 && (
+          <MissionControlScope>
+            <RadarReadLog reading={suggestions.kind === "loading"} lines={radarLogLines} />
+          </MissionControlScope>
+        )}
         {step === 1 && (
           <>
         <Section id="section-company" title="Your company" step={1}>
@@ -2795,206 +3084,10 @@ function ExpressIntakePage() {
 
 
 
-        {step === 1 && (
-        <Section id="section-jd" title="The job description" step={1}>
-          <p className="text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
-            Give us the description and we read the role out of it — the title, the
-            requirements, where it sits, what it pays. You confirm it on the next screen.
-          </p>
-          <div className="space-y-3">
-            <div className="flex items-baseline">
-              <Label htmlFor="jd-text" className="text-sm font-medium">
-                Job description
-              </Label>
-              {req["jobDescriptionText"] ? (
-                <span className="ml-1 text-sm text-[color:var(--brand-navy)]/70" aria-hidden="true">
-                  *
-                </span>
-              ) : (
-                <span className="ml-2 text-xs font-normal text-[color:var(--brand-navy)]/60">
-                  Optional
-                </span>
-              )}
-            </div>
-            {!jdFile && state.jdSourceName && state.jobDescriptionText.trim().length > 0 && (
-              <p className="rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3 text-xs text-[color:var(--brand-navy)]/80">
-                Read from <span className="font-medium">{state.jdSourceName}</span>. The text is
-                saved with your draft and shown below — re-upload the file only if it has changed.
-              </p>
-            )}
-            {jdFile ? (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <FileText className="h-5 w-5 shrink-0 text-[color:var(--brand-navy)]/75" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{jdFile.filename}</p>
-                    <p className="text-xs text-[color:var(--brand-navy)]/75">
-                      {(jdFile.size / 1024).toFixed(0)} KB
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11"
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    Replace
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setJdFile(null)}
-                    aria-label="Remove file"
-                    className="min-h-11"
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragging(false);
-                  void onPickFile(e.dataTransfer.files?.[0] ?? null);
-                }}
-                className={`flex min-h-[104px] w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-white p-4 text-center transition ${
-                  dragging
-                    ? "border-[color:var(--brand-teal)] bg-[color:var(--brand-teal)]/5"
-                    : "border-[color:var(--brand-navy)]/25 hover:border-[color:var(--brand-navy)]/50"
-                }`}
-              >
-                <Upload className="h-5 w-5 text-[color:var(--brand-navy)]/75" aria-hidden />
-                <span className="text-sm font-medium">Drop the job description here, or browse</span>
-                <span className="text-xs text-[color:var(--brand-navy)]/75">
-                  {ACCEPTED_UPLOADS}, up to 10 MB
-                </span>
-              </button>
-            )}
-            <input
-              ref={fileInput}
-              type="file"
-              aria-label="Upload the job description file"
-              accept={JD_ACCEPT_ATTR}
-              className="sr-only"
-              onChange={(e) => void onPickFile(e.target.files?.[0] ?? null)}
-            />
+        {!activationLook && jdSection}
 
-            <div className="relative">
-              <MarkdownToolbar
-                textareaRef={jdTextRef}
-                value={state.jobDescriptionText}
-                onChange={(next) => set("jobDescriptionText", next)}
-              />
-              <Textarea
-                id="jd-text"
-                ref={jdTextRef}
-                value={state.jobDescriptionText}
-                onChange={(e) => {
-                  set("jobDescriptionText", e.target.value);
-                  quickReadNow(e.target.value);
-                }}
-                onPaste={() => {
-                  pasteRef.current = true;
-                }}
-                onKeyDown={jdShortcuts}
-                rows={8}
-                className="rounded-t-none"
-                placeholder={
-                  jdFile
-                    ? "Anything else we should know about this role (optional)…"
-                    : "…or paste the job description here."
-                }
-                aria-invalid={Boolean(errors.jobDescriptionText)}
-                aria-describedby={errors.jobDescriptionText ? "intake-jobDescriptionText-error" : undefined}
-              />
-              {!jdFile && (
-                <p className="mt-1 text-xs text-[color:var(--brand-navy)]/75">
-                  Paste the job description, upload the file, or paste a link to it.
-                </p>
-              )}
-
-            </div>
-            {/* The third way in. A client whose role is already posted on
-                LinkedIn, Indeed or their own careers page has the description
-                at a URL, and retyping it is work we can do for them (audit
-                15 Sep, INT-014). Never required, and a site that blocks us
-                falls back to pasting without losing anything already entered. */}
-            <div className="space-y-1.5">
-              <Label htmlFor="jd-url" className="text-xs">
-                Or paste a link to the job posting
-              </Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id="jd-url"
-                  type="url"
-                  inputMode="url"
-                  value={jdUrl}
-                  onChange={(e) => setJdUrl(e.target.value)}
-                  placeholder="https://…"
-                  className="min-w-0 flex-1"
-                  aria-describedby="jd-url-help"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={!jdUrl.trim() || suggestions.kind === "loading"}
-                  onClick={() => {
-                    const url = jdUrl.trim();
-                    if (!url) return;
-                    suggestedForRef.current = `url:${url}`;
-                    set("jdSourceName", url);
-                    void runJdParse({ url, roleTitle: state.roleTitle });
-                  }}
-                >
-                  {suggestions.kind === "loading" ? "Reading…" : "Read the link"}
-                </Button>
-              </div>
-              <p id="jd-url-help" className="text-xs text-[color:var(--brand-navy)]/75">
-                We read the page and fill in what it says. If the site blocks us, paste the text
-                instead.
-              </p>
-            </div>
-            {jdReadSummary && (
-              <p className="text-xs text-[color:var(--brand-navy)]/75" aria-live="polite" data-testid="jd-quick-summary">
-                <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-[color:var(--brand-teal)]" aria-hidden="true" />
-                Read from your description: {jdReadSummary}. You confirm everything on the next screens.
-              </p>
-            )}
-            {jdReadNote && (
-              <p
-                className="rounded-lg border border-[color:var(--brand-navy)]/15 bg-white p-3 text-xs text-[color:var(--brand-navy)]/80"
-                aria-live="polite"
-                data-testid="jd-read-note"
-              >
-                {jdReadNote}
-              </p>
-            )}
-            {suggestions.kind === "loading" && !jdReadNote && (
-              <p className="flex items-center gap-2 text-xs text-[color:var(--brand-navy)]/70" aria-live="polite">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Reading your description… You can carry on.
-              </p>
-            )}
-            {errors.jobDescriptionText && (
-              <p id="intake-jobDescriptionText-error" data-field-error="true" className="text-sm text-[color:var(--brand-danger)]">
-                {errors.jobDescriptionText}
-              </p>
-            )}
-          </div>
-        </Section>
+        {activationLook && step === 2 && (
+          <ReadBriefCards read={radarBrief} found={radarFound} onChange={jumpToCard} />
         )}
 
         {step === 2 && (
@@ -3914,6 +4007,7 @@ function ExpressIntakePage() {
                 review={review}
                 loading={draftPhase === "restoring"}
                 onEdit={editFromReview}
+                quietMissing={activationLook && !deployTried}
               />
             )}
             {!brief.complete && (

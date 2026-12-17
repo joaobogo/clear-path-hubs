@@ -112,9 +112,9 @@ export function PipelineBoard({
                 if (matchId && from) attemptMove(matchId, from, col.key);
               }}
             >
-              <div className="flex items-center justify-between px-1 mb-2 select-none pointer-events-none">
-                <div className="text-xs font-medium uppercase tracking-wide">{col.label}</div>
-                <div className="text-xs text-muted-foreground tabular-nums">
+              <div className="flex items-start justify-between gap-2 px-1 mb-2 select-none pointer-events-none">
+                <div className="min-w-0 text-xs font-medium uppercase tracking-wide">{col.label}</div>
+                <div className="shrink-0 rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
                   {byStage[col.key].length}
                 </div>
               </div>

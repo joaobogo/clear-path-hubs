@@ -481,7 +481,14 @@ export function assessJobQuality(i: QualityInput): {
     add({ id: "title", severity: "blocking", label: "Job title", why: "Nothing can be matched without the role being named.", step: 1 });
   // Same floor as the intake: one must-have. Three or more is better, and
   // says so without blocking.
-  if (i.must_have_skills.length < 1)
+  // A job description counts, exactly as roleRequiredness() lets the save and
+  // submit through on one: the must-haves are read out of it. The checklist
+  // used to block on what the server accepts ("At least one must-have, or a
+  // job description on step 1" — and the red box stayed with a JD pasted).
+  const describedChars = (i.description ?? "").replace(/<[^>]*>/g, "").trim().length;
+  if (i.must_have_skills.length < 1 && describedChars >= 40)
+    add({ id: "must_haves_from_jd", severity: "degrades", label: "Must-haves listed (we'll read them from the description)", why: "Listing them yourself makes ranking more precise.", step: 2 });
+  else if (i.must_have_skills.length < 1)
     add({ id: "must_haves", severity: "blocking", label: "At least one must-have requirement", why: "Must-haves are the backbone of evidence-based scoring.", step: 2 });
   else if (i.must_have_skills.length < 3)
     add({ id: "must_haves_depth", severity: "degrades", label: "Three or more must-haves", why: "Fewer than three makes ranking less precise.", step: 2 });

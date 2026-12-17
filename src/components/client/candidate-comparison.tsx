@@ -10,6 +10,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Info } from "lucide-react";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { Link, useSearch } from "@tanstack/react-router";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { VisibilityNote } from "@/components/client/visibility-note";
@@ -193,6 +194,10 @@ export function CompareSheet({
 }) {
   const search = useSearch({ strict: false }) as { org?: string };
   const [diffOnly, setDiffOnly] = useState(false);
+  // Client experience switch: the drawer is portalled outside the workspace's
+  // .tf-mc scope, so it carries the scope itself to take the mission control
+  // look. Presentation only.
+  const experienceV2 = useClientExperienceV2();
 
   // Guard: 2–4 candidates, single position.
   const eligibility = compareEligibility(candidates);
@@ -218,10 +223,14 @@ export function CompareSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col overflow-hidden sm:max-w-5xl print:!block print:!max-w-none print:!w-full print:!overflow-visible"
+        className={`flex w-full flex-col overflow-hidden sm:max-w-5xl print:!block print:!max-w-none print:!w-full print:!overflow-visible${
+          experienceV2 ? " tf-mc mc-compare-sheet" : ""
+        }`}
+        data-mc-surface={experienceV2 ? "compare" : undefined}
       >
         <SheetHeader>
-          <SheetTitle>Candidate comparison</SheetTitle>
+          {experienceV2 ? <p className="mc-eyebrow">Deep Search Radar · side by side</p> : null}
+          <SheetTitle className={experienceV2 ? "text-2xl" : undefined}>Candidate comparison</SheetTitle>
         </SheetHeader>
         {/* One close control: the sheet's own X (fix brief A7). Only the body
             below scrolls, so the X stays in view (audit 14 Dec, L18). */}

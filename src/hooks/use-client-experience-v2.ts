@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getClientExperienceFlag } from "@/lib/client/experience-flag.functions";
+import { getWarmUser, readWarm, warmKeys, writeWarm } from "@/lib/client/warm-start";
 
 /** React Query key for the workspace's client experience switch. */
 export const clientExperienceQueryKey = (orgId: string | null) =>
@@ -29,8 +30,18 @@ export function useClientExperienceV2Query(orgId: string | null): boolean {
   const read = useServerFn(getClientExperienceFlag);
   const q = useQuery({
     queryKey: clientExperienceQueryKey(orgId),
-    queryFn: () => read({ data: { orgId: orgId! } }),
+    queryFn: async () => {
+      const res = await read({ data: { orgId: orgId! } });
+      // Remember the answer for this workspace so the next full load opens in
+      // the right look instead of flashing the other one (warm-start.ts).
+      if (orgId) writeWarm(warmKeys.experience(orgId), getWarmUser(), res);
+      return res;
+    },
     enabled: !!orgId,
+    // Last known answer while the fresh one loads; always re-checked.
+    initialData: () =>
+      orgId ? (readWarm<{ v2: boolean }>(warmKeys.experience(orgId))?.data ?? undefined) : undefined,
+    initialDataUpdatedAt: 0,
     ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
   return q.data?.v2 === true;

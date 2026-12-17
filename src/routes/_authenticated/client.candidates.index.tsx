@@ -3,6 +3,7 @@ import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { ListeningStrip } from "@/components/client/mission/listening-strip";
 import { MissionCompareTray } from "@/components/client/mission/compare-tray";
 import { topTitle } from "@/lib/client/listening-strip";
+import { classifyBand } from "@/lib/scoring/bands";
 import {
   makeRouteErrorComponent,
   makeRouteNotFoundComponent,
@@ -454,6 +455,11 @@ function CandidatesPage() {
     search.position
       ? (positions as Array<{ id: string; title: string }>).find((p) => p.id === search.position)?.title
       : null,
+    rowsStatus === "success"
+      ? (filtered as ClientCandidateDTO[]).filter(
+          (c) => typeof c.score === "number" && classifyBand(c.score) === "not_recommended",
+        ).length
+      : 0,
   );
 
   return (
@@ -484,6 +490,10 @@ function CandidatesPage() {
           <VisibilityNote className="mt-2" />
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:shrink-0 sm:items-end">
+          {/* Switch on: the compare tray carries these two controls (QA 17 Dec:
+          disabled copies up here looked like a second, broken system). */}
+          {!experienceV2 && (
+          <>
           <Button
             size="sm"
             onClick={() => setCompareOpen(true)}
@@ -505,6 +515,8 @@ function CandidatesPage() {
             }
             disabledReason={bulkDownloadDisabledReason}
           />
+          </>
+          )}
           <div className="text-xs text-muted-foreground sm:text-right">
             {overview?.last_updated && <div>Updated {formatDate(overview.last_updated)}</div>}
           </div>
@@ -532,6 +544,7 @@ function CandidatesPage() {
         orgId={orgId}
         ctxRole={ctx?.active?.role}
         onApplySavedView={(f) => navigate({ search: { ...search, ...f } as never })}
+        compactOnPhone={experienceV2}
         // No count until the list has arrived: "0 candidates" while loading
         // read as an empty workspace (audit 14 Dec, H3).
         resultCount={listPanel.loading || rowsStatus !== "success" ? undefined : filtered.length}
@@ -642,7 +655,8 @@ function CandidatesPage() {
       )}
 
       {/* Switch on: the sticky compare tray (Screen 8), with the same controls. */}
-      {experienceV2 ? (
+      {/* Hidden while the comparison is open: it covered the drawer's rows. */}
+      {experienceV2 && !compareOpen ? (
         <MissionCompareTray selected={selectedCandidates} onClear={clearCompare}>
           <Button
             size="sm"

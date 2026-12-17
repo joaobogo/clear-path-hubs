@@ -94,7 +94,9 @@ import {
 } from "@/lib/express-intake-schema";
 import { DEAL_BREAKER_WHY_IT_MATTERS } from "@/lib/client-deal-breakers";
 import { stripInlineMarkup } from "@/lib/marketing/inline-format";
-import { applyJdPrefill, takeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { applyJdPrefill, blueprintToPrefill, takeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { requestJdParse } from "@/lib/jd-parse-client";
+import { quickReadJd } from "@/lib/jd-quick-read";
 import { JdReadSummary } from "@/components/positions/jd-read-summary";
 
 /**
@@ -322,6 +324,52 @@ export function PositionEditWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.id]);
 
+  // A description pasted into step 1 is read at once and fills whatever is
+  // still empty (seniority, salary, must-haves, location…), as on the intake.
+  // Only a big jump counts — a paste, not typing — and each text is read once.
+  const [jdReading, setJdReading] = useState(false);
+  const lastJdLen = useRef<number>(stripInlineMarkup(initial.description ?? "").trim().length);
+  const readJdText = useRef<string>("");
+  const unmounted = useRef(new AbortController());
+  useEffect(() => {
+    if (audience !== "client") return;
+    const plain = stripInlineMarkup(state.description ?? "").trim();
+    const jump = plain.length - lastJdLen.current;
+    lastJdLen.current = plain.length;
+    if (jump < 200 || plain.length < 200 || readJdText.current === plain) return;
+    readJdText.current = plain;
+    setJdReading(true);
+    void (async () => {
+      // Not aborted when the text changes again: typing on after a paste must
+      // not cancel the read of what was pasted. Only fills empty fields.
+      const outcome = await requestJdParse(
+        { roleTitle: state.title, jobDescriptionText: plain },
+        { signal: unmounted.current.signal },
+      );
+      if (outcome.kind === "aborted") return;
+      const prefill =
+        outcome.kind === "ok"
+          ? blueprintToPrefill(outcome.data.blueprint, outcome.data.suggestions, "")
+          : (() => {
+              const q = quickReadJd(plain);
+              return blueprintToPrefill(q.blueprint, q.requirements, "");
+            })();
+      setState((cur) => {
+        const applied = applyJdPrefill(cur as unknown as Record<string, unknown>, prefill);
+        if (applied.filled.length > 0) {
+          setJdFilled((prev) => Array.from(new Set([...(prev ?? []), ...applied.filled])));
+        }
+        return applied.state as unknown as State;
+      });
+      setJdReading(false);
+    })().catch(() => setJdReading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.description]);
+  useEffect(() => {
+    const ctl = unmounted.current;
+    return () => ctl.abort();
+  }, []);
+
   const toggleIn = (key: keyof State, opt: string) => {
     const arr = state[key] as string[];
     const next = arr.includes(opt) ? arr.filter((x) => x !== opt) : [...arr, opt];
@@ -329,12 +377,16 @@ export function PositionEditWizard({
   };
 
   const next = () => {
+    setAsked(true);
     const e = validateStep(step, state);
     setErrors(e);
     setFocusToken((n) => n + 1);
     if (Object.keys(e).length === 0) setStep((n) => Math.min(LAST_STEP, n + 1));
   };
   const back = () => setStep((n) => Math.max(1, n - 1));
+  // Has the client asked to move on yet? Until then a new role's checklist is
+  // neutral, not a red "missing" box.
+  const [asked, setAsked] = useState(false);
 
   // Criteria that state a protected attribute (nationality, age, gender, ...).
   // The server refuses the save with the same findings; here each one is
@@ -597,7 +649,12 @@ export function PositionEditWizard({
 
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <div
+      className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6"
+      // Client experience switch (the Radar guide prop): the mission control
+      // look for cards, fields and buttons, scoped in mission-control.css.
+      data-mc-surface={radarGuide ? "wizard" : undefined}
+    >
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 sm:flex sm:flex-wrap sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -607,7 +664,13 @@ export function PositionEditWizard({
                 ? "New role"
                 : "Edit role"}
           </p>
-          <h1 className="truncate text-xl font-semibold sm:text-2xl">
+          <h1
+            className={
+              radarGuide
+                ? "truncate text-2xl font-semibold tracking-tight sm:text-3xl"
+                : "truncate text-xl font-semibold sm:text-2xl"
+            }
+          >
             {creating && !initial.title ? "New role" : initial.title || "Untitled role"}
           </h1>
           <p className="truncate text-sm text-muted-foreground">
@@ -802,8 +865,10 @@ export function PositionEditWizard({
                       onChange={(v) => set("description", v)}
                       placeholder="Paste the full job description or describe the role, responsibilities, and success criteria."
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {stripInlineMarkup(state.description).trim().length} characters
+                    <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+                      {jdReading
+                        ? "Reading your job description to fill the rest of the role…"
+                        : `${stripInlineMarkup(state.description).trim().length} characters`}
                     </p>
                   </Field>
 
@@ -1782,16 +1847,20 @@ export function PositionEditWizard({
             positionId={state.id}
             onJumpToStep={setStep}
             draft={qualityDraft}
+            quiet={creating && !asked}
             onReadiness={({ blocking }) =>
               setBlockingGaps(blocking.map((g) => ({ label: g.label, step: g.step })))
             }
           />
 
           <div className="rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">Draft saved locally</p>
+            <p className="font-medium text-foreground">
+              {savedAt ? `Changes kept on this device · ${formatDateTime(savedAt)}` : "Your role is a draft"}
+            </p>
             <p className="mt-1">
-              Unsaved changes are stored in this browser until you save or cancel. Use the
-              checklist to see what still needs attention before the role can be published.
+              {creating
+                ? "Nothing goes out until you press Deploy. Unsaved changes are kept on this device in case you close the tab; Save this role keeps them in your workspace."
+                : "Unsaved changes are kept on this device in case you close the tab. Save this role keeps them in your workspace."}
             </p>
           </div>
         </aside>

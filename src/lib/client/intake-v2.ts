@@ -64,3 +64,76 @@ export const DEPLOY_LABEL = "Deploy the agents";
 export function radarLine(lines: Record<string | number, string>, key: string | number): string | null {
   return lines[key] ?? null;
 }
+
+/* ------------------------------------------------ the read, said back -- */
+
+/**
+ * What the reader filled, as the client experience shows it back while the
+ * job description is read (activation look only). Every value here is one the
+ * page already applied to its form and still marks as read; nothing is
+ * inferred, so a line only appears for something the description stated.
+ */
+export type RadarRead = {
+  roleTitle?: string;
+  seniority?: string;
+  employmentType?: string;
+  workModel?: string;
+  location?: string;
+  salaryMin?: number | string;
+  salaryMax?: number | string;
+  currency?: string;
+  compensationPeriod?: string;
+  mustHaves: string[];
+  niceToHaves: string[];
+  trainable: string[];
+};
+
+const WORDS: Record<string, string> = {
+  remote: "Remote",
+  hybrid: "Hybrid",
+  onsite: "On-site",
+  full_time: "Full time",
+  part_time: "Part time",
+  contract: "Contract",
+  temporary: "Temporary",
+  internship: "Internship",
+  year: "a year",
+  month: "a month",
+  hour: "an hour",
+};
+
+function money(v: number | string | undefined): string {
+  const n = Number(String(v ?? "").replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n);
+}
+
+export function salaryLine(r: Pick<RadarRead, "salaryMin" | "salaryMax" | "currency" | "compensationPeriod">): string {
+  const lo = money(r.salaryMin);
+  const hi = money(r.salaryMax);
+  if (!lo || !hi) return "";
+  const per = r.compensationPeriod ? WORDS[r.compensationPeriod] ?? "" : "";
+  return `${(r.currency ?? "").trim()} ${lo}–${hi}${per ? ` ${per}` : ""}`.trim();
+}
+
+export function wordFor(v: string | undefined): string {
+  if (!v) return "";
+  return WORDS[v] ?? v;
+}
+
+/** Short log lines, in reading order: title, must-haves, pay, place, level. */
+export function radarReadLines(r: RadarRead): string[] {
+  const out: string[] = [];
+  if (r.roleTitle?.trim()) out.push(`Role: ${r.roleTitle.trim()}`);
+  const must = r.mustHaves.filter((t) => t.trim()).length;
+  if (must > 0) out.push(`Found ${must} must-have${must === 1 ? "" : "s"}`);
+  const nice = r.niceToHaves.filter((t) => t.trim()).length;
+  if (nice > 0) out.push(`Found ${nice} nice-to-have${nice === 1 ? "" : "s"}`);
+  const pay = salaryLine(r);
+  if (pay) out.push(`Salary band ${pay}`);
+  const place = [wordFor(r.workModel), r.location?.trim() ?? ""].filter(Boolean).join(" · ");
+  if (place) out.push(place);
+  const level = [r.seniority?.trim() ?? "", wordFor(r.employmentType)].filter(Boolean).join(" · ");
+  if (level) out.push(level);
+  return out;
+}

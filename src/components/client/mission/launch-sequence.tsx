@@ -44,6 +44,8 @@ export function LaunchSequence(props: {
   toolbar?: React.ReactNode;
   /** Quiet way out while the launch runs ("Continue in the background"). */
   backTo?: { label: string; to: string; params?: Record<string, string> };
+  /** The page shows its own main action (the blueprint sign-off) instead. */
+  hideAction?: boolean;
 }) {
   const m = props.model;
   const [shown, setShown] = useState<number | null>(null); // null = live (everything)
@@ -136,9 +138,10 @@ export function LaunchSequence(props: {
           <ol className="mt-3 space-y-2" aria-live="polite" aria-relevant="additions">
             {visible.map((l) => (
               <li key={l.key} className="mc-rise grid grid-cols-[3.25rem_0.75rem_1fr] items-baseline gap-1 text-[13px]">
+                {/* One kind of time per log (elapsed, or dates for a long
+                    launch); a line with no recorded time leaves it blank. */}
                 <span className="mc-num text-xs" style={{ color: "var(--mc-faint)" }}>
-                  {l.elapsed ?? "—"}
-                  {l.elapsed ? null : <span className="sr-only">time not recorded</span>}
+                  {l.stamp ?? ""}
                 </span>
                 <span
                   aria-hidden="true"
@@ -241,7 +244,7 @@ export function LaunchSequence(props: {
             </li>
           ))}
         </ol>
-        {m.action && !replaying ? (
+        {props.hideAction ? null : m.action && !replaying ? (
           <ButtonLink variant="primary" to={m.action.to} params={m.action.params}>
             {m.action.label}
           </ButtonLink>

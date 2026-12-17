@@ -38,9 +38,11 @@ describe("Phase 5 · same payloads, same rules", () => {
   it("the wizard's saves and submit do not depend on the Radar guide", () => {
     const wiz = read("src/components/positions/PositionEditWizard.tsx");
     const uses = wiz.split("\n").filter((l) => l.includes("radarGuide"));
-    // prop, its doc, the default, the guide and the button label: nothing else.
-    for (const l of uses) expect(l).toMatch(/radarGuide(\?: boolean| = false,| && \(| \? DEPLOY_LABEL)/);
-    expect(uses.length).toBe(4);
+    // prop, its doc, the default, the guide and the button label, plus the
+    // presentation-only surface marker and title size (QA 17 Dec): nothing else.
+    for (const l of uses)
+      expect(l).toMatch(/radarGuide(\?: boolean| = false,| && \(| \? DEPLOY_LABEL| \? "wizard" : undefined\}|$)/);
+    expect(uses.length).toBe(6);
   });
   it("the new-role page calls the same create with the same input either way", () => {
     const page = read("src/routes/_authenticated/client.positions.new.tsx");

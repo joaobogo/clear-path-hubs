@@ -42,7 +42,6 @@ import { formatDateTime } from "@/lib/format/datetime";
 import { ActivityFeed, type ActivityItem } from "./activity-feed";
 import { RadarBriefingCard } from "./radar-briefing-card";
 import { MissionRoleCard } from "./role-card";
-import { ButtonLink } from "./buttons";
 import { StatTile } from "./stat-tile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -137,13 +136,18 @@ export function MissionControlHome() {
 
   // The latest five things that happened, newest first: the same events the
   // Overview's "Since your last visit / Recent activity" panel shows.
+  // Nothing this week: the latest events of any age, dated, so a workspace
+  // with history never looks dead.
+  const earlier: Any[] = ((data as Any)?.earlier_activity as Any[] | undefined) ?? [];
+  const feedIsEarlier = o.sinceLastVisit.length === 0 && o.activity.length === 0 && earlier.length > 0;
   const feed: ActivityItem[] = useMemo(() => {
-    const source: Any[] = o.sinceLastVisit.length ? o.sinceLastVisit : o.activity;
+    const source: Any[] = o.sinceLastVisit.length ? o.sinceLastVisit : o.activity.length ? o.activity : earlier;
     return [...source]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, 5)
       .map((e) => ({ id: String(e.id), at: e.created_at, text: formatAction(String(e.action)) }));
-  }, [o.sinceLastVisit, o.activity]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o.sinceLastVisit, o.activity, data]);
 
   const loadingFirst = overviewPanel.loading && !data;
 
@@ -161,10 +165,8 @@ export function MissionControlHome() {
         >
           <RefreshCw className={`h-4 w-4 ${o.refreshingAll ? "animate-spin" : ""}`} aria-hidden="true" />
         </button>
-        {/* Same target as today's Overview header button. */}
-        <ButtonLink variant="secondary" to="/client/candidates" search={{ stage: "delivered" }}>
-          Review candidates
-        </ButtonLink>
+        {/* The hero carries the one main action (spec: one main button);
+            the header keeps only refresh. */}
         </div>
       </header>
 
@@ -306,7 +308,11 @@ export function MissionControlHome() {
       )}
 
       {!o.showOnboarding && !loadingFirst && (
-        <ActivityFeed items={feed} title="What Deep Search Radar is doing right now" />
+        <ActivityFeed
+          items={feed}
+          dated={feedIsEarlier}
+          title={feedIsEarlier ? "Latest from Deep Search Radar" : "What Deep Search Radar is doing right now"}
+        />
       )}
 
       {/* Everything else today's Overview offers, restyled, nothing removed. */}

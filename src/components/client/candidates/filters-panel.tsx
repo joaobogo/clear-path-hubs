@@ -57,6 +57,7 @@ export function CandidatesFiltersPanel({
   onApplySavedView,
   resultCount,
   totalCount,
+  compactOnPhone = false,
 }: {
   search: CandidatesFiltersState;
   setF: (patch: Partial<CandidatesFiltersState>) => void;
@@ -69,9 +70,17 @@ export function CandidatesFiltersPanel({
   onApplySavedView: (f: Record<string, unknown>) => void;
   resultCount?: number;
   totalCount?: number;
+  /**
+   * Client experience switch: on a phone, only the search box shows until
+   * "Filters" is tapped (QA 17 Dec: the filters took two screens before the
+   * first candidate). Desktop is unchanged.
+   */
+  compactOnPhone?: boolean;
 }) {
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const phoneHidden = compactOnPhone && !phoneOpen ? "hidden" : "flex";
   // Keystrokes stay local; only the applied filter is debounced (see hook docs).
   const qInput = useDebouncedTextInput(search.q, (q) => setF({ q }));
   const advancedCount = ADVANCED_KEYS.filter((k) => {
@@ -90,11 +99,28 @@ export function CandidatesFiltersPanel({
           onChange={(e) => qInput.onChange(e.target.value)}
           aria-label="Search candidates"
         />
+        {compactOnPhone && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="md:hidden"
+            aria-expanded={phoneOpen}
+            onClick={() => setPhoneOpen((v) => !v)}
+          >
+            {phoneOpen ? "Hide filters" : `Filters${activeFilters.length ? ` (${activeFilters.length})` : ""}`}
+          </Button>
+        )}
+        <div className={`${phoneHidden} flex-col gap-2 md:contents`}>
         <Select
           value={search.position || "all"}
           onValueChange={(v) => setF({ position: v === "all" ? "" : v })}
         >
-          <SelectTrigger className="md:w-48" aria-label="Role">
+          <SelectTrigger
+            className="md:w-64"
+            aria-label="Role"
+            title={positions.find((p) => p.id === search.position)?.title ?? "All roles"}
+          >
             <SelectValue placeholder="All roles" />
           </SelectTrigger>
           <SelectContent>
@@ -225,6 +251,7 @@ export function CandidatesFiltersPanel({
         </Popover>
 
         {/* View is always list — no card/side-by-side toggle */}
+        </div>
       </div>
 
       {/* Result count · active filter chips · saved views */}
@@ -285,7 +312,7 @@ export function CandidatesFiltersPanel({
             Board
           </Button>
         </div>
-        <div className="ml-auto">
+        <div className={compactOnPhone && !phoneOpen ? "ml-auto hidden md:block" : "ml-auto"}>
           <SavedViewsBar
             surface="client_candidates"
             organizationId={orgId ?? undefined}

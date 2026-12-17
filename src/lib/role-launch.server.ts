@@ -98,17 +98,22 @@ export function computeRoleLaunchState({
   });
 
   const hasCampaign = campaigns.length > 0;
+  const qualityDone = Boolean(approvedAt) || isLive;
+  // Past the quality check (or live / closed) the mix was chosen, campaigns or
+  // not: a step never reads "Now" between finished steps.
+  const channelsDone = hasCampaign || qualityDone || isClosed;
   stages.push({
     key: "channels",
     label: "Channel mix selected",
-    state: hasCampaign ? "done" : briefDone ? "active" : "pending",
+    state: channelsDone ? "done" : briefDone ? "active" : "pending",
     at: hasCampaign ? earliest(campaigns.map((c) => c.started_at ?? c.created_at)) : null,
     detail: hasCampaign
       ? `${campaigns.length} channel${campaigns.length === 1 ? "" : "s"} activated for this role.`
-      : "The channel mix is being optimised for this role.",
+      : channelsDone
+        ? "Search channels chosen for this role."
+        : "The channel mix is being optimised for this role.",
   });
 
-  const qualityDone = Boolean(approvedAt) || isLive;
   stages.push({
     key: "quality",
     label: "Strategy quality check",
@@ -150,7 +155,8 @@ export function computeRoleLaunchState({
     key: "first_expected",
     label: "First candidates expected",
     state: deliveredAt ? "done" : overdue ? "attention" : expected ? "active" : "pending",
-    at: expected,
+    // Once delivered, the date shown is the delivery, not a past expectation.
+    at: deliveredAt ?? expected,
     detail: deliveredAt
       ? "Delivered."
       : overdue

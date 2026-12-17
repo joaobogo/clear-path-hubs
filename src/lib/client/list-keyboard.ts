@@ -19,28 +19,54 @@ export function isTypingTarget(el: EventTarget | null): boolean {
   return tag === "input" || tag === "textarea" || tag === "select" || t.isContentEditable === true;
 }
 
-/** Candidate links inside the list, one per candidate, in page order. */
+/** The path a candidate link opens, without query or hash. */
+export function candidatePath(href: string): string {
+  return href.split(/[?#]/)[0];
+}
+
+/**
+ * One target per candidate, in page order. Rows mark their main link with
+ * data-candidate-link, so the row's action buttons ("Give feedback",
+ * "Review") never become extra stops; without marks, links are deduplicated
+ * by the candidate's path, ignoring query and hash.
+ */
 export function candidateLinks(root: ParentNode): HTMLAnchorElement[] {
   const seen = new Set<string>();
   const out: HTMLAnchorElement[] = [];
-  root.querySelectorAll<HTMLAnchorElement>('a[href*="/client/candidates/"]').forEach((a) => {
-    const href = a.getAttribute("href") ?? "";
-    if (/\/client\/candidates\/(reveal)?$/.test(href) || seen.has(href)) return;
+  const marked = root.querySelectorAll<HTMLAnchorElement>("a[data-candidate-link]");
+  const all = marked.length > 0 ? marked : root.querySelectorAll<HTMLAnchorElement>('a[href*="/client/candidates/"]');
+  all.forEach((a) => {
+    const path = candidatePath(a.getAttribute("href") ?? "");
+    if (/\/client\/candidates\/(reveal)?$/.test(path) || seen.has(path)) return;
     if (a.offsetParent === null) return; // hidden copy (phone vs desktop layout)
-    seen.add(href);
+    seen.add(path);
     out.push(a);
   });
   return out;
 }
 
+/** The row a link sits in gets data-kbd-current, so the highlight is visible. */
+function markRow(root: ParentNode, link: HTMLElement) {
+  root.querySelectorAll("[data-kbd-current]").forEach((el) => el.removeAttribute("data-kbd-current"));
+  const row = link.closest("[data-candidate-row]") ?? link.closest("tr, li");
+  row?.setAttribute("data-kbd-current", "");
+}
+
 export function handleListKey(e: KeyboardEvent, root: ParentNode | null): boolean {
   if (!root || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return false;
   const links = candidateLinks(root);
-  const current = links.findIndex((a) => a === document.activeElement);
+  // Focus anywhere inside a row counts as that row, so J from a row's
+  // button moves to the next row, not the next button.
+  const active = document.activeElement as HTMLElement | null;
+  const activeRow = active?.closest?.("[data-candidate-row]") ?? null;
+  const current = links.findIndex(
+    (a) => a === active || (activeRow !== null && a.closest("[data-candidate-row]") === activeRow),
+  );
   const i = nextIndex(e.key, current, links.length);
   if (i == null) return false;
   e.preventDefault();
   links[i].focus();
   links[i].scrollIntoView({ block: "nearest" });
+  markRow(root, links[i]);
   return true;
 }

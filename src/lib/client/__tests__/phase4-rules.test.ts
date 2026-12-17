@@ -111,7 +111,7 @@ describe("Screen 6 · listening strip", () => {
   });
   it("shows at most four, outreach first", () => {
     const n = listeningNumbers({ rows: [], spineRole: { people_contacted: 120, people_replied: 9 } });
-    expect(n.map((x) => x.key)).toEqual(["reached", "replies", "scored", "reviewed"]);
+    expect(n.map((x) => x.key)).toEqual(["reached", "replies", "scored"]);
   });
   it("shows nothing with no sources", () => {
     expect(listeningNumbers({ rows: null, spineRole: {} })).toEqual([]);
@@ -120,6 +120,7 @@ describe("Screen 6 · listening strip", () => {
     expect(topTitle(6, "Senior IP Attorney")).toBe("Your top 6 · Senior IP Attorney");
     expect(topTitle(0, "X")).toBeNull();
     expect(topTitle(3, null)).toBeNull();
+    expect(topTitle(15, "Senior Engineer", 1)).toBe("Your 15 candidates · Senior Engineer");
   });
 });
 

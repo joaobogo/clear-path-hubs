@@ -3,6 +3,7 @@
 // Thin server-function wrapper: helpers live in client-shared.server.ts.
 import { waitingOnYou } from "@/lib/client/waiting-on-you";
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { isQaFixtureTitle } from "@/lib/client/test-record-filter";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -218,6 +219,14 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     z.object({ orgId: z.string().uuid(), positionId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ context, data }) => {
+    // Polled while a role launches: a browser-reused GET reply kept the
+    // launch page on "Drafting your role blueprint…" minutes after the
+    // blueprint was ready. Never store it.
+    try {
+      setResponseHeader("Cache-Control", "no-store");
+    } catch {
+      /* no response to annotate (e.g. called in a test) */
+    }
     await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
     const { data: position, error } = await context.supabase
       .from("positions")

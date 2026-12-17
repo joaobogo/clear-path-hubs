@@ -53,3 +53,40 @@ describe("Screen 3 · one Deep Search Radar sentence per step", () => {
     expect(radarLine(WIZARD_RADAR_LINES, 9)).toBeNull();
   });
 });
+
+import { radarReadLines, salaryLine } from "@/lib/client/intake-v2";
+
+describe("radar read-back lines", () => {
+  const empty = { mustHaves: [], niceToHaves: [], trainable: [] };
+  it("says nothing when nothing was read", () => {
+    expect(radarReadLines(empty)).toEqual([]);
+  });
+  it("lists only what the read filled, in reading order", () => {
+    expect(
+      radarReadLines({
+        ...empty,
+        roleTitle: "Senior Data Engineer",
+        mustHaves: ["Python", "SQL", "dbt", "Airflow", "Snowflake"],
+        niceToHaves: ["Kafka"],
+        salaryMin: 65000,
+        salaryMax: 80000,
+        currency: "EUR",
+        compensationPeriod: "year",
+        workModel: "remote",
+        location: "Portugal or Spain",
+        seniority: "Senior",
+        employmentType: "full_time",
+      }),
+    ).toEqual([
+      "Role: Senior Data Engineer",
+      "Found 5 must-haves",
+      "Found 1 nice-to-have",
+      "Salary band EUR 65k–80k a year",
+      "Remote · Portugal or Spain",
+      "Senior · Full time",
+    ]);
+  });
+  it("needs both ends of a salary", () => {
+    expect(salaryLine({ salaryMin: 65000, currency: "EUR" })).toBe("");
+  });
+});

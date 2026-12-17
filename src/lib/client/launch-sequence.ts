@@ -29,6 +29,7 @@ export const LAUNCH_STEPS = [
 ] as const;
 
 export const LAUNCH_EYEBROW = "DEEP SEARCH RADAR · LAUNCHING YOUR SEARCH";
+export const LIVE_EYEBROW = "DEEP SEARCH RADAR · LIVE";
 export const LOG_MAX_VISIBLE = 11;
 
 /** How far along the blueprint is, in the order the pipeline moves. */
@@ -51,6 +52,12 @@ export type LaunchLogLine = {
   at: string | null;
   /** "00:09" since the role was received; null when `at` is null. */
   elapsed: string | null;
+  /**
+   * What the log's time column shows: the elapsed time while the whole launch
+   * fits in an hour, otherwise the date of every timed line ("27 Jul"), so the
+   * column never mixes "00:00" with "2d 23h". Null when no time was recorded.
+   */
+  stamp: string | null;
   text: string;
   tone: LogTone;
   /** Which progress step this line belongs to (0–5), for replay. */
@@ -181,7 +188,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
   // ── Mission log ──────────────────────────────────────────────────────────
   const created = p.created_at ?? null;
   const company = input.companyName?.trim() || "your company";
-  const raw: Array<Omit<LaunchLogLine, "elapsed">> = [];
+  const raw: Array<Omit<LaunchLogLine, "elapsed" | "stamp">> = [];
   raw.push({ key: "received", at: created, text: "Role received. Deep Search Radar is starting.", tone: "green", step: 0 });
   if (builtWithoutAnalysis) {
     raw.push({ key: "built", at: created, text: "Role blueprint built from the details you entered.", tone: "green", step: 3 });
@@ -257,19 +264,40 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
     })
     .sort((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : a.i - b.i))
     .map(({ l }) => ({ ...l, elapsed: formatElapsed(created, l.at) }));
+  const zoneForStamp = getWorkspaceTimezone();
+  const createdMs = created ? Date.parse(created) : NaN;
+  const longRun = ordered.some((l) => l.at && Number.isFinite(createdMs) && Date.parse(l.at) - createdMs >= 3600_000);
+  const log: LaunchLogLine[] = ordered.map((l) => ({
+    ...l,
+    stamp: !l.at ? null : longRun ? formatShortDayMonth(l.at, "", zoneForStamp) || null : l.elapsed,
+  }));
 
   // ── Headline, action, expected ───────────────────────────────────────────
   const zone = getWorkspaceTimezone();
   const exp = input.launch?.firstCandidatesExpected ?? null;
   const expDay = exp ? `${formatWeekday(exp, "", zone)} ${formatShortDayMonth(exp, "", zone)}`.trim() : "";
-  const expected = exp
+  const firstStage = stage(input.launch, "first_expected");
+  const deliveredFirst = firstStage?.state === "done";
+  const expected = deliveredFirst
+    ? firstStage?.at
+      ? `First candidates delivered ${formatWeekday(firstStage.at, "", zone)} ${formatShortDayMonth(firstStage.at, "", zone)}.`.replace(/\s+/g, " ")
+      : "First candidates delivered."
+    : exp
     ? input.launch?.delayed
       ? `First candidates were expected ${expDay}.`
       : `First candidates expected ${expDay}.`
     : null;
 
+  // A role already live (or closed) is not "deploying": say what is true now.
+  const liveStage = stage(input.launch, "live");
+  const isLive = liveStage?.state === "done" && liveStage.label === "Role live";
+  const isClosed = liveStage?.state === "done" && liveStage.label === "Role closed";
+  const liveDay = isLive && liveStage?.at ? `${formatShortDayMonth(liveStage.at, "", zone)}`.trim() : "";
+
   let headline: string;
   if (failed) headline = "Handed to a TaaSFlow specialist";
+  else if (isClosed) headline = "This search is closed.";
+  else if (isLive) headline = liveDay ? `Deep Search Radar has been running since ${liveDay}.` : "Deep Search Radar is running.";
   else if (qualityDone) headline = "Your agents are deploying.";
   else if (blueprintDone && anyMoving) headline = "Deploying your agents across every channel…";
   else if (blueprintDone && briefStage?.state !== "done") headline = "Your role blueprint is ready.";
@@ -290,12 +318,12 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
 
   return {
     phase: failed ? "failed" : qualityDone ? "done" : "running",
-    eyebrow: LAUNCH_EYEBROW,
+    eyebrow: isLive || isClosed ? LIVE_EYEBROW : LAUNCH_EYEBROW,
     headline,
     roleLine,
     orb: failed ? "attention" : qualityDone ? "done" : "working",
     steps,
-    log: ordered,
+    log,
     nodes,
     done: qualityDone,
     action,

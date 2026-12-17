@@ -4,7 +4,7 @@
  *  - reached / replies: getOutreachSpine for the role (people_contacted,
  *    people_replied), only when a role is selected and the spine has it;
  *  - scored: candidates in the list with a published score;
- *  - reviewed: candidates whose human_review says reviewed.
+ *  - reviewed: candidates whose human_review says reviewed (omitted at 0).
  */
 export const LISTENING_TITLE = "Deep Search Radar is listening";
 export const LISTENING_SENTENCE =
@@ -31,18 +31,31 @@ export function listeningNumbers(input: {
       value: input.rows.filter((r) => typeof r.score === "number").length,
       hint: "Candidates here with a published fit score",
     });
-    out.push({
-      key: "reviewed",
-      label: "Reviewed",
-      value: input.rows.filter((r) => r.human_review?.reviewed === true).length,
-      hint: "Candidates a senior recruiter has reviewed",
-    });
+    // Shown only when the review record has it: "Reviewed 0" beside a list
+    // of shortlisted and hired candidates read as a contradiction (QA 17 Dec),
+    // because not every reviewed candidate carries the flag.
+    const reviewed = input.rows.filter((r) => r.human_review?.reviewed === true).length;
+    if (reviewed > 0) {
+      out.push({
+        key: "reviewed",
+        label: "Reviewed",
+        value: reviewed,
+        hint: "Candidates a senior recruiter has reviewed",
+      });
+    }
   }
   return out.slice(0, 4);
 }
 
 /** "Your top 6 · Senior IP Attorney"; null when no role is selected or nothing is listed. */
-export function topTitle(count: number, roleTitle: string | null | undefined): string | null {
+export function topTitle(
+  count: number,
+  roleTitle: string | null | undefined,
+  notRecommended = 0,
+): string | null {
   if (!roleTitle || count <= 0) return null;
+  // "Your top 15" over a list that includes "Not recommended" candidates is
+  // not a top anything (QA 17 Dec): say what the list is instead.
+  if (notRecommended > 0) return `Your ${count} candidates · ${roleTitle}`;
   return `Your top ${count} · ${roleTitle}`;
 }

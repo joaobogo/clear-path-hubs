@@ -8,24 +8,32 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   Link: ({ children, to }: { children: unknown; to: string }) => createElement("a", { href: to }, children as never),
 }));
 
-import { SectionChips, SectionPanel, SectionsRoot, SECTION_ORDER } from "@/components/client/mission/candidate-sections";
+import {
+  SectionPanel,
+  SectionTabs,
+  SectionsRoot,
+  SECTION_ORDER,
+  TAB_OF_PANEL,
+  tabFromHash,
+} from "@/components/client/mission/candidate-sections";
+import { buildInterviewPlan } from "@/components/client/mission/interview-plan";
 import { neighbours } from "@/components/client/mission/candidate-prev-next";
 
 const FILE = "src/routes/_authenticated/client.candidates.$id.tsx";
 const src = readFileSync(FILE, "utf8");
 const TABS = ["summary", "facts", "score", "evidence", "confirm", "profile", "interview"];
 
-describe("Screen 9 · candidate deep view: today's tabs become sections, nothing removed", () => {
+describe("Screen 9 · candidate deep view: seven tabs grouped into five, nothing removed", () => {
   it("switch off renders today's Tabs; switch on the section stand-ins", () => {
     expect(src).toMatch(/const Root = experienceV2 \? SectionsRoot : Tabs;/);
     expect(src).toMatch(/const Panel = experienceV2 \? SectionPanel : TabsContent;/);
     // Every tab still has its trigger (switch off) and its panel (both).
     for (const t of TABS) {
       expect(src, t).toContain(`<TabsTrigger value="${t}">`);
-      expect(src, t).toMatch(new RegExp(`<Panel value="${t}"`));
+      expect(src, t).toMatch(new RegExp(`<Panel\\s+value="${t}"`));
     }
     expect(src).not.toMatch(/<TabsContent\b/);
-    expect(src).toMatch(/\{experienceV2 \? \(\s*<SectionChips values=\{sectionValues\} \/>\s*\) : \(\s*<div className="relative">/);
+    expect(src).toMatch(/\{experienceV2 \? \(\s*<SectionTabs values=\{sectionValues\} active=\{activeTab\} onSelect=\{setActiveTab\} \/>\s*\) : \(\s*<div className="relative">/);
   });
 
   it("sections show the same set the tabs show, with the same gates", () => {
@@ -35,20 +43,61 @@ describe("Screen 9 · candidate deep view: today's tabs become sections, nothing
     for (const t of TABS) expect(list).toContain(`"${t}"`);
   });
 
-  it("a section is titled, ordered as the spec lists them, and keeps the tab's id", () => {
-    const html = renderToStaticMarkup(
-      createElement(SectionsRoot, { id: "sec-profile" }, [
-        createElement(SectionChips, { key: "c", values: ["facts", "summary", "score"] }),
-        createElement(SectionPanel, { key: "s", value: "score", id: "sec-score", className: "mt-4" }, "SCORE"),
-      ]),
-    );
+  it("five tabs; only the open tab's panels render; Overview by default", () => {
+    const render = (value?: string) =>
+      renderToStaticMarkup(
+        createElement(SectionsRoot, { id: "sec-profile", value }, [
+          createElement(SectionTabs, {
+            key: "t",
+            values: ["summary", "facts", "score", "evidence", "confirm", "profile", "interview"],
+            active: value ?? "summary",
+            onSelect: () => {},
+          }),
+          createElement(SectionPanel, { key: "a", value: "summary" }, "SUMMARY"),
+          createElement(SectionPanel, { key: "s", value: "score", id: "sec-score" }, "SCORE"),
+          createElement(SectionPanel, { key: "c", value: "confirm" }, "CONFIRM"),
+          createElement(SectionPanel, { key: "i", value: "interview" }, "INTERVIEW"),
+        ]),
+      );
+    const html = render();
+    for (const label of ["Overview", "Evidence", "Interview", "Profile", "Pay and availability"]) {
+      expect(html).toContain(`>${label}</button>`);
+    }
+    expect(html.match(/role="tab"/g)?.length).toBe(5);
+    expect(html).toMatch(/aria-selected="true"[^>]*>Overview</);
+    expect(html).toContain("SUMMARY");
     expect(html).toContain('id="sec-score"');
-    expect(html).toContain(">Score</h2>");
-    expect(html).toContain("SCORE");
-    expect(html.indexOf("Video and why")).toBeLessThan(html.indexOf("Pay and availability"));
-    expect(html).toContain('href="#cand-score"');
+    expect(html).not.toContain("INTERVIEW");
+    const iv = render("interview");
+    expect(iv).toContain("INTERVIEW");
+    expect(iv).toContain("CONFIRM");
+    expect(iv).not.toContain("SUMMARY");
+    expect(TAB_OF_PANEL.score).toBe("overview");
     expect(SECTION_ORDER.summary).toBeLessThan(SECTION_ORDER.score);
-    expect(SECTION_ORDER.interview).toBeLessThan(SECTION_ORDER.facts);
+    expect(tabFromHash("#tab-interview")).toBe("interview");
+    expect(tabFromHash("#tab-nope")).toBeNull();
+  });
+
+  it("switch on: each gap appears once, with its question; no 'To check' or 'What holds it back' repeat", () => {
+    expect(src).toMatch(/!experienceV2 && \(\s*<Panel value="confirm"/);
+    expect(src).toMatch(/hideWatch=\{experienceV2\}/);
+    expect(src).toMatch(/experienceV2 \? \(\s*<InterviewPlan/);
+    const q = (id: string, label: string) =>
+      ({ id, requirement_label: label, question: `Q ${id}`, why: "w", followUp: null, group: "g", importance: "preferred", indicators: [] }) as never;
+    const plan = buildInterviewPlan(
+      [
+        { id: "1", label: "Multi-tenant SaaS", status: "partial", sentence: "partly", tone: "warning" },
+        { id: "2", label: null, status: null, sentence: "note", tone: "neutral" },
+      ],
+      [q("a", "multi-tenant saas"), q("b", "Postgres")],
+    );
+    expect(plan.gaps[0].questions.map((x) => (x as { id: string }).id)).toEqual(["a"]);
+    expect(plan.gaps[1].questions).toEqual([]);
+    expect(plan.more.map((x) => (x as { id: string }).id)).toEqual(["b"]);
+  });
+
+  it("no video: the overview is titled 'Why'", () => {
+    expect(src).toMatch(/title: candidate\.intro_video \? "Video and why" : "Why"/);
   });
 
   it("prev / next follow the role page's score order", () => {

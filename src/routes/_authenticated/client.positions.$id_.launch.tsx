@@ -22,6 +22,8 @@ import {
   runDemoLaunch,
 } from "@/lib/client/demo-launch.functions";
 import { toastError } from "@/lib/toast-error";
+import { confirmRoleBlueprint } from "@/lib/client-positions.functions";
+import { ConfirmBlueprintCard, awaitingBlueprintConfirm } from "@/components/client/mission/confirm-blueprint-card";
 
 /**
  * Screen 4+ · Launch sequence (build spec section 9C), for a signed-in client
@@ -45,6 +47,15 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id_/laun
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+
+/** blueprint_status values that mean the analysis is still running. */
+const BLUEPRINT_IN_PROGRESS = new Set([
+  "queued",
+  "not_started",
+  "analyzing_jd",
+  "researching_company",
+  "drafting_blueprint",
+]);
 
 function LaunchPage() {
   const { id } = Route.useParams();
@@ -92,8 +103,17 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
   // still moving. React Query pauses the interval while the tab is hidden.
   const detail = useQuery({
     ...positionDetailQuery(orgId, positionId),
-    refetchInterval: keepPolling ? 4000 : false,
+    // Every 4 s while the blueprint is being built (whatever the rest of the
+    // launch says), and while the launch is still moving; never cached
+    // (getClientPositionDetail sends no-store), so "ready" lands within
+    // seconds and the Confirm blueprint action appears right here.
+    refetchInterval: (q) => {
+      const bs = String((q.state.data as Any)?.position?.blueprint_status ?? "");
+      return BLUEPRINT_IN_PROGRESS.has(bs) || keepPolling ? 4000 : false;
+    },
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
   const data = detail.data as Any;
   const position = data?.position ?? null;
@@ -175,6 +195,17 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
     onError: (e: unknown) => toastError(e, { fallback: "We couldn't load a finished launch." }),
   });
 
+  // The blueprint sign-off, the same call the role page makes.
+  const confirmFn = useServerFn(confirmRoleBlueprint);
+  const confirm = useMutation({
+    mutationFn: () => confirmFn({ data: { orgId, positionId } }),
+    onSuccess: () => {
+      toast.success("Blueprint confirmed. Deep Search Radar is planning your channels.");
+      void detail.refetch();
+    },
+    onError: (e: unknown) => toastError(e, { fallback: "We couldn't record that. Please try again." }),
+  });
+
   if (detail.isError) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -196,9 +227,19 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
       </>
     ) : null;
 
+  const needsConfirm = awaitingBlueprintConfirm(position as Any);
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      {needsConfirm ? (
+        <ConfirmBlueprintCard
+          onConfirm={() => confirm.mutate()}
+          confirming={confirm.isPending}
+          reviewHref="#role-blueprint"
+        />
+      ) : null}
       <LaunchSequence
+        hideAction={needsConfirm}
         key={`${positionId}:${replay ?? ""}`}
         model={model}
         demoReplay={isDemo && replay === "demo"}
@@ -208,12 +249,16 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
       />
       {/* Starts and watches the analysis exactly as the role page does, with
           its retry and edit controls; its step list is hidden (decision 10A). */}
-      <GeneratedBlueprintPanel
-        position={position}
-        audience="client"
-        editTo={{ to: "/client/positions/$id/edit", params: { id: positionId } }}
-        hideStageList
-      />
+      <div id="role-blueprint" className="scroll-mt-24">
+        <GeneratedBlueprintPanel
+          position={position}
+          audience="client"
+          editTo={{ to: "/client/positions/$id/edit", params: { id: positionId } }}
+          onConfirm={() => confirm.mutate()}
+          confirming={confirm.isPending}
+          hideStageList
+        />
+      </div>
     </div>
   );
 }

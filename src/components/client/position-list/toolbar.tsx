@@ -90,11 +90,12 @@ export function StatusTabs({
   counts?: Record<string, number>;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-1 border-b">
+    <div className="mb-3 flex flex-wrap items-center gap-1 border-b" data-status-tabs="true">
       {STATUS_TABS.map((t) => (
         <button
           key={t.key}
           type="button"
+          aria-pressed={status === t.key}
           onClick={() => setSearch({ status: t.key })}
           className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
             status === t.key

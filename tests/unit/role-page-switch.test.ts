@@ -28,7 +28,8 @@ describe("role page: Phase 3 additions only behind the switch", () => {
     expect(radarBranch).toContain("hideStageList");
     // Today's place: skipped only when the radar branch shows it.
     const before = src.slice(uses[1] - 200, uses[1]);
-    expect(before).toMatch(/\{radarOwnsPreparation \? null : \(\s*$/);
+    // Wrapped only to give the confirm card's "Check it first" an anchor.
+    expect(before).toMatch(/\{radarOwnsPreparation \? null : \(\s*<div id="role-blueprint" className="scroll-mt-24">\s*$/);
     expect(src.slice(uses[1], uses[1] + 400)).not.toContain("hideStageList");
   });
 

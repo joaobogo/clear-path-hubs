@@ -16,7 +16,6 @@ import {
   Presentation,
   ScrollText,
   Send,
-  ShieldAlert,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -47,6 +46,7 @@ import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetim
 import { DIRECT_CONTACT_EMAIL, directContactMailto } from "@/config/direct-contact";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { RadarOrb } from "@/components/client/mission/radar-orb";
+import taasflowLogo from "@/assets/brand/logo-on-white.png";
 
 export const Route = createFileRoute("/share/$token")({
   head: () => ({
@@ -100,19 +100,34 @@ function SharePage() {
 }
 
 function ShareGate({ message }: { message: string }) {
+  // Branded: the logo and the Deep Search Radar orb, so a dead link still
+  // reads as TaaSFlow. Bottom padding keeps the cookie banner off the message.
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center p-8 text-center">
-      <ShieldAlert className="h-10 w-10 text-muted-foreground" aria-hidden />
-      <h1 className="mt-4 text-xl font-semibold">Access unavailable</h1>
-      <p className="mt-2 text-muted-foreground">{message}</p>
-      <p className="mt-6 text-xs text-muted-foreground">
-        Ask your TaaSFlow contact for a fresh link, or write to{" "}
-        <a className="underline [overflow-wrap:anywhere]" href={directContactMailto("Shared shortlist link")}>
-          {DIRECT_CONTACT_EMAIL}
-        </a>
-        .
-      </p>
-    </div>
+    <MissionControlScope>
+      <main
+        className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 pb-40 pt-10 text-center"
+        data-share-gate
+      >
+        <img src={taasflowLogo} alt="TaaSFlow" className="h-8 w-auto" width={128} height={32} />
+        <div className="mt-8">
+          <RadarOrb size="L" state="attention" />
+        </div>
+        <p className="mc-eyebrow mt-6">Deep Search Radar</p>
+        <h1 className="mt-1 text-2xl font-semibold" style={{ color: "var(--mc-text)" }}>
+          This shortlist link isn't available
+        </h1>
+        <p className="mt-2" style={{ color: "var(--mc-muted)" }}>
+          {message}
+        </p>
+        <p className="mt-6 text-sm" style={{ color: "var(--mc-muted)" }}>
+          Ask the person who shared it for a fresh link, or write to{" "}
+          <a className="underline [overflow-wrap:anywhere]" href={directContactMailto("Shared shortlist link")}>
+            {DIRECT_CONTACT_EMAIL}
+          </a>
+          .
+        </p>
+      </main>
+    </MissionControlScope>
   );
 }
 

@@ -732,6 +732,24 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     }
 
     const events = (eventsRes as AnyRow).data as AnyRow[] | undefined;
+    // Nothing this week: the latest few client-relevant events of any age, so
+    // the mission control feed shows the workspace's real history (dated)
+    // instead of looking empty. Same whitelist, same organization.
+    let earlierActivity: AnyRow[] = [];
+    if (!events || events.length === 0) {
+      try {
+        const res = await (auditDb as AnyRow)
+          .from("audit_events")
+          .select("id, action, entity_type, created_at")
+          .eq("organization_id", data.orgId)
+          .in("action", [...CLIENT_RELEVANT_ACTIONS])
+          .order("created_at", { ascending: false })
+          .limit(5);
+        earlierActivity = ((res as AnyRow)?.data as AnyRow[]) ?? [];
+      } catch {
+        earlierActivity = [];
+      }
+    }
     const lastEvent = (events as AnyRow[] | undefined)?.[0];
     const last_updated: string | null =
       lastEvent?.created_at ?? activePositionsList[0]?.updated_at ?? null;
@@ -759,6 +777,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       latest_candidates,
       recent_messages,
       recent_activity: (events as AnyRow[]) ?? [],
+      earlier_activity: earlierActivity,
       week_activity: {
         window_start: weekActivity.windowStart,
         window_end: weekActivity.windowEnd,

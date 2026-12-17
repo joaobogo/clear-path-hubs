@@ -49,11 +49,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import {
-  SectionChips,
+  FIRST_PANEL,
   SectionPanel,
+  SectionTabs,
   SectionsRoot,
-  sectionAnchor,
+  tabFromHash,
 } from "@/components/client/mission/candidate-sections";
+import { InterviewPlan } from "@/components/client/mission/interview-plan";
 import { CandidatePrevNext } from "@/components/client/mission/candidate-prev-next";
 
 import { ScoreFreshnessNote } from "@/components/client/score-freshness-note";
@@ -184,7 +186,9 @@ function CandidateDetailPage() {
       "#sec-confirm": "confirm",
     };
     const onHash = () => {
-      const tab = TAB_FOR_HASH[window.location.hash];
+      // Switch on: "#tab-interview" etc. open that tab (shareable, survives reload).
+      const v2Tab = tabFromHash(window.location.hash);
+      const tab = TAB_FOR_HASH[window.location.hash] ?? (v2Tab ? FIRST_PANEL[v2Tab] : undefined);
       if (!tab) return;
       setActiveTab(tab);
       window.requestAnimationFrame(() =>
@@ -198,9 +202,7 @@ function CandidateDetailPage() {
   const openInterviewGuide = () => {
     setActiveTab("interview");
     window.requestAnimationFrame(() =>
-      document
-        .getElementById(experienceV2 ? sectionAnchor("interview") : "sec-profile")
-        ?.scrollIntoView({ block: "start" }),
+      document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
     );
   };
   const undoFn = useServerFn(undoClientDecision);
@@ -453,7 +455,7 @@ function CandidateDetailPage() {
             className="scroll-mt-24"
           >
             {experienceV2 ? (
-              <SectionChips values={sectionValues} />
+              <SectionTabs values={sectionValues} active={activeTab} onSelect={setActiveTab} />
             ) : (
             <div className="relative">
               <TabsList className="flex w-full justify-start overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -475,7 +477,11 @@ function CandidateDetailPage() {
             </div>
             )}
 
-            <Panel value="summary" className="mt-4 space-y-4">
+            <Panel
+              value="summary"
+              className="mt-4 space-y-4"
+              {...(experienceV2 ? { title: candidate.intro_video ? "Video and why" : "Why" } : {})}
+            >
               {/* A short recruiter introduction, when one is attached. Nothing
                   about an unpublished candidate reaches the client. */}
               {assessmentVisible && (
@@ -499,9 +505,16 @@ function CandidateDetailPage() {
                   <FitHero candidate={candidate} />
                   {/* Why they fit, in three evidence-backed lines. */}
                   <TopSignals candidate={candidate} showChecks={false} />
-                  {candidate.stage !== "hired" && candidate.stage !== "not_moving_forward" && (
-                    <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
-                  )}
+                  {candidate.stage !== "hired" &&
+                    candidate.stage !== "not_moving_forward" &&
+                    (experienceV2 ? (
+                      // Switch on: the gaps are listed once, on the Interview tab.
+                      <Button variant="outline" size="sm" onClick={openInterviewGuide}>
+                        Open interview guide →
+                      </Button>
+                    ) : (
+                      <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
+                    ))}
                 </div>
               )}
               {/* Contact: in the summary below 1200px; the right card has it above. */}
@@ -540,7 +553,7 @@ function CandidateDetailPage() {
 
             {assessmentVisible && (
               <Panel value="score" className="mt-4" id="sec-score">
-                <ScoreBreakdown candidate={candidate} hideRequirementRows />
+                <ScoreBreakdown candidate={candidate} hideRequirementRows hideWatch={experienceV2} />
               </Panel>
             )}
 
@@ -550,7 +563,8 @@ function CandidateDetailPage() {
               </Panel>
             )}
 
-            {assessmentVisible && candidate.stage !== "hired" && (
+            {/* Switch on: "To check" is folded into the Interview tab's plan. */}
+            {assessmentVisible && candidate.stage !== "hired" && !experienceV2 && (
               <Panel value="confirm" className="mt-4" id="sec-confirm">
                 <WhatNeedsValidation
                   candidate={candidate}
@@ -588,7 +602,11 @@ function CandidateDetailPage() {
             </Panel>
 
             <Panel value="interview" className="mt-4 space-y-4">
-              <InterviewGuide candidate={candidate} />
+              {experienceV2 ? (
+                <InterviewPlan candidate={assessmentVisible ? candidate : { ...candidate, requirement_rows: [], concerns: [] }} />
+              ) : (
+                <InterviewGuide candidate={candidate} />
+              )}
               <div className="rounded-xl border bg-card p-4">
                 <h2 className="text-sm font-semibold">After the interview</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
