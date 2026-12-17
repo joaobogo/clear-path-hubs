@@ -1,5 +1,6 @@
 // Company profile, notification preferences and timezone.
 // Thin server-function wrapper: helpers live in client-shared.server.ts.
+import { emailOptOutPreferences } from "./client-notification-prefs";
 import { createServerFn } from "@tanstack/react-start";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -214,6 +215,11 @@ export const updateClientNotificationPreferences = createServerFn({ method: "POS
       hire_update: data.hire_update,
       email_enabled: data.email_enabled,
       digest: data.digest,
+      // The columns above are the old ones; email delivery reads the pref_*
+      // columns. Without this, unticking email in first-time setup changed
+      // nothing about which emails arrived. Opting in leaves pref_* alone
+      // (the shipped defaults or the person's own choices stay).
+      ...(data.email_enabled === false ? emailOptOutPreferences() : {}),
     };
     const { data: after, error } = await context.supabase
       .from("client_notification_preferences")

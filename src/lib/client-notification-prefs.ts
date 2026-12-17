@@ -142,3 +142,17 @@ export function normalizePreferences(row: Record<string, unknown> | null | undef
   }
   return base;
 }
+
+/**
+ * What "don't email me" means in the columns email delivery actually reads.
+ * Every event that can be switched off is set to "off". The two service
+ * notices (decision overdue, information needed) can't be, so they are left
+ * as they are; Settings → Notifications explains why.
+ */
+export function emailOptOutPreferences(): Partial<PreferenceRow> {
+  const out: Partial<PreferenceRow> = {};
+  for (const spec of NOTIFICATION_EVENTS) {
+    if (spec.modes.includes("off")) out[spec.key] = "off";
+  }
+  return out;
+}
