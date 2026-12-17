@@ -121,6 +121,9 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     // Phase 4: the candidate page shows its tabs as sections; the list page
     // adds the listening strip, compare tray and J/K; the board adds the
     // intro-video chip; the reveal page is the list when it is off.
+    // Phase 5: the new-role page shows Deep Search Radar beside its field, and
+    // the public intake wraps its preview-only activation look in the scope
+    // (that look never depends on the workspace switch; see intake-v2.ts).
     expect(readers.sort()).toEqual([
       "src/components/client/position-detail/pipeline-board.tsx",
       "src/routes/_authenticated/client.candidates.$id.tsx",
@@ -130,7 +133,9 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/routes/_authenticated/client.positions.$id.tsx",
       "src/routes/_authenticated/client.positions.$id_.edit.tsx",
       "src/routes/_authenticated/client.positions.$id_.launch.tsx",
+      "src/routes/_authenticated/client.positions.new.tsx",
       "src/routes/_authenticated/client.tsx",
+      "src/routes/intake.tsx",
     ]);
   });
 

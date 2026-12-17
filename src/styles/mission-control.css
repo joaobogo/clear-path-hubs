@@ -403,7 +403,8 @@
 .tf-mc .mc-orb[data-size="S"] .o-ring,
 .tf-mc .mc-orb[data-size="S"] .o-caustic { display: none; }
 .tf-mc .mc-orb[data-size="S"] .o-sw { filter: blur(4px); }
-.tf-mc .mc-orb > .mc-orb__label {
+/* The label sits inside the aria-hidden layer wrapper, not directly in the orb. */
+.tf-mc .mc-orb .mc-orb__label {
   position: absolute;
   inset: 0;
   display: grid;
@@ -686,3 +687,17 @@
     transition: none !important;
   }
 }
+
+/* Phase 5 · Screens 1 and 3: step dots beside Deep Search Radar, and the activation landing. */
+.tf-mc .mc-step-dots > li {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mc-border);
+}
+.tf-mc .mc-step-dots > li[data-state="done"] { background: var(--mc-link); }
+.tf-mc .mc-step-dots > li[data-state="current"] { background: var(--mc-blue); width: 22px; }
+.tf-mc .mc-activation {
+  background: radial-gradient(900px 520px at 50% 30%, rgba(47, 123, 255, 0.1), transparent 65%);
+}
+.tf-mc .mc-orb[data-size="XL"] .mc-orb__label { font-size: 20px; letter-spacing: 0.24em; }

@@ -14,6 +14,10 @@ import { useClientOrgSearch } from "@/lib/use-client-org";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { toastError } from "@/lib/toast-error";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { RadarFormLayout, RadarGuide } from "@/components/client/mission/radar-guide";
+import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
+import { NEW_ROLE_RADAR_LINE } from "@/lib/client/intake-v2";
 
 /**
  * In-app role creation. A signed-in workspace never sees the public signup
@@ -78,6 +82,11 @@ function NewRolePage() {
   });
 
   const valid = !!orgId && title.trim().length >= 2;
+  // Client experience switch (Phase 5 · Screen 3): same field, same call.
+  const experienceV2 = useClientExperienceV2();
+  const startRole = () => {
+    if (valid && !create.isPending) create.mutate({ orgId: orgId!, title: title.trim() });
+  };
 
   // A failed workspace read must not look like an empty form that silently
   // refuses to submit: show the shared failure surface with a way out.
@@ -90,6 +99,55 @@ function NewRolePage() {
           onRetry={() => ctxQuery.refetch()}
           retrying={ctxQuery.isFetching}
         />
+      </div>
+    );
+  }
+
+  if (experienceV2) {
+    return (
+      <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
+        <RadarFormLayout guide={<RadarGuide line={NEW_ROLE_RADAR_LINE} step={1} total={0} />}>
+          <section className="mc-card p-5 sm:p-6" aria-labelledby="new-role-heading">
+            <p className="mc-eyebrow">New role</p>
+            <h1 id="new-role-heading" className="mt-1 text-2xl font-semibold" style={{ color: "var(--mc-text)" }}>
+              Start a role with Deep Search Radar
+            </h1>
+            <p className="mt-1 text-sm" style={{ color: "var(--mc-muted)" }}>
+              {orgName
+                ? `Creates a draft in ${orgName}. Nothing goes live until we've reviewed it.`
+                : "Creates a draft in your workspace. Nothing goes live until we've reviewed it."}
+            </p>
+            <div className="mt-5 space-y-2">
+              <Label htmlFor="new-role-title">Role title</Label>
+              <Input
+                id="new-role-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Senior Backend Engineer"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") startRole();
+                }}
+                data-qa-action="client-new-role-title"
+              />
+            </div>
+            <ul className="mt-5 flex flex-wrap gap-2" aria-label="Essential for launch">
+              {ESSENTIALS.map((item) => (
+                <li key={item} className="mc-mini-chip">
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={create.isPending}>
+                Cancel
+              </SecondaryButton>
+              <PrimaryButton disabled={!valid || create.isPending} onClick={startRole} data-qa-action="client-new-role-submit">
+                {create.isPending ? "Creating…" : "Create role"}
+              </PrimaryButton>
+            </div>
+          </section>
+        </RadarFormLayout>
       </div>
     );
   }

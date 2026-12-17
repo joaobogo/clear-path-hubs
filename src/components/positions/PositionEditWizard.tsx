@@ -1,6 +1,8 @@
 // Wizard-style position editor UI, shared by admin and client edit routes.
 // Three steps: Requisition → Candidate profile & gates → Locations.
 // Job-post personalisation lives on the publish flow, not here.
+import { RadarGuide } from "@/components/client/mission/radar-guide";
+import { DEPLOY_LABEL, WIZARD_RADAR_LINES, radarLine } from "@/lib/client/intake-v2";
 import * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -173,6 +175,7 @@ export function PositionEditWizard({
   initialStep,
   mode = "edit",
   submittedTo,
+  radarGuide = false,
 }: {
   initial: PositionEditInitial;
   returnTo: string;
@@ -187,6 +190,12 @@ export function PositionEditWizard({
    * sequence (spec 9C); with the switch off it is unset.
    */
   submittedTo?: string;
+  /**
+   * Client experience switch (Phase 5 · Screen 3): Deep Search Radar beside
+   * the form with one sentence per step, and "Deploy the agents" as the final
+   * button. Presentation only: the same steps, saves and submit run.
+   */
+  radarGuide?: boolean;
 }) {
 
   const navigate = useNavigate();
@@ -635,6 +644,14 @@ export function PositionEditWizard({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
+          {radarGuide && (
+            <RadarGuide
+              line={radarLine(WIZARD_RADAR_LINES, step)}
+              step={step}
+              total={STEPS.length}
+              stepLabel={STEPS[step - 1].label}
+            />
+          )}
           <div aria-label="Progress">
             <Progress value={progress} />
             <ol className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -1714,7 +1731,7 @@ export function PositionEditWizard({
                         : undefined
                     }
                   >
-                    {submitMutation.isPending ? "Submitting…" : "Submit for review"}
+                    {submitMutation.isPending ? "Submitting…" : radarGuide ? DEPLOY_LABEL : "Submit for review"}
                   </Button>
                 )
               )}

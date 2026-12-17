@@ -62,6 +62,7 @@ function Page() {
 
  returnTo={`/client/positions/${initial.id}`}
  submittedTo={experienceV2 ? `/client/positions/${initial.id}/launch` : undefined}
+ radarGuide={experienceV2}
  invalidateKeys={[
   kpiCacheKeys.client.position(initial.id),
   kpiCacheKeys.client.positions(),
