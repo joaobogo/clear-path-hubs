@@ -1,0 +1,424 @@
+/**
+ * Mission control home (build spec v3, Screen 2). Shown at /client only when
+ * the workspace's client experience switch is on.
+ *
+ * Reads only what today's Overview reads (useOverviewData: loadClientOverview,
+ * the roles-needing-details and payment lists, the context) plus
+ * getOutreachSpine for the role cards' reply numbers. Nothing is counted a new
+ * way. Every feature of today's Overview is still here: the banners first,
+ * then the briefing, roles and activity, and everything else in "More".
+ */
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo } from "react";
+import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
+import { InfoRequestsPanel } from "@/components/client/info-requests";
+import { WeeklyUpdateCard } from "@/components/client/weekly-update-card";
+import { PaymentGateBanner } from "@/components/client/payment-gate-banner";
+import { RoleDetailsNeededBanner } from "@/components/client/role-details-needed-banner";
+import { QueryErrorCard } from "@/components/client/query-error";
+import { DegradedPanelsBanner, NotCurrentChip } from "@/components/client/degraded-banner";
+import { VisibilityNote } from "@/components/client/visibility-note";
+import { SlaScorecard } from "@/components/client/sla-scorecard";
+import { HiringHealthLine } from "@/components/client/hiring-health-line";
+import { DecisionQueue } from "@/components/client/decision-queue";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { RoleStatusList } from "@/components/client/overview/role-status-list";
+import { SinceLastVisit } from "@/components/client/overview/activity-panels";
+import { EmptyWelcome } from "@/components/client/overview/section-primitives";
+import { CandidatesReleasedSection } from "@/components/client/overview/candidates-released-section";
+import { formatAction, relTime } from "@/components/client/overview/utils";
+import { useOverviewData } from "@/components/client/overview/use-overview-data";
+import { getOutreachSpine } from "@/lib/outreach.functions";
+import { withQueryTimeout } from "@/lib/client/query-timeout";
+import { buildRadarBriefing } from "@/lib/client/radar-briefing";
+import { roleCardModel, rolesSummary } from "@/lib/client/mission-role-card";
+import { PAYMENTS_ENABLED } from "@/config/commerce";
+import { formatDateTime } from "@/lib/format/datetime";
+import { ActivityFeed, type ActivityItem } from "./activity-feed";
+import { RadarBriefingCard } from "./radar-briefing-card";
+import { MissionRoleCard } from "./role-card";
+import { ButtonLink } from "./buttons";
+import { StatTile } from "./stat-tile";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+/**
+ * Pages that no menu or tab reaches today (found in the Phase 1 inventory).
+ * Listed under "More" so every client page is one click from home.
+ */
+export const MORE_PAGES: ReadonlyArray<{ to: string; label: string; hint: string }> = [
+  { to: "/client/executive", label: "Insights", hint: "How hiring is going across your roles" },
+  { to: "/client/analytics", label: "Analytics", hint: "Conversion from first contact to hire" },
+  { to: "/client/outreach", label: "Outreach rules", hint: "Which channels we use and how often" },
+  { to: "/client/agents", label: "Search agents", hint: "What is searching for each role" },
+  { to: "/client/dashboards", label: "Dashboards", hint: "Your saved views and exports" },
+  { to: "/client/data", label: "Your data", hint: "What we hold for your workspace" },
+];
+
+export function MissionControlHome() {
+  const o = useOverviewData();
+  const {
+    orgId,
+    orgSearch,
+    data,
+    kpis,
+    canSubmit,
+    roles,
+    visibleRoles,
+    queue,
+    selectedRole,
+    readiness,
+    overviewPanel,
+    gate,
+    retryAll,
+    isFetching,
+    isError,
+    refetch,
+  } = o;
+
+  const spineFn = useServerFn(getOutreachSpine);
+  const spineQuery = useQuery({
+    // Same key as the Outreach page, so both read one cached answer.
+    queryKey: ["outreach-spine", orgId],
+    queryFn: () => withQueryTimeout(spineFn({ data: { organization_id: orgId! } })),
+    enabled: !!orgId,
+    retry: false,
+  });
+  const outreachByRole = useMemo(() => {
+    const m = new Map<string, { position_id: string; people_contacted: number; people_replied: number }>();
+    for (const r of spineQuery.data?.roles ?? []) m.set(r.position_id, r);
+    return m;
+  }, [spineQuery.data]);
+
+  const briefing = useMemo(
+    () =>
+      buildRadarBriefing({
+        roles: visibleRoles,
+        queue: queue as Any[],
+        waitingOnYou: kpis ? Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision) : null,
+        activeRoles: selectedRole ? visibleRoles.length : (kpis?.active_positions ?? null),
+        newThisWeek: (data as Any)?.new_this_week ?? null,
+        rolesNeedingDetails: o.rolesNeedingDetails,
+        pendingPaymentRoles: o.pendingRoles,
+        paymentsEnabled: PAYMENTS_ENABLED,
+        workspaceHasRoles: !o.showOnboarding && (o.hasSubmittedRole || (kpis?.active_positions ?? 0) > 0 || (kpis?.delivered ?? 0) > 0),
+      }),
+    [visibleRoles, queue, kpis, selectedRole, data, o.rolesNeedingDetails, o.pendingRoles, o.showOnboarding, o.hasSubmittedRole],
+  );
+
+  const cards = useMemo(
+    () => visibleRoles.slice(0, 6).map((r: Any) => roleCardModel(r, outreachByRole.get(r.position_id) ?? null)),
+    [visibleRoles, outreachByRole],
+  );
+
+  // The latest five things that happened, newest first: the same events the
+  // Overview's "Since your last visit / Recent activity" panel shows.
+  const feed: ActivityItem[] = useMemo(() => {
+    const source: Any[] = o.sinceLastVisit.length ? o.sinceLastVisit : o.activity;
+    return [...source]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 5)
+      .map((e) => ({ id: String(e.id), at: e.created_at, text: formatAction(String(e.action)) }));
+  }, [o.sinceLastVisit, o.activity]);
+
+  const loadingFirst = overviewPanel.loading && !data;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" data-mission-home="true">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Overview</h1>
+        <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={o.refreshAll}
+          disabled={o.refreshingAll}
+          aria-label="Refresh overview"
+          className="mc-btn mc-btn--secondary"
+        >
+          <RefreshCw className={`h-4 w-4 ${o.refreshingAll ? "animate-spin" : ""}`} aria-hidden="true" />
+        </button>
+        {/* Same target as today's Overview header button. */}
+        <ButtonLink variant="secondary" to="/client/candidates" search={{ stage: "delivered" }}>
+          Review candidates
+        </ButtonLink>
+        </div>
+      </header>
+
+      {/* Existing banners first, unchanged in behaviour (spec section 5, 2). */}
+      <DegradedPanelsBanner retrying={readiness.retrying} panels={readiness.signals} />
+
+      {selectedRole && !o.showOnboarding && (
+        <div className="mc-card flex flex-wrap items-center gap-2 px-3 py-2 text-sm" role="status">
+          {o.filterIsStale ? (
+            <>
+              <AlertTriangle className="h-4 w-4 shrink-0 taas-fg-warning" aria-hidden />
+              <span className="flex-1">
+                Filtered to a role that is no longer on this workspace, so everything below is empty
+                for that reason, not because nothing needs you.
+              </span>
+            </>
+          ) : (
+            <span className="flex-1">
+              Showing <b>{o.selectedRoleTitle}</b> only. Everything on this page counts this role alone.
+            </span>
+          )}
+          <button type="button" className="mc-btn mc-btn--secondary" onClick={o.clearRoleFilter}>
+            Show all roles
+          </button>
+        </div>
+      )}
+
+      {overviewPanel.isError && (
+        <QueryErrorCard
+          title={gate.noWorkspace ? "No workspace is attached to this account" : "We couldn't load your overview"}
+          error={overviewPanel.error}
+          onRetry={retryAll}
+          retrying={isFetching || gate.retrying}
+        />
+      )}
+
+      {isError && data && (
+        <div className="flex items-center gap-3 rounded-lg border taas-bd-warning taas-bg-warning-soft px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 taas-fg-warning" aria-hidden />
+          <span className="flex-1">Overview could not be refreshed. Showing the latest confirmed information.</span>
+          <button type="button" onClick={() => refetch()} className="font-medium text-primary hover:underline">
+            Retry
+          </button>
+        </div>
+      )}
+
+      <RoleDetailsNeededBanner roles={o.rolesNeedingDetails} sourcingLive={(kpis?.active_positions ?? 0) > 0} />
+
+      {PAYMENTS_ENABLED && o.pendingRoles.length > 0 && (
+        <div className="space-y-3">
+          {o.pendingRoles.map((r) => (
+            <PaymentGateBanner
+              key={r.positionId}
+              positionId={r.positionId}
+              positionTitle={r.title}
+              paymentStatus={r.paymentStatus}
+            />
+          ))}
+        </div>
+      )}
+
+      <InfoRequestsPanel orgId={orgId} onAnswered={() => refetch()} />
+
+      {o.blockedSummary && (
+        <div
+          className="flex items-center justify-between gap-3 rounded-xl border taas-bd-danger taas-bg-danger-soft px-4 py-3 text-sm font-medium"
+          role="alert"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 taas-fg-danger" aria-hidden="true" />
+            <span>{o.blockedSummary.label}</span>
+          </div>
+          <Link to={o.blockedSummary.href} className="mc-btn mc-btn--secondary">
+            Resolve
+          </Link>
+        </div>
+      )}
+
+      {/* Deep Search Radar briefing. Nothing is claimed before the data is in. */}
+      {loadingFirst ||
+      (!o.showOnboarding && !kpis && !overviewPanel.isError) ||
+      // "Let's start your first search" must not flash for a client whose
+      // role is waiting on details or payment: wait for that evidence, as
+      // today's Overview does (audit #4, M15).
+      (!o.submittedRoleEvidenceIn && visibleRoles.length === 0 && queue.length === 0 && !overviewPanel.isError) ? (
+        <div className="mc-card h-48 animate-pulse" aria-busy="true" aria-label="Loading your overview" />
+      ) : overviewPanel.isError && !data ? null : (
+        <RadarBriefingCard briefing={briefing} canCreateRoles={canSubmit} />
+      )}
+
+      {/* Your roles */}
+      {!o.showOnboarding && (loadingFirst || cards.length > 0) && (
+        <section aria-labelledby="mission-roles-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="mission-roles-heading" className="text-lg font-semibold">
+              Your roles
+            </h2>
+            <span className="flex items-baseline gap-3 text-sm" style={{ color: "var(--mc-muted)" }}>
+              {!loadingFirst ? rolesSummary(cards.length, selectedRole ? null : (kpis?.active_positions ?? null)) : null}
+              <Link to="/client/positions" className="font-medium" style={{ color: "var(--mc-link)" }}>
+                See all roles
+              </Link>
+            </span>
+          </div>
+          {loadingFirst ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="mc-card h-56 animate-pulse" aria-hidden="true" />
+              ))}
+            </div>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {cards.map((m) => (
+                <li key={m.positionId}>
+                  <MissionRoleCard model={m} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!o.showOnboarding && !loadingFirst && (
+        <ActivityFeed items={feed} title="What Deep Search Radar is doing right now" />
+      )}
+
+      {/* Everything else today's Overview offers, restyled, nothing removed. */}
+      <Collapsible className="space-y-6">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="group mc-card flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+          >
+            <span className="text-sm font-semibold">More</span>
+            <span className="flex items-center gap-1 text-xs" style={{ color: "var(--mc-muted)" }}>
+              Decisions, our commitments, role filters, history and other pages
+              <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+            </span>
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-6">
+          {o.showOnboarding ? <EmptyWelcome canSubmit={canSubmit} /> : null}
+
+          {!o.showOnboarding && (
+            <>
+              {/* Today's three workspace numbers, same sources. Org-wide, so
+                  they step aside while a role filter narrows the page. */}
+              {!selectedRole && kpis && (
+                <section aria-label="Workspace numbers" className="grid grid-cols-3 gap-3">
+                  <StatTile label="Open roles" value={kpis.active_positions} />
+                  <StatTile
+                    label="Waiting on you"
+                    value={Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision)}
+                  />
+                  <StatTile label="Hires this year" value={(kpis as Any).hires_ytd ?? 0} />
+                </section>
+              )}
+
+              <DecisionQueue
+                rows={queue}
+                meta={(data as Any)?.decision_queue_meta ?? null}
+                loading={overviewPanel.loading}
+                isError={overviewPanel.isError}
+                onRetry={retryAll}
+                orgId={orgId ?? null}
+                orgSearch={orgSearch ?? null}
+                inReviewByTaasflow={(kpis as Any)?.in_review_by_taasflow ?? 0}
+                limit={3}
+              />
+
+              <HiringHealthLine
+                notCurrent={o.pipelineNotCurrent}
+                notCurrentReason={readiness.reasonFor("Hiring overview")}
+                health={o.health}
+                activitySummary={(data as Any)?.activity_summary}
+                loading={overviewPanel.loading}
+                isError={overviewPanel.isError}
+                onRetry={retryAll}
+                canSubmit={canSubmit}
+                org={orgSearch ?? null}
+              />
+
+              <SlaScorecard orgId={orgId} positionId={selectedRole || undefined} />
+
+              <div className="flex items-center gap-3 pt-2">
+                <span className="mc-eyebrow">Where your roles are</span>
+                {o.pipelineNotCurrent && <NotCurrentChip reason={readiness.reasonFor("Hiring overview")} />}
+                <span className="h-px flex-1" style={{ background: "var(--mc-border)" }} />
+                {(roles.length > 1 || selectedRole) && (
+                  <select
+                    aria-label="Filter by role"
+                    value={selectedRole}
+                    onChange={(e) =>
+                      o.navigate({
+                        search: ((prev: Any) => ({ ...prev, role: e.target.value || undefined })) as never,
+                      })
+                    }
+                    className="mc-input min-h-11 px-2 text-sm"
+                  >
+                    <option value="">All roles ({roles.length})</option>
+                    {roles.map((r: Any) => (
+                      <option key={r.position_id} value={r.position_id}>
+                        {r.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <RoleStatusList
+                roles={visibleRoles}
+                loading={overviewPanel.loading}
+                isError={overviewPanel.isError}
+                filtered={Boolean(selectedRole)}
+              />
+
+              <CandidatesReleasedSection
+                orgSearch={orgSearch ?? null}
+                selectedRole={selectedRole}
+                data={data}
+                isFetching={overviewPanel.loading}
+                isError={overviewPanel.isError}
+                error={overviewPanel.error ?? o.error}
+                refetch={retryAll}
+                latest={o.latest}
+              />
+
+              <section className="grid gap-4 lg:grid-cols-5">
+                <div className="lg:col-span-3">
+                  <SinceLastVisit
+                    events={o.sinceLastVisit}
+                    fallback={o.activity}
+                    lastSeen={o.lastSeen}
+                    loading={overviewPanel.loading}
+                    weekActivity={(data as Any)?.week_activity ?? null}
+                  />
+                </div>
+                <div className="lg:col-span-2">{orgId && <WeeklyUpdateCard orgId={orgId} />}</div>
+              </section>
+            </>
+          )}
+
+          <nav aria-label="More pages" className="mc-card p-4 sm:p-5">
+            <h2 className="text-sm font-semibold">More pages</h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {MORE_PAGES.map((p) => (
+                <li key={p.to}>
+                  <Link
+                    to={p.to as never}
+                    className="flex min-h-11 flex-col justify-center rounded-xl border px-3 py-2"
+                    style={{ borderColor: "var(--mc-border)" }}
+                  >
+                    <span className="text-sm font-medium" style={{ color: "var(--mc-link)" }}>
+                      {p.label}
+                    </span>
+                    <span className="text-xs" style={{ color: "var(--mc-muted)" }}>
+                      {p.hint}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <VisibilityNote />
+
+          {o.dataUpdatedAt ? (
+            <p className="pt-2 text-xs" style={{ color: "var(--mc-muted)" }}>
+              Read {relTime(new Date(o.dataUpdatedAt).toISOString())} ·{" "}
+              {formatDateTime(new Date(o.dataUpdatedAt).toISOString())}
+              {data?.last_updated ? ` · newest activity ${formatDateTime(data.last_updated)}` : ""}
+            </p>
+          ) : null}
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
+  );
+}

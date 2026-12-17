@@ -31,6 +31,8 @@ const ROUTES = join(ROOT, "src/routes/_authenticated");
 const LAYOUT = join(ROUTES, "client.tsx");
 const SECTIONS = join(ROOT, "src/config/workspace-sections.ts");
 const OVERVIEW = join(ROUTES, "client.index.tsx");
+/** Today's Overview since Phase 2 (the route renders it with the switch off). */
+const CURRENT_OVERVIEW = join(ROOT, "src/components/client/overview/current-overview.tsx");
 export const MISSION_HOME = join(ROOT, "src/components/client/mission/mission-control-home.tsx");
 
 const rel = (p: string) => relative(ROOT, p).split(sep).join("/");
@@ -196,11 +198,15 @@ function reachability(home: string) {
  * experience caused; it is listed in the Phase 1 report for John to decide
  * (link them from More, or retire them). The list may only shrink: a new
  * orphan fails below.
+ *
+ * Phase 2 (17 Dec 2026): the mission control home links all three from
+ * "More", so with the switch on no client page is an orphan. With the switch
+ * off they stay as they are, because today's Overview must not change.
  */
 const ORPHANED_TODAY = ["/client/agents", "/client/dashboards", "/client/data"];
 
 describe("client routes stay reachable with the new client experience on", () => {
-  const v1 = reachability(OVERVIEW);
+  const v1 = reachability(existsSync(CURRENT_OVERVIEW) ? CURRENT_OVERVIEW : OVERVIEW);
   const v2 = reachability(existsSync(MISSION_HOME) ? MISSION_HOME : OVERVIEW);
 
   it("finds the client routes", () => {
@@ -218,6 +224,7 @@ describe("client routes stay reachable with the new client experience on", () =>
   });
 
   it("reaches every page from the nav, the home, or a linked page (known orphans aside)", () => {
+    if (existsSync(MISSION_HOME)) expect(v2.unreachable, "switch on: no orphans at all").toEqual([]);
     expect(v2.unreachable.filter((p) => !ORPHANED_TODAY.includes(p))).toEqual([]);
     expect(v1.unreachable.filter((p) => !ORPHANED_TODAY.includes(p))).toEqual([]);
   });

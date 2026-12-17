@@ -102,7 +102,7 @@ describe("client links written by the server and the app resolve to a client rou
 describe("the switch does not touch routing, links or per-user settings", () => {
   const SWITCH = /client_experience_v2|useClientExperienceV2|ClientExperienceContext|experience-flag|tf-mc|MissionControlScope/;
 
-  it("only the client layout reads the switch (Phase 1)", () => {
+  it("only the client layout and the Overview route read the switch", () => {
     const readers = walk(join(ROOT, "src"))
       .filter((f) => SWITCH.test(readFileSync(f, "utf8")))
       .map(rel)
@@ -113,7 +113,13 @@ describe("the switch does not touch routing, links or per-user settings", () => 
           f !== "src/hooks/use-client-experience-v2.ts" &&
           f !== "src/routes/_authenticated/admin.clients.$id.tsx",
       );
-    expect(readers).toEqual(["src/routes/_authenticated/client.tsx"]);
+    // Phase 1: the layout wraps the workspace. Phase 2: /client picks the
+    // home by it. Nothing else may branch on it (shared data, settings and
+    // links must behave the same with it on and off).
+    expect(readers.sort()).toEqual([
+      "src/routes/_authenticated/client.index.tsx",
+      "src/routes/_authenticated/client.tsx",
+    ]);
   });
 
   it.each([
@@ -125,6 +131,8 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     "src/lib/notifications/client-link.ts",
     "src/components/notification-bell.tsx",
     "src/components/client/onboarding-modal.tsx",
+    "src/components/client/overview/use-overview-data.ts",
+    "src/components/client/overview/current-overview.tsx",
   ])("%s has no switch-dependent path", (f) => {
     const p = join(ROOT, f);
     if (!statSync(p, { throwIfNoEntry: false })) return;
