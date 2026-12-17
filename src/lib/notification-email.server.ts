@@ -10,6 +10,7 @@
 //  * When no email provider is configured we record the attempt honestly as
 //    `suppressed / email_not_configured` instead of pretending to send.
 
+import { isAdminPath, resolveClientNotificationLink } from "./notifications/client-link";
 import type { EventType } from "./events";
 import { EmailAPIError } from "@lovable.dev/email-js";
 import { EVENT_PREFERENCE, normalizePreferences } from "./client-notification-prefs";
@@ -182,6 +183,25 @@ export async function emailDecision(
 const APP_ORIGIN =
   process.env.PUBLIC_APP_ORIGIN ?? "https://taasflow.com";
 
+/**
+ * The path a notification email's button opens. A client can't open an /admin
+ * page, so client mail goes through the same mapping the in-app bell uses
+ * (notifications/client-link.ts); otherwise the email and the bell would send
+ * the same reader to different places.
+ */
+export function emailLinkPath(n: {
+  link_path: string | null;
+  audience?: string | null;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  event_type?: string | null;
+}): string | null {
+  if (n.audience === "client" && isAdminPath(n.link_path)) {
+    return resolveClientNotificationLink(n);
+  }
+  return n.link_path;
+}
+
 export function absoluteLink(path: string | null | undefined): string {
   if (!path) return APP_ORIGIN;
   if (/^https?:\/\//.test(path)) return path;
@@ -294,6 +314,8 @@ export async function dispatchEmails(
     body: string | null;
     link_path: string | null;
     audience?: string | null;
+    entity_type?: string | null;
+    entity_id?: string | null;
   }>,
 ): Promise<EmailAttempt[]> {
   const cfg = readEmailConfig();
@@ -357,7 +379,7 @@ export async function dispatchEmails(
               title: n.title,
               body: n.body ?? n.title,
               actionLabel: emailActionLabel(n.event_type),
-              actionUrl: absoluteLink(n.link_path),
+              actionUrl: absoluteLink(emailLinkPath(n)),
               ...(staff ? { footerNote: "Internal notification for TaaSFlow staff." } : {}),
             }),
             staff,
@@ -546,7 +568,9 @@ export async function retryDelivery(admin: Admin, deliveryId: string) {
 
   const { data: n } = await admin
     .from("notifications")
-    .select("id, recipient_user_id, organization_id, event_type, title, body, link_path")
+    .select(
+      "id, recipient_user_id, organization_id, event_type, title, body, link_path, audience, entity_type, entity_id",
+    )
     .eq("id", delivery.notification_id)
     .maybeSingle();
   if (!n) throw new Error("notification_not_found");
