@@ -50,6 +50,7 @@ const FIXED = new Set([
   "Qualified",
   "No verified data yet",
   "See candidates",
+  "Watch the launch",
   // TimelineStep's state words
   "Done",
   "Now",

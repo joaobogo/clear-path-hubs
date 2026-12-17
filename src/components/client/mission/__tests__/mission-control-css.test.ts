@@ -99,7 +99,9 @@ describe("mission-control.css", () => {
     expect(frames.length).toBeGreaterThan(0);
     for (const f of frames) {
       const props = [...f.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
-      for (const p of props) expect(["transform", "opacity"]).toContain(p);
+      // stroke-dashoffset (the launch beams' moving dashes) only repaints an
+      // SVG stroke; like transform and opacity it never moves layout.
+      for (const p of props) expect(["transform", "opacity", "stroke-dashoffset"]).toContain(p);
     }
   });
 

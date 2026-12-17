@@ -114,11 +114,15 @@ describe("the switch does not touch routing, links or per-user settings", () => 
           f !== "src/routes/_authenticated/admin.clients.$id.tsx",
       );
     // Phase 1: the layout wraps the workspace. Phase 2: /client picks the
-    // home by it. Phase 3: the role page adds the radar and search channels. Nothing else may branch on it (shared data, settings and
-    // links must behave the same with it on and off).
+    // home by it. Phase 3: the role page adds the radar and search channels,
+    // a submitted role goes to its launch sequence (edit route), and the
+    // launch page is the role page when it is off. Nothing else may branch
+    // on it (shared data, settings and links must behave the same either way).
     expect(readers.sort()).toEqual([
       "src/routes/_authenticated/client.index.tsx",
       "src/routes/_authenticated/client.positions.$id.tsx",
+      "src/routes/_authenticated/client.positions.$id_.edit.tsx",
+      "src/routes/_authenticated/client.positions.$id_.launch.tsx",
       "src/routes/_authenticated/client.tsx",
     ]);
   });
@@ -149,6 +153,7 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     for (const part of ["<ClientCoordinator", "data-client-workspace", "<ClientOnboardingModal", "<Outlet />", "<SectionTabs"]) {
       expect(workspace, part).toContain(part);
     }
-    expect(layout).toMatch(/<MissionControlScope>\{workspace\}<\/MissionControlScope>/);
+    // Phase 3: the demo workspace label sits beside the tree, never inside it.
+    expect(layout).toMatch(/<MissionControlScope>\s*\{workspace\}\s*(<DemoWorkspaceLabel [^>]*\/>\s*)?<\/MissionControlScope>/);
   });
 });

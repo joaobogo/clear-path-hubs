@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { MissionLaunchModel } from "@/lib/client/mission-launch";
 import { Card } from "./card";
 import { TimelineStep } from "./timeline-step";
@@ -23,8 +24,17 @@ export function MissionLaunchPanel(props: {
         <h2 id="launch-headline" className="mt-1 text-xl font-semibold sm:text-2xl">
           {m.headline}
         </h2>
-        <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
-          {props.roleTitle}
+        <p className="flex flex-wrap items-baseline gap-x-3 text-sm" style={{ color: "var(--mc-muted)" }}>
+          <span>{props.roleTitle}</span>
+          {/* The launch sequence (spec 9C), replayable from the role. */}
+          <Link
+            to="/client/positions/$id/launch"
+            params={{ id: props.positionId }}
+            className="font-medium underline-offset-2 hover:underline"
+            style={{ color: "var(--mc-link)" }}
+          >
+            Watch the launch
+          </Link>
         </p>
       </div>
 

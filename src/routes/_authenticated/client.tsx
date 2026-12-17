@@ -1,3 +1,4 @@
+import { DemoWorkspaceLabel } from "@/components/client/mission/demo-workspace-label";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   makeRouteErrorComponent,
@@ -439,7 +440,10 @@ function ClientLayout() {
   if (!experienceV2) return workspace;
   return (
     <ClientExperienceContext.Provider value={true}>
-      <MissionControlScope>{workspace}</MissionControlScope>
+      <MissionControlScope>
+        {workspace}
+        <DemoWorkspaceLabel orgId={active?.organization_id ?? null} />
+      </MissionControlScope>
     </ClientExperienceContext.Provider>
   );
 }

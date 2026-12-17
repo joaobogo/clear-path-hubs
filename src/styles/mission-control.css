@@ -537,6 +537,81 @@
 @keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 @keyframes mc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
+/* ── Screen 4+ · Launch sequence (spec 9C) ─────────────────────────────── */
+.tf-mc .mc-launch-stage {
+  position: relative;
+  width: calc(100% - 9rem);
+  max-width: 460px;
+  aspect-ratio: 1 / 1;
+  margin: 2.5rem auto;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 50%, #FFFFFF 0%, var(--mc-bg-deep) 70%);
+  border: 1px solid var(--mc-border);
+}
+.tf-mc .mc-launch-stage .mc-radar__sweep { inset: 0; }
+.tf-mc[data-motion="on"] .mc-launch-stage[data-phase="running"] .mc-radar__sweep { animation: mc-spin 3.2s linear infinite; }
+.tf-mc .mc-launch-stage[data-phase="done"] .mc-radar__sweep { opacity: 0.35; }
+.tf-mc .mc-launch-beams { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tf-mc .mc-launch-beam { stroke: var(--mc-border-2); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.tf-mc .mc-launch-beam[data-beam="blue"] { stroke: var(--mc-blue); stroke-width: 2; }
+.tf-mc .mc-launch-beam[data-beam="green"] { stroke: var(--mc-green); stroke-width: 2; }
+.tf-mc[data-motion="on"] .mc-launch-beam[data-beam="blue"],
+.tf-mc[data-motion="on"] .mc-launch-beam[data-beam="green"] { animation: mc-dash 1.2s linear infinite; }
+.tf-mc .mc-launch-orb { position: absolute; inset: 0; display: grid; place-items: center; }
+.tf-mc .mc-launch-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--mc-border);
+  background: var(--mc-panel);
+  box-shadow: var(--mc-shadow);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--mc-faint);
+  white-space: nowrap;
+}
+.tf-mc .mc-launch-stage > .mc-launch-node { position: absolute; transform: translate(-50%, -50%); }
+.tf-mc .mc-launch-node__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--mc-faint); flex: none; }
+.tf-mc .mc-launch-node[data-state="active"] { border-color: var(--mc-green); color: var(--mc-green-ink); }
+.tf-mc .mc-launch-node[data-state="active"] .mc-launch-node__dot { background: var(--mc-green); }
+.tf-mc .mc-launch-node[data-state="preparing"] { border-color: var(--mc-blue); color: var(--mc-link); }
+.tf-mc .mc-launch-node[data-state="preparing"] .mc-launch-node__dot { background: var(--mc-blue); }
+.tf-mc .mc-launch-node[data-state="paused"],
+.tf-mc .mc-launch-node[data-state="attention"] { border-color: var(--mc-amber); color: var(--mc-amber-ink); }
+.tf-mc .mc-launch-node[data-state="paused"] .mc-launch-node__dot,
+.tf-mc .mc-launch-node[data-state="attention"] .mc-launch-node__dot { background: var(--mc-amber); }
+.tf-mc .mc-launch-node[data-state="hidden"] { opacity: 0.45; }
+.tf-mc .mc-launch-legend { display: none; }
+.tf-mc .mc-launch-bar { display: block; height: 4px; border-radius: 999px; background: var(--mc-track); }
+.tf-mc .mc-launch-bar[data-state="done"] { background: var(--mc-green); }
+.tf-mc .mc-launch-bar[data-state="active"] { background: var(--mc-blue); }
+.tf-mc .mc-launch-bar[data-state="attention"] { background: var(--mc-amber); }
+.tf-mc .mc-demo-chip,
+.tf-mc .mc-demo-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--mc-amber);
+  color: var(--mc-amber-ink);
+  background: #FFF8EC;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 640px) {
+  .tf-mc .mc-launch-stage { width: calc(100% - 2rem); margin: 1rem auto; }
+  .tf-mc .mc-launch-stage > .mc-launch-node { display: none; }
+  .tf-mc .mc-launch-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+}
+@media (min-width: 641px) {
+  /* The legend is for phones and screen readers; on wide screens the radar shows it. */
+  .tf-mc .mc-launch-legend { display: flex; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@keyframes mc-dash { to { stroke-dashoffset: -20; } }
+
 /* Reduced motion: a still, glossy sphere and final states everywhere. */
 @media (prefers-reduced-motion: reduce) {
   .tf-mc *, .tf-mc *::before, .tf-mc *::after {

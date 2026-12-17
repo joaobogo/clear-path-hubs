@@ -172,6 +172,7 @@ export function PositionEditWizard({
   audience,
   initialStep,
   mode = "edit",
+  submittedTo,
 }: {
   initial: PositionEditInitial;
   returnTo: string;
@@ -180,6 +181,12 @@ export function PositionEditWizard({
   initialStep?: number;
   /** "create" when the client has just started this role, so the screen is titled "New role". */
   mode?: "create" | "edit";
+  /**
+   * Where to go after "Submit for review" succeeds. Defaults to returnTo.
+   * The client experience switch sends a submitted role to its launch
+   * sequence (spec 9C); with the switch off it is unset.
+   */
+  submittedTo?: string;
 }) {
 
   const navigate = useNavigate();
@@ -554,7 +561,7 @@ export function PositionEditWizard({
     onSuccess: async () => {
       toast.success("Role submitted for review. We'll come back with questions or a shortlist.");
       await Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
-      navigate({ to: returnTo });
+      navigate({ to: submittedTo ?? returnTo });
     },
     onError: (e) => toastError(e, { fallback: "We couldn't submit this role. Nothing was lost." }),
   });

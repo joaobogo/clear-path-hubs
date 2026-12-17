@@ -225,6 +225,7 @@ import { Route as AuthenticatedAdminPositionsIdPublishRouteImport } from './rout
 import { Route as AuthenticatedAdminScoringReviewIndexRouteImport } from './routes/_authenticated/admin.scoring.review.index'
 import { Route as AuthenticatedAdminScoringReviewMatchIdRouteImport } from './routes/_authenticated/admin.scoring.review.$matchId'
 import { Route as AuthenticatedClientPositionsIdEditRouteImport } from './routes/_authenticated/client.positions.$id_.edit'
+import { Route as AuthenticatedClientPositionsIdLaunchRouteImport } from './routes/_authenticated/client.positions.$id_.launch'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -1402,6 +1403,12 @@ const AuthenticatedClientPositionsIdEditRoute =
     path: '/$id/edit',
     getParentRoute: () => AuthenticatedClientPositionsRoute,
   } as any)
+const AuthenticatedClientPositionsIdLaunchRoute =
+  AuthenticatedClientPositionsIdLaunchRouteImport.update({
+    id: '/$id_/launch',
+    path: '/$id/launch',
+    getParentRoute: () => AuthenticatedClientPositionsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1618,6 +1625,7 @@ export interface FileRoutesByFullPath {
   '/admin/positions/$id/publish': typeof AuthenticatedAdminPositionsIdPublishRoute
   '/admin/scoring/review/$matchId': typeof AuthenticatedAdminScoringReviewMatchIdRoute
   '/client/positions/$id/edit': typeof AuthenticatedClientPositionsIdEditRoute
+  '/client/positions/$id/launch': typeof AuthenticatedClientPositionsIdLaunchRoute
   '/admin/scoring/review/': typeof AuthenticatedAdminScoringReviewIndexRoute
 }
 export interface FileRoutesByTo {
@@ -1825,6 +1833,7 @@ export interface FileRoutesByTo {
   '/admin/positions/$id/publish': typeof AuthenticatedAdminPositionsIdPublishRoute
   '/admin/scoring/review/$matchId': typeof AuthenticatedAdminScoringReviewMatchIdRoute
   '/client/positions/$id/edit': typeof AuthenticatedClientPositionsIdEditRoute
+  '/client/positions/$id/launch': typeof AuthenticatedClientPositionsIdLaunchRoute
   '/admin/scoring/review': typeof AuthenticatedAdminScoringReviewIndexRoute
 }
 export interface FileRoutesById {
@@ -2044,6 +2053,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/positions/$id_/publish': typeof AuthenticatedAdminPositionsIdPublishRoute
   '/_authenticated/admin/scoring/review/$matchId': typeof AuthenticatedAdminScoringReviewMatchIdRoute
   '/_authenticated/client/positions/$id_/edit': typeof AuthenticatedClientPositionsIdEditRoute
+  '/_authenticated/client/positions/$id_/launch': typeof AuthenticatedClientPositionsIdLaunchRoute
   '/_authenticated/admin/scoring/review/': typeof AuthenticatedAdminScoringReviewIndexRoute
 }
 export interface FileRouteTypes {
@@ -2263,6 +2273,7 @@ export interface FileRouteTypes {
     | '/admin/positions/$id/publish'
     | '/admin/scoring/review/$matchId'
     | '/client/positions/$id/edit'
+    | '/client/positions/$id/launch'
     | '/admin/scoring/review/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -2470,6 +2481,7 @@ export interface FileRouteTypes {
     | '/admin/positions/$id/publish'
     | '/admin/scoring/review/$matchId'
     | '/client/positions/$id/edit'
+    | '/client/positions/$id/launch'
     | '/admin/scoring/review'
   id:
     | '__root__'
@@ -2688,6 +2700,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/positions/$id_/publish'
     | '/_authenticated/admin/scoring/review/$matchId'
     | '/_authenticated/client/positions/$id_/edit'
+    | '/_authenticated/client/positions/$id_/launch'
     | '/_authenticated/admin/scoring/review/'
   fileRoutesById: FileRoutesById
 }
@@ -4325,6 +4338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientPositionsIdEditRouteImport
       parentRoute: typeof AuthenticatedClientPositionsRoute
     }
+    '/_authenticated/client/positions/$id_/launch': {
+      id: '/_authenticated/client/positions/$id_/launch'
+      path: '/$id/launch'
+      fullPath: '/client/positions/$id/launch'
+      preLoaderRoute: typeof AuthenticatedClientPositionsIdLaunchRouteImport
+      parentRoute: typeof AuthenticatedClientPositionsRoute
+    }
   }
 }
 
@@ -4525,6 +4545,7 @@ interface AuthenticatedClientPositionsRouteChildren {
   AuthenticatedClientPositionsNewRoute: typeof AuthenticatedClientPositionsNewRoute
   AuthenticatedClientPositionsIndexRoute: typeof AuthenticatedClientPositionsIndexRoute
   AuthenticatedClientPositionsIdEditRoute: typeof AuthenticatedClientPositionsIdEditRoute
+  AuthenticatedClientPositionsIdLaunchRoute: typeof AuthenticatedClientPositionsIdLaunchRoute
 }
 
 const AuthenticatedClientPositionsRouteChildren: AuthenticatedClientPositionsRouteChildren =
@@ -4535,6 +4556,8 @@ const AuthenticatedClientPositionsRouteChildren: AuthenticatedClientPositionsRou
       AuthenticatedClientPositionsIndexRoute,
     AuthenticatedClientPositionsIdEditRoute:
       AuthenticatedClientPositionsIdEditRoute,
+    AuthenticatedClientPositionsIdLaunchRoute:
+      AuthenticatedClientPositionsIdLaunchRoute,
   }
 
 const AuthenticatedClientPositionsRouteWithChildren =

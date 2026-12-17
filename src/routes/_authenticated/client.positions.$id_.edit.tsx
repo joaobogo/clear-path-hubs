@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PositionEditWizard } from "@/components/positions/PositionEditWizard";
 import { getPositionForEdit } from "@/lib/position-edit.functions";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id_/edit")({
   validateSearch: (search: Record<string, unknown>): { step?: number; fresh?: boolean } => {
@@ -50,6 +51,8 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id_/edit
 function Page() {
  const initial = Route.useLoaderData();
  const { step, fresh } = Route.useSearch();
+ // Switch on: a submitted role goes to its launch sequence (spec 9C).
+ const experienceV2 = useClientExperienceV2();
  return (
  <PositionEditWizard
  initial={initial}
@@ -58,6 +61,7 @@ function Page() {
  audience="client"
 
  returnTo={`/client/positions/${initial.id}`}
+ submittedTo={experienceV2 ? `/client/positions/${initial.id}/launch` : undefined}
  invalidateKeys={[
   kpiCacheKeys.client.position(initial.id),
   kpiCacheKeys.client.positions(),
