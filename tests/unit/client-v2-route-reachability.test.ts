@@ -199,9 +199,9 @@ function reachability(home: string) {
  * (link them from More, or retire them). The list may only shrink: a new
  * orphan fails below.
  *
- * Phase 2 (17 Dec 2026): the mission control home links all three from
- * "More", so with the switch on no client page is an orphan. With the switch
- * off they stay as they are, because today's Overview must not change.
+ * Phase 2 linked all three from "More"; John's decision 10A (17 Dec 2026)
+ * keeps them hidden until after Phase 4, so the switch-on home leaves exactly
+ * the same three unlinked as today, and no other page.
  */
 const ORPHANED_TODAY = ["/client/agents", "/client/dashboards", "/client/data"];
 
@@ -224,7 +224,7 @@ describe("client routes stay reachable with the new client experience on", () =>
   });
 
   it("reaches every page from the nav, the home, or a linked page (known orphans aside)", () => {
-    if (existsSync(MISSION_HOME)) expect(v2.unreachable, "switch on: no orphans at all").toEqual([]);
+    if (existsSync(MISSION_HOME)) expect([...v2.unreachable].sort(), "switch on: the same three hidden pages").toEqual([...ORPHANED_TODAY].sort());
     expect(v2.unreachable.filter((p) => !ORPHANED_TODAY.includes(p))).toEqual([]);
     expect(v1.unreachable.filter((p) => !ORPHANED_TODAY.includes(p))).toEqual([]);
   });

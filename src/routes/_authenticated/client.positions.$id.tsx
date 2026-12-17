@@ -37,8 +37,10 @@ import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { RadarScan } from "@/components/client/mission/radar-scan";
 import { MissionLaunchPanel } from "@/components/client/mission/launch-panel";
+import { SearchIntensityLine } from "@/components/client/mission/search-intensity-line";
 import { isPreparingOnRolePage, radarScanModel } from "@/lib/client/radar-scan";
 import { missionLaunchModel } from "@/lib/client/mission-launch";
+import { blueprintSummary } from "@/lib/blueprint-summary";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
@@ -192,6 +194,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       summary.delivered,
   );
   const needsClarification = position.status === "needs_clarification";
+  // Switch on and the role still being prepared: the radar owns that space.
+  const radarOwnsPreparation = experienceV2 && isPreparingOnRolePage(position);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -220,15 +224,27 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       />
 
       {/* Switch on only: Deep Search Radar preparing the role, shown exactly
-          while today's preparation panel is (that panel stays below, with
-          its retry and hand-off controls). */}
-      {experienceV2 && isPreparingOnRolePage(position) ? (
-        <RadarScan
-          model={radarScanModel({
-            blueprintStatus: position.blueprint_status as string | null,
-            commitment: (data as AnyRow).commitment ?? null,
-          })}
-        />
+          while today's preparation panel is. Decision 10A: that panel moves
+          under the radar with its step list hidden, keeping its retry, edit
+          and start/poll behaviour; it renders in one place only. */}
+      {experienceV2 && radarOwnsPreparation ? (
+        <>
+          <RadarScan
+            model={radarScanModel({
+              blueprintStatus: position.blueprint_status as string | null,
+              summary: blueprintSummary(position.blueprint_status as string | null, position.blueprint),
+              commitment: (data as AnyRow).commitment ?? null,
+            })}
+          />
+          <GeneratedBlueprintPanel
+            position={position}
+            audience="client"
+            editTo={{ to: "/client/positions/$id/edit", params: { id } }}
+            onConfirm={() => confirmBlueprint.mutate()}
+            confirming={confirmBlueprint.isPending}
+            hideStageList
+          />
+        </>
       ) : null}
 
       <RoleNextStep
@@ -285,6 +301,11 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       ) : null}
 
+      {/* Switch on only: the role's search intensity, read-only (decision 10A). */}
+      {experienceV2 && orgId ? (
+        <SearchIntensityLine orgId={orgId} positionId={id} />
+      ) : null}
+
       <PoolMatchesLine orgId={orgId} positionId={id} orgSearch={orgSearchParam ?? undefined} />
 
       <RoleCandidates
@@ -294,14 +315,17 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         canEdit={canEdit}
       />
 
-      {/* Shown only while the generated brief is waiting on the client. */}
-      <GeneratedBlueprintPanel
-        position={position}
-        audience="client"
-        editTo={{ to: "/client/positions/$id/edit", params: { id } }}
-        onConfirm={() => confirmBlueprint.mutate()}
-        confirming={confirmBlueprint.isPending}
-      />
+      {/* Shown only while the generated brief is waiting on the client.
+          With the switch on and the radar showing, it sits under the radar. */}
+      {radarOwnsPreparation ? null : (
+        <GeneratedBlueprintPanel
+          position={position}
+          audience="client"
+          editTo={{ to: "/client/positions/$id/edit", params: { id } }}
+          onConfirm={() => confirmBlueprint.mutate()}
+          confirming={confirmBlueprint.isPending}
+        />
+      )}
 
       {/* Reference material, one click away: the brief and the score spread. */}
       <details

@@ -82,4 +82,10 @@ describe("mission role card (spec section 5 · role-card)", () => {
     expect(rolesSummary(6, 9)).toBe("6 of 9 open roles");
     expect(rolesSummary(1, null)).toBe("1 open role");
   });
+  it("top fit (decision 10A): best score from bestScoreByRole, unicorn at 95 or more", () => {
+    expect(roleCardModel(base).topFit).toBeNull();
+    expect(roleCardModel(base, null, { score: 88.6 }).topFit).toEqual({ score: 89, unicorn: false });
+    expect(roleCardModel(base, null, { score: 95 }).topFit).toEqual({ score: 95, unicorn: true });
+    expect(roleCardModel(base, null, { score: 94.4 }).topFit).toEqual({ score: 94, unicorn: false });
+  });
 });

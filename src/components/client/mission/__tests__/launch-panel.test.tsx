@@ -112,6 +112,13 @@ describe("Screen 5 · role setup and search channels (spec section 7)", () => {
     expect(render({ ...launch, delayed: true }, { positionStatus: "active", hasCandidates: false })).toContain("mc-card--attention");
   });
 
+  it("delayed (decision 10A): a 'Message us' link to the conversations, and no other promise", () => {
+    const late = render({ ...launch, delayed: true }, { positionStatus: "active", hasCandidates: false });
+    expect(late).toContain("Message us");
+    expect(late).toContain('href="/client/conversations"');
+    expect(render(launch, { positionStatus: "active", hasCandidates: false })).not.toContain("Message us");
+  });
+
   it("orb: working when live, attention when paused, idle when closed", () => {
     expect(missionLaunchModel(launch, { positionStatus: "active", hasCandidates: false }).orb).toBe("working");
     expect(missionLaunchModel(launch, { positionStatus: "paused", hasCandidates: false }).orb).toBe("attention");

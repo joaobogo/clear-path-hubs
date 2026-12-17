@@ -45,6 +45,12 @@ export interface GeneratedBlueprintPanelProps {
   editTo?: { to: string; params: Record<string, string> };
   onConfirm?: () => void;
   confirming?: boolean;
+  /**
+   * Presentational only (decision 10A): with the client experience switch on,
+   * Deep Search Radar above already shows the steps, so the step bar and list
+   * here are hidden. Starting, polling and retrying are unchanged.
+   */
+  hideStageList?: boolean;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -110,6 +116,7 @@ export function GeneratedBlueprintPanel({
   editTo,
   onConfirm,
   confirming,
+  hideStageList = false,
 }: GeneratedBlueprintPanelProps) {
   const router = useRouter();
   const retry = useServerFn(retryBlueprintAnalysis);
@@ -248,6 +255,8 @@ export function GeneratedBlueprintPanel({
 
       {!ready && (
         <div className="space-y-3 p-4">
+          {hideStageList ? null : (
+          <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               {failed
@@ -295,6 +304,8 @@ export function GeneratedBlueprintPanel({
               );
             })}
           </ol>
+          </>
+          )}
           {!failed && audience === "client" && (
             <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
               <p>You do not need to keep this page open. TaaSFlow will email you when the role brief is ready.</p>

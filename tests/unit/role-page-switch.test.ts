@@ -11,11 +11,25 @@ const FILE = "src/routes/_authenticated/client.positions.$id.tsx";
 const src = readFileSync(FILE, "utf8");
 
 describe("role page: Phase 3 additions only behind the switch", () => {
-  it.each(["RadarScan", "MissionLaunchPanel"])("<%s> renders only when the switch is on", (name) => {
+  it.each(["RadarScan", "MissionLaunchPanel", "SearchIntensityLine"])("<%s> renders only when the switch is on", (name) => {
     const uses = [...src.matchAll(new RegExp(`<${name}\\b`, "g"))];
     expect(uses.length).toBe(1);
     const before = src.slice(Math.max(0, uses[0].index! - 400), uses[0].index!);
-    expect(before).toMatch(/\{experienceV2 && [^{}]*\? \(\s*$/);
+    expect(before).toMatch(/\{experienceV2 && [^{}]*\? \(\s*(<>\s*)?$/);
+  });
+
+  it("the preparation panel renders in exactly one place (decision 10A)", () => {
+    expect(src).toMatch(/const radarOwnsPreparation = experienceV2 && isPreparingOnRolePage\(position\);/);
+    const uses = [...src.matchAll(/<GeneratedBlueprintPanel\b/g)].map((m) => m.index!);
+    expect(uses.length).toBe(2);
+    // Under the radar: inside the switch-on branch, with the step list hidden.
+    const radarBranch = src.slice(src.indexOf("{experienceV2 && radarOwnsPreparation ? ("), uses[0] + 400);
+    expect(radarBranch).toContain("<RadarScan");
+    expect(radarBranch).toContain("hideStageList");
+    // Today's place: skipped only when the radar branch shows it.
+    const before = src.slice(uses[1] - 200, uses[1]);
+    expect(before).toMatch(/\{radarOwnsPreparation \? null : \(\s*$/);
+    expect(src.slice(uses[1], uses[1] + 400)).not.toContain("hideStageList");
   });
 
   it("today's sections are all still there, in today's order", () => {
@@ -27,7 +41,7 @@ describe("role page: Phase 3 additions only behind the switch", () => {
       'aria-label="Role numbers"',
       "<PoolMatchesLine",
       "<RoleCandidates",
-      "<GeneratedBlueprintPanel",
+      "{radarOwnsPreparation ? null : (",
       'id="role-details"',
       "<RoleMessagesPanel",
     ];

@@ -53,9 +53,6 @@ export const MORE_PAGES: ReadonlyArray<{ to: string; label: string; hint: string
   { to: "/client/executive", label: "Insights", hint: "How hiring is going across your roles" },
   { to: "/client/analytics", label: "Analytics", hint: "Conversion from first contact to hire" },
   { to: "/client/outreach", label: "Outreach rules", hint: "Which channels we use and how often" },
-  { to: "/client/agents", label: "Search agents", hint: "What is searching for each role" },
-  { to: "/client/dashboards", label: "Dashboards", hint: "Your saved views and exports" },
-  { to: "/client/data", label: "Your data", hint: "What we hold for your workspace" },
 ];
 
 export function MissionControlHome() {
@@ -77,6 +74,7 @@ export function MissionControlHome() {
     isFetching,
     isError,
     refetch,
+    bestByRole,
   } = o;
 
   const spineFn = useServerFn(getOutreachSpine);
@@ -110,8 +108,13 @@ export function MissionControlHome() {
   );
 
   const cards = useMemo(
-    () => visibleRoles.slice(0, 6).map((r: Any) => roleCardModel(r, outreachByRole.get(r.position_id) ?? null)),
-    [visibleRoles, outreachByRole],
+    () =>
+      visibleRoles
+        .slice(0, 6)
+        .map((r: Any) =>
+          roleCardModel(r, outreachByRole.get(r.position_id) ?? null, bestByRole.get(r.position_id) ?? null),
+        ),
+    [visibleRoles, outreachByRole, bestByRole],
   );
 
   // The latest five things that happened, newest first: the same events the

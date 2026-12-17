@@ -67,10 +67,22 @@ export function MissionLaunchPanel(props: {
             </p>
           ) : null}
         </div>
-        {m.seeCandidates ? (
-          <ButtonLink variant="primary" to="/client/candidates" search={{ position: props.positionId }}>
-            See candidates
-          </ButtonLink>
+        {m.delayed || m.seeCandidates ? (
+          <div className="flex flex-wrap gap-2">
+            {/* Decision 10A: a late first shortlist says when it was expected and
+                offers the same way to reach us as the role's Messages panel.
+                Nothing else is promised. */}
+            {m.delayed ? (
+              <ButtonLink variant="secondary" to="/client/conversations">
+                Message us
+              </ButtonLink>
+            ) : null}
+            {m.seeCandidates ? (
+              <ButtonLink variant="primary" to="/client/candidates" search={{ position: props.positionId }}>
+                See candidates
+              </ButtonLink>
+            ) : null}
+          </div>
         ) : null}
       </Card>
     </section>

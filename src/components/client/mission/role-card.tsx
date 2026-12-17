@@ -2,6 +2,7 @@ import { Card } from "./card";
 import { StatusPill } from "./status-pill";
 import { StageBar } from "./stage-bar";
 import { ButtonLink } from "./buttons";
+import { UnicornMarker } from "@/components/unicorn-marker";
 import type { RoleCardModel } from "@/lib/client/mission-role-card";
 
 /**
@@ -32,6 +33,16 @@ export function MissionRoleCard({ model }: { model: RoleCardModel }) {
           <span className="text-sm" style={{ color: "var(--mc-text-2)" }}>
             {model.big.label}
           </span>
+        </p>
+      ) : null}
+      {model.topFit ? (
+        <p
+          className="text-sm font-medium"
+          style={{ color: "var(--mc-text-2)" }}
+          title="The highest fit score among candidates still in play for this role"
+        >
+          Top fit <span className="mc-num">{model.topFit.score}</span>
+          <UnicornMarker unicorn={model.topFit.unicorn} />
         </p>
       ) : null}
       {model.sentence ? (

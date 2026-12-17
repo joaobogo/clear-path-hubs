@@ -10,6 +10,8 @@
  *    people_contacted), only when it has loaded.
  * Nothing is counted a new way; a missing value hides the element.
  */
+// Same threshold as UnicornMarker (score-counts isUnicornScore).
+import { UNICORN_SCORE } from "@/lib/scoring/bands";
 import { formatShortDayMonth, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
 
 export type CardRole = {
@@ -47,11 +49,17 @@ export type RoleCardModel = {
     search?: Record<string, unknown>;
   };
   emphasis: "needs-you" | "attention" | "default";
+  /** Best published score among candidates still in play (bestScoreByRole). */
+  topFit: { score: number; unicorn: boolean } | null;
 };
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-export function roleCardModel(role: CardRole, outreach?: CardOutreach | null): RoleCardModel {
+export function roleCardModel(
+  role: CardRole,
+  outreach?: CardOutreach | null,
+  best?: { score: number } | null,
+): RoleCardModel {
   const waiting = n(role.waiting_on_you);
   const atRisk = !!role.at_risk;
 
@@ -116,6 +124,12 @@ export function roleCardModel(role: CardRole, outreach?: CardOutreach | null): R
     sentence,
     button,
     emphasis: waiting > 0 ? "needs-you" : atRisk ? "attention" : "default",
+    // Decision 10A: "Top fit 96" from bestScoreByRole, unicorn at 95 or more.
+    topFit:
+      best && typeof best.score === "number" && Number.isFinite(best.score)
+        ? // The badge follows the number shown, so "Top fit 95" always has it.
+          { score: Math.round(best.score), unicorn: Math.round(best.score) >= UNICORN_SCORE }
+        : null,
   };
 }
 

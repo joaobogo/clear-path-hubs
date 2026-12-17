@@ -63,15 +63,8 @@ export const Route = createFileRoute("/api/public/blueprint-status/$intakeId")({
             const { analysisDecision } = await import("@/lib/blueprint-trigger");
             const decision = analysisDecision(pos);
             analysisShouldStart = decision.shouldStart && decision.state !== "failed";
-            const bp = (pos.blueprint ?? {}) as Record<string, unknown>;
-            if (blueprintStatus === "ready") {
-              const conf = (bp.confidence ?? {}) as Record<string, unknown>;
-              summary = {
-                mustHaves: Array.isArray(bp.must_have_skills) ? bp.must_have_skills.length : 0,
-                screeningQuestions: Array.isArray(bp.screening_questions) ? bp.screening_questions.length : 0,
-                confidence: Number(conf.overall) || 0,
-              };
-            }
+            const { blueprintSummary } = await import("@/lib/blueprint-summary");
+            summary = blueprintSummary(blueprintStatus, pos.blueprint);
 
             const { data: row } = await admin
               .from("position_commitments")
