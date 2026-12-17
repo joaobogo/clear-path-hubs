@@ -1,0 +1,126 @@
+/**
+ * What one role card on the mission control home shows (build spec v3,
+ * section 5, "Data"). Pure, so the rules can be tested per state.
+ *
+ * Every value is read straight from an existing resolver:
+ *  - loadClientOverview().whats_next[i]  (title, waiting_on_you, at_risk,
+ *    client_status, stage_index/stage_count from computeRoleProgress,
+ *    stage_caption/stage_hint, promised_shortlist_by)
+ *  - getOutreachSpine().roles[j] for the same position (people_replied,
+ *    people_contacted), only when it has loaded.
+ * Nothing is counted a new way; a missing value hides the element.
+ */
+import { formatShortDayMonth, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
+
+export type CardRole = {
+  position_id: string;
+  title: string;
+  waiting_on_you?: number | null;
+  at_risk?: boolean | null;
+  risk_reason?: string | null;
+  client_status?: { key?: string; label: string } | null;
+  stage_index?: number | null;
+  stage_count?: number | null;
+  stage_inactive?: boolean | null;
+  stage_caption?: string | null;
+  stage_hint?: string | null;
+  promised_shortlist_by?: string | null;
+};
+
+export type CardOutreach = {
+  position_id: string;
+  people_contacted: number;
+  people_replied: number;
+};
+
+export type RoleCardModel = {
+  positionId: string;
+  title: string;
+  pill: { tone: "green" | "amber" | "neutral"; text: string } | null;
+  stage: { index: number; count: number; inactive: boolean; tone: "green" | "cyan" | "amber" } | null;
+  big: { value: number; label: string } | null;
+  sentence: string | null;
+  button: {
+    label: "Review candidates" | "Open role";
+    to: string;
+    params?: Record<string, string>;
+    search?: Record<string, unknown>;
+  };
+  emphasis: "needs-you" | "attention" | "default";
+};
+
+const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+export function roleCardModel(role: CardRole, outreach?: CardOutreach | null): RoleCardModel {
+  const waiting = n(role.waiting_on_you);
+  const atRisk = !!role.at_risk;
+
+  const pill: RoleCardModel["pill"] =
+    waiting > 0
+      ? { tone: "green", text: `${waiting} waiting on you` }
+      : atRisk
+        ? { tone: "amber", text: "Needs attention" }
+        : role.client_status?.label
+          ? { tone: "neutral", text: role.client_status.label }
+          : null;
+
+  const stage: RoleCardModel["stage"] =
+    typeof role.stage_index === "number" && typeof role.stage_count === "number" && role.stage_count > 0
+      ? {
+          index: role.stage_index,
+          count: role.stage_count,
+          inactive: !!role.stage_inactive,
+          tone: atRisk ? "amber" : waiting > 0 ? "green" : "cyan",
+        }
+      : null;
+
+  let big: RoleCardModel["big"] = null;
+  if (waiting > 0) {
+    big = { value: waiting, label: waiting === 1 ? "candidate ready for your review" : "candidates ready for your review" };
+  } else if (outreach && outreach.position_id === role.position_id) {
+    if (outreach.people_replied > 0) {
+      big = {
+        value: outreach.people_replied,
+        label: `${outreach.people_replied === 1 ? "reply" : "replies"} from ${outreach.people_contacted} ${
+          outreach.people_contacted === 1 ? "person" : "people"
+        } contacted`,
+      };
+    } else if (outreach.people_contacted > 0) {
+      big = {
+        value: outreach.people_contacted,
+        label: outreach.people_contacted === 1 ? "person contacted" : "people contacted",
+      };
+    }
+  }
+
+  const base = (role.stage_caption || role.stage_hint || "").trim();
+  // "Mon 21 Dec" in the workspace's time zone (spec 4.6).
+  const zone = getWorkspaceTimezone();
+  const promised = role.promised_shortlist_by
+    ? `${formatWeekday(role.promised_shortlist_by, "", zone)} ${formatShortDayMonth(role.promised_shortlist_by, "", zone)}`.trim()
+    : "";
+  const parts = [base ? base.replace(/[.\s]+$/, "") + "." : "", promised ? `Shortlist promised by ${promised}.` : ""].filter(Boolean);
+  const sentence = parts.length ? parts.join(" ") : null;
+
+  const button: RoleCardModel["button"] =
+    waiting > 0
+      ? { label: "Review candidates", to: "/client/candidates", search: { position: role.position_id } }
+      : { label: "Open role", to: "/client/positions/$id", params: { id: role.position_id } };
+
+  return {
+    positionId: role.position_id,
+    title: role.title,
+    pill,
+    stage,
+    big,
+    sentence,
+    button,
+    emphasis: waiting > 0 ? "needs-you" : atRisk ? "attention" : "default",
+  };
+}
+
+/** "6 of 9 roles shown" style summary for the section header. */
+export function rolesSummary(shown: number, total: number | null | undefined): string {
+  if (total != null && total > shown) return `${shown} of ${total} open roles`;
+  return `${shown} open ${shown === 1 ? "role" : "roles"}`;
+}
