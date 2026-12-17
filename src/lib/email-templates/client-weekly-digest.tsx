@@ -22,7 +22,16 @@ export interface DigestRoleLine {
   nextStep: string
 }
 
+/** Phase 7 · set only for workspaces with the client experience switch on. */
+export interface DigestRadar {
+  headline: string
+  subject: string
+  buttonLabel: string
+  buttonUrl: string
+}
+
 interface Props {
+  radar?: DigestRadar
   summary?: DigestSummary
   contactName?: string
   companyName?: string
@@ -45,16 +54,30 @@ const ClientWeeklyDigest = ({
   weekEnding,
   roles = [],
   dashboardUrl,
+  radar,
 }: Props) => (
   <Shell
-    preview={`Your week in hiring${companyName ? ` at ${companyName}` : ''}`}
-    heading="Your week in hiring"
+    preview={radar ? radar.headline : `Your week in hiring${companyName ? ` at ${companyName}` : ''}`}
+    heading={radar ? 'Deep Search Radar · your week' : 'Your week in hiring'}
   >
     <Text style={text}>{contactName ? `Hi ${contactName},` : 'Hi,'}</Text>
-    <Text style={text}>
-      Here is where every live role stands{weekEnding ? ` as of ${weekEnding}` : ''}. Only facts
-      from your workspace — nothing estimated.
-    </Text>
+    {radar ? (
+      <>
+        <Text style={{ ...text, color: palette.ink, fontWeight: 600, fontSize: '17px' }}>{radar.headline}</Text>
+        <Text style={text}>
+          Here is where every live role stands{weekEnding ? ` as of ${weekEnding}` : ''}. Only facts
+          from your workspace — nothing estimated.
+        </Text>
+        <Button style={button} href={radar.buttonUrl}>
+          {radar.buttonLabel}
+        </Button>
+      </>
+    ) : (
+      <Text style={text}>
+        Here is where every live role stands{weekEnding ? ` as of ${weekEnding}` : ''}. Only facts
+        from your workspace — nothing estimated.
+      </Text>
+    )}
 
     {summary && (
       <div style={{ ...cell, borderTop: 'none' }}>
@@ -130,7 +153,8 @@ const ClientWeeklyDigest = ({
       ))
     )}
 
-    {dashboardUrl && (
+    {/* Radar voice has one button, at the top; today's digest keeps its own. */}
+    {dashboardUrl && !radar && (
       <Button style={button} href={dashboardUrl}>
         Open your dashboard
       </Button>
@@ -146,7 +170,9 @@ const ClientWeeklyDigest = ({
 export const template = {
   component: ClientWeeklyDigest,
   subject: (data: Record<string, any>) =>
-    `Your week in hiring${data?.companyName ? ` — ${data.companyName}` : ''}`,
+    typeof data?.radar?.subject === 'string'
+      ? data.radar.subject
+      : `Your week in hiring${data?.companyName ? ` — ${data.companyName}` : ''}`,
   displayName: 'Client weekly digest',
   previewData: {
     summary: {

@@ -2,6 +2,7 @@ import { sendTemplateEmail } from "@/lib/email-templates/send-email";
 import type { DigestRoleLine, DigestSummary } from "@/lib/email-templates/client-weekly-digest";
 import { buildWeeklyUpdate } from "@/lib/client-weekly-update.server";
 import { formatWaitingSince, formatWindow } from "@/lib/client-weekly-update";
+import { digestRadar, orgUsesRadarVoice } from "@/lib/client/radar-email";
 
 /**
  * Weekly client digest — one email per recipient, per organisation, per week.
@@ -137,6 +138,12 @@ export async function runWeeklyDigest(options: { dryRun?: boolean } = {}): Promi
       });
     }
 
+    // Client experience switch on: the same digest, to the same people, with a
+    // Deep Search Radar headline and one button into the scoring reveal.
+    const radar = (await orgUsesRadarVoice(supabaseAdmin, orgId))
+      ? digestRadar(roles, orgId, Date.parse(weekAgo))
+      : null;
+
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
       .select("auth_user_id, full_name, email")
@@ -158,6 +165,16 @@ export async function runWeeklyDigest(options: { dryRun?: boolean } = {}): Promi
             weekEnding,
             roles,
             dashboardUrl: `${SITE_URL}/client`,
+            ...(radar
+              ? {
+                  radar: {
+                    headline: radar.headline,
+                    subject: radar.subject,
+                    buttonLabel: radar.buttonLabel,
+                    buttonUrl: `${SITE_URL}${radar.buttonPath}`,
+                  },
+                }
+              : {}),
           },
           idempotencyKey: `weekly-digest-${orgId}-${prof.auth_user_id}-${weekAgo.slice(0, 10)}`,
         });

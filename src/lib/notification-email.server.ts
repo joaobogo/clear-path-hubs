@@ -19,6 +19,12 @@ import {
   normalizeCandidatePrefs,
 } from "./candidate/notification-prefs";
 import { isSuppressed } from "./notification-suppression.server";
+import {
+  RADAR_EMAIL_EVENTS,
+  RADAR_EMAIL_EYEBROW,
+  orgUsesRadarVoice,
+  radarNotificationEmail,
+} from "./client/radar-email";
 import { DIRECT_CONTACTS, DIRECT_CONTACT_EMAIL, directContactMailto } from "@/config/direct-contact";
 
 /**
@@ -231,6 +237,8 @@ export function renderEmail(args: {
   context?: string | null;
   /** Overrides the default "reply to this email" line. */
   footerNote?: string | null;
+  /** Header subline under the wordmark; defaults to "Hiring intelligence". */
+  eyebrow?: string | null;
 }): string {
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -252,7 +260,7 @@ export function renderEmail(args: {
 <div style="max-width:560px;margin:0 auto;padding:24px 0 32px">
   <div style="background:${navy};padding:22px 28px;border-radius:12px 12px 0 0">
     <p style="color:#ffffff;font-size:17px;font-weight:700;letter-spacing:-0.01em;margin:0">TaaSFlow</p>
-    <p style="color:#b9c6e0;font-size:12px;margin:4px 0 0">Hiring intelligence</p>
+    <p style="color:#b9c6e0;font-size:12px;margin:4px 0 0">${esc(args.eyebrow ?? "Hiring intelligence")}</p>
   </div>
   <div style="border:1px solid ${border};border-top:none;border-radius:0 0 12px 12px;padding:28px">
     <h1 style="font-size:21px;font-weight:700;color:${ink};margin:0 0 14px;line-height:1.3">${esc(args.title)}</h1>
@@ -320,6 +328,8 @@ export async function dispatchEmails(
 ): Promise<EmailAttempt[]> {
   const cfg = readEmailConfig();
   const results: EmailAttempt[] = [];
+  // One switch read per workspace per dispatch (Phase 7 · Radar emails).
+  const radarCache = new Map<string, boolean>();
 
   for (const n of notifications) {
     const decision = await emailDecision(admin, {
@@ -372,16 +382,33 @@ export async function dispatchEmails(
       } else {
         try {
           const staff = n.audience === "admin";
+          // Client experience switch on: a new-candidate email is reworded in
+          // the Deep Search Radar voice with one button into the scoring
+          // reveal. Same recipient, same moment, same delivery record.
+          const radar =
+            !staff && n.audience === "client" && RADAR_EMAIL_EVENTS.has(n.event_type) &&
+            (await orgUsesRadarVoice(admin, n.organization_id, radarCache))
+              ? radarNotificationEmail({ ...n, nowMs: Date.now() })
+              : null;
           const res = await sendWithRetries({
             to: address,
-            subject: n.title,
-            html: renderEmail({
-              title: n.title,
-              body: n.body ?? n.title,
-              actionLabel: emailActionLabel(n.event_type),
-              actionUrl: absoluteLink(emailLinkPath(n)),
-              ...(staff ? { footerNote: "Internal notification for TaaSFlow staff." } : {}),
-            }),
+            subject: radar ? radar.title : n.title,
+            html: radar
+              ? renderEmail({
+                  title: radar.title,
+                  body: radar.body,
+                  context: radar.context,
+                  actionLabel: radar.actionLabel,
+                  actionUrl: absoluteLink(radar.actionPath),
+                  eyebrow: RADAR_EMAIL_EYEBROW,
+                })
+              : renderEmail({
+                  title: n.title,
+                  body: n.body ?? n.title,
+                  actionLabel: emailActionLabel(n.event_type),
+                  actionUrl: absoluteLink(emailLinkPath(n)),
+                  ...(staff ? { footerNote: "Internal notification for TaaSFlow staff." } : {}),
+                }),
             staff,
             idempotencyKey: `${n.id}:email`,
             senderDomain: cfg.senderDomain!,
