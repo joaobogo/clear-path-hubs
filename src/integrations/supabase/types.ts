@@ -7767,6 +7767,7 @@ export type Database = {
           brand_accent_color: string | null
           brand_display_name: string | null
           brand_primary_color: string | null
+          client_experience_v2: boolean
           client_seat_limit: number
           created_at: string
           created_by_audit: boolean | null
@@ -7826,6 +7827,7 @@ export type Database = {
           brand_accent_color?: string | null
           brand_display_name?: string | null
           brand_primary_color?: string | null
+          client_experience_v2?: boolean
           client_seat_limit?: number
           created_at?: string
           created_by_audit?: boolean | null
@@ -7884,6 +7886,7 @@ export type Database = {
           brand_accent_color?: string | null
           brand_display_name?: string | null
           brand_primary_color?: string | null
+          client_experience_v2?: boolean
           client_seat_limit?: number
           created_at?: string
           created_by_audit?: boolean | null
