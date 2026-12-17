@@ -24,6 +24,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
 
 const ROOT = process.cwd();
 const ROUTES = join(ROOT, "src/routes/_authenticated");
@@ -80,23 +81,56 @@ function resolveImport(from: string, spec: string): string | null {
   return null;
 }
 
-/** A module and everything it imports inside src/, except server-only code. */
+/**
+ * A module and everything it renders or uses inside src/, except server code.
+ *
+ * Importing a component file is not the same as showing it: the client layout
+ * imports AGENT_RAIL_QUERY_KEY from agent-activity-rail.tsx but never renders
+ * the rail, so the rail's link to /client/agents is not on screen. A .tsx file
+ * is followed only when one of the names imported from it is rendered as a JSX
+ * tag (<Name) in the importing file. Plain .ts helpers (link maps, next-step
+ * builders) are followed whenever imported, and `export ... from` re-exports
+ * pass through.
+ */
 function moduleClosure(entry: string, seen = new Set<string>()): Set<string> {
   if (seen.has(entry)) return seen;
   seen.add(entry);
   const src = readFileSync(entry, "utf8");
-  for (const m of src.matchAll(/(?:import|export)\s[^;]*?from\s+["']([^"']+)["']/g)) {
-    const target = resolveImport(entry, m[1]);
+  for (const m of src.matchAll(/(import|export)\s([^;]*?)from\s+["']([^"']+)["']/g)) {
+    const [, kind, clause, spec] = m;
+    if (/^\s*type\s/.test(clause)) continue;
+    const target = resolveImport(entry, spec);
     if (!target) continue;
     if (/\.(server|functions)\.tsx?$/.test(target)) continue;
     if (target.startsWith(ROUTES + sep)) continue; // pages are nodes, not imports
+    if (kind === "import" && target.endsWith(".tsx")) {
+      const names = clause
+        .replace(/[{}]/g, ",")
+        .split(",")
+        .map((n) => n.trim().replace(/^type\s+/, ""))
+        .filter(Boolean)
+        .map((n) => (n.includes(" as ") ? n.split(" as ")[1].trim() : n.replace(/^\*\s+as\s+/, "")));
+      const rendered = names.some((n) => new RegExp(`<${n}[\\s/>.]`).test(src) || new RegExp(`\\b${n}\\.[A-Z]\\w*`).test(src) || new RegExp(`component:\\s*${n}\\b`).test(src));
+      if (!rendered) continue;
+    }
     moduleClosure(target, seen);
   }
   return seen;
 }
 
+/**
+ * Shared copy maps that hold entries for many surfaces, most of them not on
+ * the page that imports the map. Counting every link in them would credit a
+ * page with links it never shows (the catalogue's /client/agents entry belongs
+ * to the agent rail, which nothing renders). Each target these maps link to is
+ * reachable through the nav or the section tabs, which this test checks on its
+ * own.
+ */
+const MULTI_SURFACE_MAPS = new Set([join(ROOT, "src/lib/empty-states/empty-state-catalogue.ts")]);
+
 /** Every client URL written in a module: "/client/x", `/client/x/${id}`. */
 function clientLinks(file: string): string[] {
+  if (MULTI_SURFACE_MAPS.has(file)) return [];
   const src = readFileSync(file, "utf8");
   const out = new Set<string>();
   for (const m of src.matchAll(/["'`](\/client(?:\/(?:[A-Za-z0-9_.\-]+|\$\{[^}]+\}|\$[A-Za-z]+))*)\/?(?=["'`?#])/g)) {
@@ -123,10 +157,20 @@ function reachability(home: string) {
   const visit = (url: string, via: string) => queue.push({ url, via });
 
   // On every page: the layout and everything it renders (nav, primary action,
-  // workspace shell, global search, notification bell) plus the section tabs.
-  for (const mod of moduleClosure(LAYOUT)) for (const u of clientLinks(mod)) visit(u, `layout (${rel(mod)})`);
-  for (const u of clientLinks(SECTIONS)) visit(u, rel(SECTIONS));
+  // workspace shell, global search, notification bell). The section tab row
+  // is not on every page: SectionTabs draws a group's tabs only on a page in
+  // that group, and only when the group has two or more tabs.
+  for (const mod of moduleClosure(LAYOUT)) {
+    if (mod === SECTIONS) continue;
+    for (const u of clientLinks(mod)) visit(u, `layout (${rel(mod)})`);
+  }
   visit("/client", "home");
+  const tabsShownOn = (pattern: string) =>
+    CLIENT_SECTION_GROUPS.filter(
+      (g) =>
+        g.tabs.length >= 2 &&
+        g.tabs.some((t) => pattern === t.to || pattern.startsWith(`${t.to}/`)),
+    ).flatMap((g) => g.tabs.map((t) => t.to));
 
   while (queue.length) {
     const { url, via } = queue.shift()!;
@@ -134,6 +178,7 @@ function reachability(home: string) {
     for (const p of pageFor(url)) {
       if (reached.has(p.pattern)) continue;
       reached.set(p.pattern, via);
+      for (const to of tabsShownOn(p.pattern)) visit(to, `${p.pattern} (section tabs)`);
       const entry = p.pattern === "/client" ? home : p.file;
       for (const mod of moduleClosure(entry)) {
         for (const u of clientLinks(mod)) visit(u, `${p.pattern} (${rel(mod)})`);
@@ -145,13 +190,14 @@ function reachability(home: string) {
 }
 
 /**
- * Pages no link reaches TODAY, with the switch off. They open only from a
- * typed or bookmarked URL. This is a pre-existing gap, not something the new
+ * Pages no rendered link reaches TODAY, with the switch off. They open only
+ * from a typed or bookmarked URL (/client/agents is linked only from the agent
+ * rail and status strip, which nothing renders). This is a pre-existing gap, not something the new
  * experience caused; it is listed in the Phase 1 report for John to decide
  * (link them from More, or retire them). The list may only shrink: a new
  * orphan fails below.
  */
-const ORPHANED_TODAY = ["/client/dashboards", "/client/data"];
+const ORPHANED_TODAY = ["/client/agents", "/client/dashboards", "/client/data"];
 
 describe("client routes stay reachable with the new client experience on", () => {
   const v1 = reachability(OVERVIEW);

@@ -1,0 +1,148 @@
+/**
+ * Email, notification and search links into the client area open the same
+ * page with the new client experience on and off (John, 17 Dec 2026, addition
+ * to build spec v2, items 4 and 5).
+ *
+ * The switch never changes routing: it only wraps the client layout's tree.
+ * So "the right page with the flag on and off" reduces to two checks, both
+ * made here from source:
+ *   1. every client URL the server writes into a notification, an email or a
+ *      search result names a real client route (a page, or a redirect to one);
+ *   2. nothing that routes, links, or reads and writes per-user settings
+ *      (saved views, notification preferences, onboarding state, timezone,
+ *      compare selection) refers to the switch or to the .tf-mc scope.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+
+const ROOT = process.cwd();
+const ROUTES = join(ROOT, "src/routes/_authenticated");
+const rel = (p: string) => relative(ROOT, p).split(sep).join("/");
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) {
+      if (name === "__tests__") continue;
+      walk(p, out);
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+const routePatterns = readdirSync(ROUTES)
+  .filter((f) => /^client(\..+)?\.tsx$/.test(f))
+  .map((f) => /createFileRoute\("([^"]+)"\)/.exec(readFileSync(join(ROUTES, f), "utf8"))?.[1] ?? "")
+  .map(
+    (id) =>
+      id
+        .replace(/^\/_authenticated/, "")
+        .split("/")
+        .map((s) => (s.startsWith("$") ? s.replace(/_$/, "") : s))
+        .join("/")
+        .replace(/\/$/, "") || "/client",
+  );
+
+const matchesRoute = (url: string) =>
+  routePatterns.some((pattern) => {
+    const a = pattern.split("/");
+    const b = url.split("/");
+    return a.length === b.length && a.every((seg, i) => seg === b[i] || seg.startsWith("$") || b[i] === "$param");
+  });
+
+function clientUrls(file: string): string[] {
+  const src = readFileSync(file, "utf8");
+  const out = new Set<string>();
+  for (const m of src.matchAll(/["'`](\/client(?:\/(?:[A-Za-z0-9_.\-]+|\$\{[^}]+\}|\$[A-Za-z]+))*)\/?(?=["'`?#])/g)) {
+    out.add(m[1].replace(/\$\{[^}]+\}/g, "$param").replace(/\$[A-Za-z]+/g, "$param"));
+  }
+  return [...out];
+}
+
+/**
+ * Links that already point nowhere TODAY, with the switch off. Not caused by
+ * the new experience; listed in the Phase 1 report for John. The list may only
+ * shrink.
+ *   /client/approvals      global search quick actions and task results
+ *   /client/talent-memory  a block on the unlinked /client/dashboards page
+ */
+const BROKEN_TODAY = ["/client/approvals", "/client/talent-memory"];
+
+describe("client links written by the server and the app resolve to a client route", () => {
+  const files = walk(join(ROOT, "src")).filter((f) => !f.startsWith(join(ROOT, "src/routeTree")));
+  const unresolved = new Map<string, string[]>();
+  for (const f of files) {
+    for (const u of clientUrls(f)) {
+      if (matchesRoute(u)) continue;
+      unresolved.set(u, [...(unresolved.get(u) ?? []), rel(f)]);
+    }
+  }
+
+  it("finds the notification and email link builders", () => {
+    // Guards against a scan that silently finds nothing.
+    const scanned = new Set(files.map(rel));
+    for (const f of [
+      "src/lib/notifications/client-link.ts",
+      "src/lib/notification-email.server.ts",
+      "src/lib/client-weekly-update.server.ts",
+    ]) {
+      if (statSync(join(ROOT, f), { throwIfNoEntry: false })) expect(scanned.has(f)).toBe(true);
+    }
+    expect(files.length).toBeGreaterThan(200);
+  });
+
+  it("every client URL names a page or a redirect, known broken links aside", () => {
+    const bad = [...unresolved.keys()].filter((u) => !BROKEN_TODAY.includes(u));
+    expect(bad, JSON.stringify(Object.fromEntries(unresolved), null, 2)).toEqual([]);
+  });
+
+  it("the known-broken list is exact", () => {
+    expect([...unresolved.keys()].sort()).toEqual([...BROKEN_TODAY].sort());
+  });
+});
+
+describe("the switch does not touch routing, links or per-user settings", () => {
+  const SWITCH = /client_experience_v2|useClientExperienceV2|ClientExperienceContext|experience-flag|tf-mc|MissionControlScope/;
+
+  it("only the client layout reads the switch (Phase 1)", () => {
+    const readers = walk(join(ROOT, "src"))
+      .filter((f) => SWITCH.test(readFileSync(f, "utf8")))
+      .map(rel)
+      .filter(
+        (f) =>
+          !f.startsWith("src/components/client/mission/") &&
+          !f.startsWith("src/lib/client/experience-flag") &&
+          f !== "src/hooks/use-client-experience-v2.ts" &&
+          f !== "src/routes/_authenticated/admin.clients.$id.tsx",
+      );
+    expect(readers).toEqual(["src/routes/_authenticated/client.tsx"]);
+  });
+
+  it.each([
+    "src/lib/saved-views.functions.ts",
+    "src/lib/client-notification-prefs.ts",
+    "src/lib/client-settings.functions.ts",
+    "src/lib/client-context.functions.ts",
+    "src/lib/client-compare-store.ts",
+    "src/lib/notifications/client-link.ts",
+    "src/components/notification-bell.tsx",
+    "src/components/client/onboarding-modal.tsx",
+  ])("%s has no switch-dependent path", (f) => {
+    const p = join(ROOT, f);
+    if (!statSync(p, { throwIfNoEntry: false })) return;
+    expect(readFileSync(p, "utf8")).not.toMatch(SWITCH);
+  });
+
+  it("the switch on keeps the same layout tree inside the wrapper", () => {
+    const layout = readFileSync(join(ROUTES, "client.tsx"), "utf8");
+    // The onboarding modal, the coordinator (realtime refresh) and the
+    // [data-client-workspace] phone rules live in `workspace`, which both
+    // branches render.
+    const workspace = layout.slice(layout.indexOf("const workspace = ("), layout.indexOf("if (!experienceV2) return workspace;"));
+    for (const part of ["<ClientCoordinator", "data-client-workspace", "<ClientOnboardingModal", "<Outlet />", "<SectionTabs"]) {
+      expect(workspace, part).toContain(part);
+    }
+    expect(layout).toMatch(/<MissionControlScope>\{workspace\}<\/MissionControlScope>/);
+  });
+});
