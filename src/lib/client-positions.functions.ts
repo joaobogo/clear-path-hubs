@@ -863,12 +863,12 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
       _reason: "Deleted by the workspace from the role editor",
     } as never);
     if (error) {
-      // Until migration 20260904090000_client_may_delete_own_draft is applied,
-      // the database refuses a client's delete with "forbidden". Say what is
-      // true instead of blaming the person's access (QA F-01 / F-28).
+      // Migration 0023 lets a workspace editor delete their own untouched
+      // draft. A refusal now means the database found a reason (already
+      // submitted, candidates attached): say so plainly, never blame access.
       if (/forbidden|not allowed|permission/i.test(error.message)) {
         throw new Error(
-          "Deleting drafts isn't available for workspaces yet. Archive the role instead: it moves to Closed and you can restore it.",
+          "This role can't be deleted any more. Archive it instead: it moves to Closed and you can restore it.",
         );
       }
       throw new Error(error.message);

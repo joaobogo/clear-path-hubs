@@ -293,15 +293,21 @@ function StartPage() {
       <main className="mc-start mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center px-4 py-10 sm:px-6">
         <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <section className="flex flex-col items-center text-center md:items-start md:text-left">
-            <RadarOrb size="L" state={phase === "busy" ? "working" : "idle"} />
-            <p className="mc-eyebrow mt-5">Deep Search Radar</p>
+            <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+            <p className="mc-eyebrow mt-5">{role ? "Deep Search Radar · activating" : "Deep Search Radar"}</p>
             <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl" style={{ color: "var(--mc-text)" }}>
-              Create your account. Your role is next.
+              {role ? (
+                <>
+                  Activating your sourcing agents for <span style={{ color: "var(--mc-link)" }}>{role}</span>.
+                </>
+              ) : (
+                <>Create your account. Your role is next.</>
+              )}
             </h1>
             <p className="mt-3 text-base" style={{ color: "var(--mc-muted)" }}>
               {role ? (
                 <>
-                  Next, paste the job description for <strong>{role}</strong> and we build the role. {START_REVIEW_LINE}
+                  Create your account below, then paste the job description for <strong>{role}</strong> and we build the role. {START_REVIEW_LINE}
                 </>
               ) : (
                 <>Next, paste the job description and we build the role. {START_REVIEW_LINE}</>
