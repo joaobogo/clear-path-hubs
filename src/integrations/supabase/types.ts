@@ -16007,6 +16007,10 @@ export type Database = {
       }
       is_platform_admin: { Args: { _user: string }; Returns: boolean }
       is_platform_staff: { Args: { _user: string }; Returns: boolean }
+      is_position_applicant: {
+        Args: { _position: string; _user: string }
+        Returns: boolean
+      }
       mark_matches_score_stale: {
         Args: { _match_ids: string[]; _reason: string }
         Returns: number
