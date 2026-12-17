@@ -34,6 +34,11 @@ import { useDetailCrumb } from "@/lib/workspace/crumb-label";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 import { positionDetailQuery } from "@/lib/client-position-detail-query";
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { RadarScan } from "@/components/client/mission/radar-scan";
+import { MissionLaunchPanel } from "@/components/client/mission/launch-panel";
+import { isPreparingOnRolePage, radarScanModel } from "@/lib/client/radar-scan";
+import { missionLaunchModel } from "@/lib/client/mission-launch";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
@@ -139,6 +144,10 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       toastError(e, { fallback: "We couldn't record that. Please try again." }),
   });
 
+  // The workspace's client experience switch (Phase 3: preparation radar and
+  // search channels). Read before any early return so hook order is stable.
+  const experienceV2 = useClientExperienceV2();
+
   // Published before any early return / throw so hook order stays stable.
   useDetailCrumb((data as { position?: { title?: string } } | undefined)?.position?.title);
 
@@ -210,6 +219,18 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         clientStatus={data?.summary?.client_status}
       />
 
+      {/* Switch on only: Deep Search Radar preparing the role, shown exactly
+          while today's preparation panel is (that panel stays below, with
+          its retry and hand-off controls). */}
+      {experienceV2 && isPreparingOnRolePage(position) ? (
+        <RadarScan
+          model={radarScanModel({
+            blueprintStatus: position.blueprint_status as string | null,
+            commitment: (data as AnyRow).commitment ?? null,
+          })}
+        />
+      ) : null}
+
       <RoleNextStep
         label={summary.action_required ?? null}
         target={summary.action_target ?? null}
@@ -250,6 +271,19 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           suffix={summary.openings > 1 ? `of ${summary.openings}` : undefined}
         />
       </section>
+
+      {/* Switch on only: role setup and search channels, every word from
+          computeRoleLaunchState. */}
+      {experienceV2 && (data as AnyRow).launch ? (
+        <MissionLaunchPanel
+          model={missionLaunchModel((data as AnyRow).launch, {
+            positionStatus: position.status as string | null,
+            hasCandidates: inProgress + Number(summary.hires ?? 0) > 0,
+          })}
+          roleTitle={String(position.title ?? "")}
+          positionId={id}
+        />
+      ) : null}
 
       <PoolMatchesLine orgId={orgId} positionId={id} orgSearch={orgSearchParam ?? undefined} />
 

@@ -102,7 +102,7 @@ describe("client links written by the server and the app resolve to a client rou
 describe("the switch does not touch routing, links or per-user settings", () => {
   const SWITCH = /client_experience_v2|useClientExperienceV2|ClientExperienceContext|experience-flag|tf-mc|MissionControlScope/;
 
-  it("only the client layout and the Overview route read the switch", () => {
+  it("only the client layout, the Overview and the role page read the switch", () => {
     const readers = walk(join(ROOT, "src"))
       .filter((f) => SWITCH.test(readFileSync(f, "utf8")))
       .map(rel)
@@ -114,10 +114,11 @@ describe("the switch does not touch routing, links or per-user settings", () => 
           f !== "src/routes/_authenticated/admin.clients.$id.tsx",
       );
     // Phase 1: the layout wraps the workspace. Phase 2: /client picks the
-    // home by it. Nothing else may branch on it (shared data, settings and
+    // home by it. Phase 3: the role page adds the radar and search channels. Nothing else may branch on it (shared data, settings and
     // links must behave the same with it on and off).
     expect(readers.sort()).toEqual([
       "src/routes/_authenticated/client.index.tsx",
+      "src/routes/_authenticated/client.positions.$id.tsx",
       "src/routes/_authenticated/client.tsx",
     ]);
   });
