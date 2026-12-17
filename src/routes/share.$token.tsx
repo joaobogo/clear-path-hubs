@@ -45,6 +45,8 @@ import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
 import { toFitPresentation } from "@/lib/client-fit-presentation";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetime";
 import { DIRECT_CONTACT_EMAIL, directContactMailto } from "@/config/direct-contact";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { RadarOrb } from "@/components/client/mission/radar-orb";
 
 export const Route = createFileRoute("/share/$token")({
   head: () => ({
@@ -135,16 +137,20 @@ function ShareShell({
     Math.round((expires.getTime() - Date.now()) / (24 * 60 * 60 * 1000)),
   );
 
-  return (
-    <div className="min-h-dvh bg-muted/20 print:bg-white">
-      <header className="border-b bg-background/90 backdrop-blur print:hidden">
+  // Phase 7: the owning workspace's switch picks the light mission-control
+  // look. Same data, same modes, same comments either way.
+  const mc = view.share.mission_control === true;
+  const page = (
+    <div className={`min-h-dvh print:bg-white ${mc ? "mc-share" : "bg-muted/20"}`}>
+      <header className="border-b bg-background/90 backdrop-blur print:hidden" data-share-header="">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-6 py-4">
+          {mc ? <RadarOrb size="M" state="done" /> : null}
           <div className="flex-1">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground" data-share-eyebrow="">
               <Building2 className="h-3.5 w-3.5" aria-hidden />
               {view.share.organization_name}
               <span>·</span>
-              <span>Shared shortlist</span>
+              <span>{mc ? "Shortlist from Deep Search Radar" : "Shared shortlist"}</span>
             </div>
             <h1 className="mt-0.5 text-xl font-semibold tracking-tight">
               {view.share.title ??
@@ -245,11 +251,14 @@ function ShareShell({
         )}
 
         <footer className="mt-10 border-t pt-4 text-center text-xs text-muted-foreground print:mt-6">
-          Powered by TaaSFlow — evidence-first talent operations.
+          {mc
+            ? "Every candidate checked against the role's must-haves by Deep Search Radar and reviewed by a TaaSFlow recruiter."
+            : "Powered by TaaSFlow — evidence-first talent operations."}
         </footer>
       </main>
     </div>
   );
+  return mc ? <MissionControlScope>{page}</MissionControlScope> : page;
 }
 
 function ModeTab({
@@ -266,6 +275,7 @@ function ModeTab({
   return (
     <button
       onClick={onClick}
+      data-share-tab={active ? "active" : ""}
       className={`inline-flex items-center gap-2 rounded-t-md border border-b-0 px-4 py-2 text-sm font-medium transition ${
         active
           ? "border-border bg-background text-foreground"
@@ -297,7 +307,7 @@ function CandidateCard({
   index: number;
 }) {
   return (
-    <article className="rounded-xl border bg-card p-6 shadow-sm print:break-inside-avoid print:shadow-none">
+    <article className="rounded-xl border bg-card p-6 shadow-sm print:break-inside-avoid print:shadow-none" data-share-card="">
       <header className="flex flex-wrap items-start gap-4 border-b pb-4">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
           {index}
@@ -445,7 +455,7 @@ function PresentationMode({
   const c = candidates[activeIdx];
   if (!c) return null;
   return (
-    <div className="rounded-xl border bg-card p-8 shadow-sm">
+    <div className="rounded-xl border bg-card p-8 shadow-sm" data-share-card="" data-share-present="">
       <div className="mb-6 flex items-center justify-between">
         <div className="text-xs uppercase tracking-wide text-muted-foreground">
           Candidate {activeIdx + 1} of {candidates.length}

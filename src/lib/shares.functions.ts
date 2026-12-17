@@ -53,6 +53,12 @@ export type PublicShareView = {
     expires_at: string;
     organization_name: string;
     position: { id: string; title: string; location: string | null } | null;
+    /**
+     * The owning workspace's client experience switch (Phase 7): the shared
+     * page uses the mission-control look only when it is on. Never widens
+     * what the link shows.
+     */
+    mission_control: boolean;
   };
   candidates: ClientCandidateDTO[];
   comments: Array<{
@@ -380,9 +386,13 @@ export const getShortlistShareByToken = createServerFn({ method: "GET" })
       })
       .eq("id", share.id);
 
+    const { orgUsesRadarVoice } = await import("@/lib/client/radar-email");
+    const missionControl = await orgUsesRadarVoice(supabaseAdmin as AnyRow, share.organization_id);
+
     return {
       share: {
         id: share.id,
+        mission_control: missionControl,
         title: share.title,
         message: share.message,
         default_mode: share.default_mode as ShareMode,

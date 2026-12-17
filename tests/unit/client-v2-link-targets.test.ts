@@ -124,8 +124,12 @@ describe("the switch does not touch routing, links or per-user settings", () => 
     // Phase 5: the new-role page shows Deep Search Radar beside its field, and
     // the public intake wraps its preview-only activation look in the scope
     // (that look never depends on the workspace switch; see intake-v2.ts).
+    // Phase 7: Radar emails and the shared shortlist read the owning
+    // workspace's switch through radar-email.ts (fails closed); recipients,
+    // timing and what a share link shows do not change.
     expect(readers.sort()).toEqual([
       "src/components/client/position-detail/pipeline-board.tsx",
+      "src/lib/client/radar-email.ts",
       "src/routes/_authenticated/client.candidates.$id.tsx",
       "src/routes/_authenticated/client.candidates.index.tsx",
       "src/routes/_authenticated/client.candidates.reveal.tsx",
@@ -136,6 +140,7 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/routes/_authenticated/client.positions.new.tsx",
       "src/routes/_authenticated/client.tsx",
       "src/routes/intake.tsx",
+      "src/routes/share.$token.tsx",
     ]);
   });
 

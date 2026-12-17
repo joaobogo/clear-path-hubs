@@ -701,3 +701,31 @@
   background: radial-gradient(900px 520px at 50% 30%, rgba(47, 123, 255, 0.1), transparent 65%);
 }
 .tf-mc .mc-orb[data-size="XL"] .mc-orb__label { font-size: 20px; letter-spacing: 0.24em; }
+
+/* Phase 7 · shared shortlist (share links and presentation mode), light mission-control look. */
+.tf-mc .mc-share {
+  background:
+    radial-gradient(1100px 620px at 50% -12%, rgba(47, 123, 255, 0.08), transparent 62%),
+    var(--mc-bg);
+  color: var(--mc-text);
+}
+.tf-mc .mc-share [data-share-header] { background: rgba(255, 255, 255, 0.9); border-color: var(--mc-border); }
+.tf-mc .mc-share [data-share-eyebrow] {
+  font-family: var(--mc-font-display);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--mc-link);
+}
+.tf-mc .mc-share [data-share-card] {
+  background: var(--mc-panel);
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc .mc-share [data-share-present] { border-radius: var(--mc-radius-hero); box-shadow: var(--mc-shadow-hero); }
+.tf-mc .mc-share [data-share-tab] { border-radius: 999px; border: 1px solid transparent; }
+.tf-mc .mc-share [data-share-tab="active"] { background: var(--mc-nav-active); border-color: var(--mc-border); color: var(--mc-text); }
+@media print {
+  .tf-mc .mc-share { background: #fff; }
+  .tf-mc .mc-share [data-share-card] { box-shadow: none; }
+}
