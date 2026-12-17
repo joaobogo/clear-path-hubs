@@ -28,7 +28,7 @@ type View = "list" | "board";
 
 /** Query key for one role's candidates; sits under the candidates prefix so
  *  every existing invalidation of the client's candidates refreshes it too. */
-function roleCandidatesKey(orgId: string, positionId: string) {
+export function roleCandidatesKey(orgId: string, positionId: string) {
   return [...kpiCacheKeys.client.candidates(orgId), "role", positionId] as const;
 }
 

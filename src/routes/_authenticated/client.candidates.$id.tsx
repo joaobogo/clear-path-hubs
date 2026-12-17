@@ -47,6 +47,14 @@ import {
   ContactBlock,
 } from "@/components/client/candidate-detail/shared";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import {
+  SectionChips,
+  SectionPanel,
+  SectionsRoot,
+  sectionAnchor,
+} from "@/components/client/mission/candidate-sections";
+import { CandidatePrevNext } from "@/components/client/mission/candidate-prev-next";
 
 import { ScoreFreshnessNote } from "@/components/client/score-freshness-note";
 import { ScoreBreakdown } from "@/components/client/candidate-detail/score-breakdown";
@@ -154,6 +162,8 @@ function CandidateDetailPage() {
   // Consequence line for the stage the decision moves the candidate into.
   const nextStepAfterRef = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState("summary");
+  // Client experience switch (Phase 4, Screen 9): tabs become sections.
+  const experienceV2 = useClientExperienceV2();
   // "Give feedback" on the candidate list links here with #interview: open
   // the Interview tab and bring it into view (dashboard v2, F4).
   useEffect(() => {
@@ -188,7 +198,9 @@ function CandidateDetailPage() {
   const openInterviewGuide = () => {
     setActiveTab("interview");
     window.requestAnimationFrame(() =>
-      document.getElementById("sec-profile")?.scrollIntoView({ block: "start" }),
+      document
+        .getElementById(experienceV2 ? sectionAnchor("interview") : "sec-profile")
+        ?.scrollIntoView({ block: "start" }),
     );
   };
   const undoFn = useServerFn(undoClientDecision);
@@ -396,10 +408,31 @@ function CandidateDetailPage() {
   // was still in review (audit #4, H6).
   const assessmentVisible = (candidate as AnyRow).published !== false;
 
+  // Switch off: today's Tabs. Switch on: the same content as sections.
+  const Root = experienceV2 ? SectionsRoot : Tabs;
+  const Panel = experienceV2 ? SectionPanel : TabsContent;
+  const sectionValues = [
+    "summary",
+    "facts",
+    ...(assessmentVisible ? ["score", "evidence"] : []),
+    ...(assessmentVisible && candidate.stage !== "hired" ? ["confirm"] : []),
+    "profile",
+    "interview",
+  ];
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:pb-8 lg:pt-8">
       <div className="flex items-center justify-between gap-3">
         <BackLink />
+        {/* Switch on: previous and next candidate for this role (spec 9E). */}
+        {experienceV2 && orgId && candidate.position?.id ? (
+          <CandidatePrevNext
+            orgId={orgId}
+            positionId={candidate.position.id}
+            matchId={candidate.match_id}
+            org={orgSearch ?? undefined}
+          />
+        ) : null}
       </div>
 
       {/* 1 — IDENTITY */}
@@ -413,12 +446,15 @@ function CandidateDetailPage() {
         <div className="min-w-0 xl:col-span-8">
           {/* Real tabs, Summary first (fix brief B5): the profile ran about
               10,500px on a phone when every section was stacked. */}
-          <Tabs
+          <Root
             id="sec-profile"
             value={activeTab}
             onValueChange={setActiveTab}
             className="scroll-mt-24"
           >
+            {experienceV2 ? (
+              <SectionChips values={sectionValues} />
+            ) : (
             <div className="relative">
               <TabsList className="flex w-full justify-start overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <TabsTrigger value="summary">Summary</TabsTrigger>
@@ -437,8 +473,9 @@ function CandidateDetailPage() {
                 className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
               />
             </div>
+            )}
 
-            <TabsContent value="summary" className="mt-4 space-y-4">
+            <Panel value="summary" className="mt-4 space-y-4">
               {/* A short recruiter introduction, when one is attached. Nothing
                   about an unpublished candidate reaches the client. */}
               {assessmentVisible && (
@@ -473,9 +510,9 @@ function CandidateDetailPage() {
                 instanceId="contact-mobile"
                 className="xl:hidden"
               />
-            </TabsContent>
+            </Panel>
 
-            <TabsContent value="facts" className="mt-4">
+            <Panel value="facts" className="mt-4">
               {/* Availability renders nothing without a date or a time zone; the
                   pay panel then takes the full width. */}
               <div
@@ -499,32 +536,32 @@ function CandidateDetailPage() {
                 )}
                 <AvailabilityPanel candidate={candidate} />
               </div>
-            </TabsContent>
+            </Panel>
 
             {assessmentVisible && (
-              <TabsContent value="score" className="mt-4" id="sec-score">
+              <Panel value="score" className="mt-4" id="sec-score">
                 <ScoreBreakdown candidate={candidate} hideRequirementRows />
-              </TabsContent>
+              </Panel>
             )}
 
             {assessmentVisible && (
-              <TabsContent value="evidence" className="mt-4 space-y-4" id="sec-evidence">
+              <Panel value="evidence" className="mt-4 space-y-4" id="sec-evidence">
                 <WhyThisCandidate candidate={candidate} withCoverage />
-              </TabsContent>
+              </Panel>
             )}
 
             {assessmentVisible && candidate.stage !== "hired" && (
-              <TabsContent value="confirm" className="mt-4" id="sec-confirm">
+              <Panel value="confirm" className="mt-4" id="sec-confirm">
                 <WhatNeedsValidation
                   candidate={candidate}
                   title="To confirm in the interview"
                   preferredLimit={2}
                   onInterviewGuideClick={() => setActiveTab("interview")}
                 />
-              </TabsContent>
+              </Panel>
             )}
 
-            <TabsContent value="profile" className="mt-4 space-y-4">
+            <Panel value="profile" className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
                 <div className="lg:col-span-3">
                   <ExperienceTimeline candidate={candidate} />
@@ -548,9 +585,9 @@ function CandidateDetailPage() {
                   </dl>
                 </CollapsibleSection>
               )}
-            </TabsContent>
+            </Panel>
 
-            <TabsContent value="interview" className="mt-4 space-y-4">
+            <Panel value="interview" className="mt-4 space-y-4">
               <InterviewGuide candidate={candidate} />
               <div className="rounded-xl border bg-card p-4">
                 <h2 className="text-sm font-semibold">After the interview</h2>
@@ -565,8 +602,8 @@ function CandidateDetailPage() {
                   </Link>
                 </Button>
               </div>
-            </TabsContent>
-          </Tabs>
+            </Panel>
+          </Root>
         </div>
 
         {/* RIGHT RAIL — stage actions, contact and next step stay in view */}
