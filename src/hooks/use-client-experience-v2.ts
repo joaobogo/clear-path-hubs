@@ -7,13 +7,23 @@ import { getClientExperienceFlag } from "@/lib/client/experience-flag.functions"
 export const clientExperienceQueryKey = (orgId: string | null) =>
   ["client", "experience", orgId] as const;
 
+/** One freshness rule for every read of the switch (layout, launch, reveal). */
+export const CLIENT_EXPERIENCE_QUERY_OPTIONS = {
+  staleTime: 60_000,
+  refetchOnWindowFocus: true,
+  retry: 1,
+} as const;
+
 /**
  * Layout-level read of the switch. The client layout calls this once for the
  * active workspace and provides the answer to every page below it, so pages do
  * not each fetch it. Anything other than a confirmed `true` is off: while it
  * loads, on error, and with no workspace, the client sees today's screens.
- * Turning the switch on or off takes effect on the next page load (staleTime),
- * which is all the spec asks for.
+ *
+ * Freshness: the answer is re-checked after a minute and whenever the tab
+ * regains focus, and one failed read is retried. It used to be kept forever
+ * (staleTime: Infinity, no retry), so an "off" read once, for example in the
+ * seconds after the column was added, stayed "off" in that tab for good.
  */
 export function useClientExperienceV2Query(orgId: string | null): boolean {
   const read = useServerFn(getClientExperienceFlag);
@@ -21,8 +31,7 @@ export function useClientExperienceV2Query(orgId: string | null): boolean {
     queryKey: clientExperienceQueryKey(orgId),
     queryFn: () => read({ data: { orgId: orgId! } }),
     enabled: !!orgId,
-    staleTime: Infinity,
-    retry: false,
+    ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
   return q.data?.v2 === true;
 }

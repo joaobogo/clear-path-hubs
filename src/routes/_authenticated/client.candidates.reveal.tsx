@@ -6,7 +6,7 @@ import { makeRouteErrorComponent } from "@/components/workspace/route-states";
 import { getClientContext } from "@/lib/client-context.functions";
 import { getClientCandidates } from "@/lib/client-candidates.functions";
 import { getClientExperienceFlag } from "@/lib/client/experience-flag.functions";
-import { clientExperienceQueryKey } from "@/hooks/use-client-experience-v2";
+import { CLIENT_EXPERIENCE_QUERY_OPTIONS, clientExperienceQueryKey } from "@/hooks/use-client-experience-v2";
 import { useAuthUserId } from "@/hooks/use-auth-user-id";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
@@ -48,8 +48,7 @@ function RevealPage() {
     queryKey: clientExperienceQueryKey(orgId),
     queryFn: () => flagFn({ data: { orgId: orgId! } }),
     enabled: !!orgId,
-    staleTime: Infinity,
-    retry: false,
+    ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
   if (ctxQuery.isError) {
     return (

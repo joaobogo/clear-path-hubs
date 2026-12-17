@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
 import { getClientContext } from "@/lib/client-context.functions";
 import { getClientExperienceFlag } from "@/lib/client/experience-flag.functions";
-import { clientExperienceQueryKey } from "@/hooks/use-client-experience-v2";
+import { CLIENT_EXPERIENCE_QUERY_OPTIONS, clientExperienceQueryKey } from "@/hooks/use-client-experience-v2";
 import { positionDetailQuery } from "@/lib/client-position-detail-query";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { PositionDetailPending } from "@/components/client/position-detail/pending";
@@ -61,8 +61,7 @@ function LaunchPage() {
     queryKey: clientExperienceQueryKey(orgId),
     queryFn: () => flagFn({ data: { orgId: orgId! } }),
     enabled: !!orgId,
-    staleTime: Infinity,
-    retry: false,
+    ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
 
   if (ctxQuery.isError) {

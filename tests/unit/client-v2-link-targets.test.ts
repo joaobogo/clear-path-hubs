@@ -111,6 +111,8 @@ describe("the switch does not touch routing, links or per-user settings", () => 
           !f.startsWith("src/components/client/mission/") &&
           !f.startsWith("src/lib/client/experience-flag") &&
           f !== "src/hooks/use-client-experience-v2.ts" &&
+          // Generated database types list every column; listing it is not reading it.
+          f !== "src/integrations/supabase/types.ts" &&
           f !== "src/routes/_authenticated/admin.clients.$id.tsx",
       );
     // Phase 1: the layout wraps the workspace. Phase 2: /client picks the

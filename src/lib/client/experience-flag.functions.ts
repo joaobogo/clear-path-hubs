@@ -1,6 +1,7 @@
 // Client experience v2 switch: the workspace read and the staff-only toggle.
 // Build spec v2, section 3.1. Pure logic lives in ./experience-flag.ts.
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveContext } from "@/lib/client-shared.server";
@@ -11,14 +12,21 @@ export const getClientExperienceFlag = createServerFn({ method: "GET" })
   .inputValidator((input: { orgId: string }) =>
     z.object({ orgId: z.string().uuid() }).parse(input),
   )
-  .handler(async ({ context, data }) =>
-    readClientExperienceFlag({
+  .handler(async ({ context, data }) => {
+    // A GET reply with no cache rule can be reused by the browser, which kept
+    // an early "off" after the switch was turned on. Never store it.
+    try {
+      setResponseHeader("Cache-Control", "no-store");
+    } catch {
+      /* no response to annotate (e.g. called in a test) */
+    }
+    return readClientExperienceFlag({
       supabase: context.supabase,
       userId: context.userId,
       orgId: data.orgId,
       resolve: resolveContext,
-    }),
-  );
+    });
+  });
 
 /**
  * Staff-only. organizations has column-level UPDATE grants for signed-in users
