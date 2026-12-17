@@ -35,7 +35,7 @@ export function StageBar(props: {
       </div>
       <div className="mc-stagebar mt-1.5" aria-hidden="true">
         {stages.map((s, i) => (
-          <span key={s} className="mc-stagebar__label truncate" data-on={i <= current ? "true" : "false"}>
+          <span key={s} className="mc-stagebar__label" data-on={i <= current ? "true" : "false"}>
             {ROLE_PROGRESS_LABELS[s]}
           </span>
         ))}

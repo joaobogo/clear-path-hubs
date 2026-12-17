@@ -303,7 +303,8 @@
 .tf-mc .mc-stagebar__seg[data-on="true"][data-tone="cyan"] { background: var(--mc-blue); }
 .tf-mc .mc-stagebar__seg[data-on="true"][data-tone="amber"] { background: var(--mc-amber); }
 .tf-mc .mc-stagebar[data-inactive="true"] .mc-stagebar__seg[data-on="true"] { opacity: 0.45; }
-.tf-mc .mc-stagebar__label { font-size: 11px; color: var(--mc-muted); }
+/* Labels wrap (hyphenated) instead of truncating to "Screeni" in narrow cards (F-33). */
+.tf-mc .mc-stagebar__label { font-size: 11px; line-height: 1.25; color: var(--mc-muted); min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .tf-mc .mc-stagebar__label[data-on="true"] { color: var(--mc-text-2); }
 
 /* Stat tile */
@@ -315,7 +316,7 @@
   min-width: 0;
   box-shadow: var(--mc-shadow);
 }
-.tf-mc .mc-stat__label { font-size: 12px; font-weight: 500; color: var(--mc-muted); }
+.tf-mc .mc-stat__label { font-size: 12px; font-weight: 500; color: var(--mc-muted); overflow-wrap: break-word; hyphens: auto; }
 .tf-mc .mc-stat__value { margin-top: 4px; font-size: 26px; font-weight: 600; color: var(--mc-text); }
 .tf-mc .mc-stat__value[data-empty="true"] { font-family: var(--mc-font-body); font-size: 13px; font-weight: 500; color: var(--mc-muted); }
 

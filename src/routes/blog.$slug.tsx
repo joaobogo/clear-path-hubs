@@ -455,7 +455,7 @@ function BlogPost() {
                 </div>
                 <div className="flex flex-none flex-col gap-2 sm:flex-row">
                   <Link
-                    to="/intake"
+                    to="/start"
                     className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                   >
                     Start hiring

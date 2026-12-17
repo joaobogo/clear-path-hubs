@@ -41,6 +41,7 @@ import {
 } from "@/config/pricing-core";
 import { FIRST_SHORTLIST_TIMING_SHORT, RESPONSE_TIME_SENTENCE, TIMING_FINE_PRINT } from "@/config/offer-facts";
 import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
+import { CTA_PRIMARY, HERO_SUBLINE, PRICE_SENTENCE, REVIEW_SENTENCE } from "@/config/cta";
 
 type Props = {
   verticalSlug: string;
@@ -179,11 +180,19 @@ export function VerticalLeadCatcher({ verticalSlug, verticalName }: Props) {
             {verticalName} · get started
           </p>
           <h2 className="mt-2 font-[family-name:var(--brand-font-display)] text-2xl font-semibold text-[color:var(--brand-navy)] sm:text-3xl">
-            Three ways in. Pick whichever suits how you buy.
+            Run your {verticalName.toLowerCase()} role.
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
-            Whatever you tell us here is carried into your brief, so you never
-            type the same thing twice.
+            {HERO_SUBLINE} {PRICE_SENTENCE} {REVIEW_SENTENCE}
+          </p>
+          <div className="mt-5">
+            <Button asChild>
+              <Link to={CTA_PRIMARY.to} data-source="industry-primary">{CTA_PRIMARY.label}</Link>
+            </Button>
+          </div>
+          <p className="mt-6 text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
+            Rather talk to us first? Send a scoped enquiry, get an estimate or
+            take the sector briefing below.
           </p>
         </div>
 
@@ -212,7 +221,7 @@ export function VerticalLeadCatcher({ verticalSlug, verticalName }: Props) {
               <Honeypot form={form} set={set} />
               <Button className="mt-5" disabled={busy} onClick={() => void submit("enquiry")}>
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Send enquiry
+                Talk to us
               </Button>
               {done === "enquiry" && <Confirmation />}
             </div>

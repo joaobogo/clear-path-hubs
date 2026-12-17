@@ -29,7 +29,7 @@ const RETIRED = [
 describe("public navigation", () => {
   it("uses the shared CTA vocabulary", () => {
     expect(PRIMARY_CTA.label).toBe(CTA_PRIMARY.label);
-    expect(PRIMARY_CTA.to).toBe("/pilot");
+    expect(PRIMARY_CTA.to).toBe("/start");
     expect(MESSAGE_CTA.label).toBe(CTA_MESSAGE.label);
     expect(MESSAGE_CTA.to).toBe("/contact");
   });

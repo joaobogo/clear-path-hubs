@@ -23,6 +23,11 @@ import {
   Wand2,
 } from "lucide-react";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDateTime } from "@/lib/format/datetime";
+import {
+  BLUEPRINT_SECTION_STEP,
+  blueprintHasContent,
+  hasJobDescription,
+} from "@/lib/positions/blueprint-review";
 
 /**
  * GeneratedBlueprintPanel — surfaces the express-onboarding blueprint on both
@@ -110,6 +115,28 @@ function Chips({ label, items }: { label: string; items: string[] }) {
   );
 }
 
+function SectionEdit({
+  label,
+  step,
+  editTo,
+}: {
+  label: string;
+  step: number;
+  editTo?: { to: string; params: Record<string, string> };
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b pb-1">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      {editTo && (
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        <Link to={editTo.to as any} params={editTo.params as any} search={{ step } as any} className="text-xs font-medium text-primary hover:underline">
+          Edit
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export function GeneratedBlueprintPanel({
   position,
   audience,
@@ -133,8 +160,12 @@ export function GeneratedBlueprintPanel({
   const stalled = decision.state === "stalled" || decision.state === "exhausted";
   // The widget is only rendered for a role whose analysis is pending, running
   // or failed. Nothing below may start or poll when it is not on screen.
+  // A draft with no job description has nothing to analyse (QA F-27): it gets
+  // one next step instead of a stuck or failed analysis.
+  const noJobDescription = !ready && !hasJobDescription(position);
+  // One line: isPreparingOnRolePage (radar-scan.ts) mirrors it and a test reads it.
   const rendered =
-    positionStatus !== "closed" && !ready && status !== "none" && !!status && !isDecisionReady;
+    positionStatus !== "closed" && !ready && status !== "none" && !!status && !isDecisionReady && !noJobDescription;
 
   // Start the analysis without anyone pressing anything. Idempotent on the
   // server (a conditional claim), so several tabs start at most one run.
@@ -174,9 +205,40 @@ export function GeneratedBlueprintPanel({
   // If the search is closed, we don't show the builder widget.
   if (positionStatus === "closed") return null;
 
-  // If the blueprint is already prepared, or if the role is decision-ready (active/archived),
-  // we don't show the "being built" widget.
-  if (ready || status === "none" || !status || isDecisionReady) return null;
+  // A drafted blueprint the client has not confirmed yet is SHOWN, read-only,
+  // with the confirm button under it (QA F-35: the panel used to hide itself
+  // exactly when the client was asked to confirm it).
+  const confirmedAtTop = position?.blueprint_confirmed_at as string | null;
+  const awaitingReview =
+    ready &&
+    !confirmedAtTop &&
+    !isDecisionReady &&
+    audience === "client" &&
+    blueprintHasContent(position?.blueprint);
+
+  if (noJobDescription && audience === "client" && !isDecisionReady) {
+    return (
+      <section className="rounded-xl border bg-card p-4" data-testid="role-analysis" data-state="no-jd">
+        <h2 className="text-base font-semibold">Add a job description</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Deep Search Radar builds the role blueprint from the job description. Paste it or upload the file in
+          the role editor and the analysis starts on its own.
+        </p>
+        {editTo && (
+          <Button asChild size="sm" className="mt-3">
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            <Link to={editTo.to as any} params={editTo.params as any} search={{ step: 1 } as any}>
+              Add a job description
+            </Link>
+          </Button>
+        )}
+      </section>
+    );
+  }
+
+  // Otherwise: once the blueprint is prepared and confirmed, or the role is
+  // decision-ready (active/archived), the "being built" widget is not shown.
+  if (!awaitingReview && (ready || status === "none" || !status || isDecisionReady)) return null;
   const failedOrStalled = status === "failed" || stalled;
 
   async function handleRetry() {
@@ -245,11 +307,7 @@ export function GeneratedBlueprintPanel({
               {retrying ? "Analyzing…" : "Try analysis again"}
             </Button>
           )}
-          {ready && !confirmedAt && audience === "client" && onConfirm && (
-            <Button size="sm" onClick={onConfirm} disabled={confirming}>
-              {confirming ? "Confirming…" : "Looks right"}
-            </Button>
-          )}
+
         </div>
       </header>
 
@@ -327,6 +385,7 @@ export function GeneratedBlueprintPanel({
         <div className="space-y-6 p-4">
           {bp.role?.summary && <p className="text-sm leading-relaxed">{bp.role.summary}</p>}
 
+          <SectionEdit label="The role and practicalities" step={BLUEPRINT_SECTION_STEP.role} editTo={editTo} />
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Seniority" value={bp.role?.seniority} source={sources.seniority} />
             <Field label="Department" value={bp.role?.department} source={sources.department} />
@@ -357,6 +416,7 @@ export function GeneratedBlueprintPanel({
             />
           </dl>
 
+          <SectionEdit label="Who you need" step={BLUEPRINT_SECTION_STEP.candidate} editTo={editTo} />
           <div className="grid gap-5 md:grid-cols-2">
             <Chips label="Must-have skills" items={list(bp.must_have_skills)} />
             <Chips label="Nice to have" items={list(bp.nice_to_have_skills)} />
@@ -379,9 +439,11 @@ export function GeneratedBlueprintPanel({
 
           {Array.isArray(bp.screening_questions) && bp.screening_questions.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Screening questions ({bp.screening_questions.length})
-              </p>
+              <SectionEdit
+                label={`Screening questions (${bp.screening_questions.length})`}
+                step={BLUEPRINT_SECTION_STEP.screening}
+                editTo={editTo}
+              />
               <ul className="space-y-2 text-sm">
                 {bp.screening_questions.map((q: AnyRow, i: number) => (
                   <li key={`${i}-${q?.question}`} className="rounded-md border p-3">
@@ -454,6 +516,21 @@ export function GeneratedBlueprintPanel({
               <span>Prepared {formatDateTime(position.blueprint_generated_at)}</span>
             )}
           </footer>
+
+          {/* The one confirmation, directly under what it confirms (QA F-35). */}
+          {awaitingReview && onConfirm && (
+            <div
+              className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
+              data-testid="blueprint-confirm-row"
+            >
+              <p className="text-sm">
+                Everything above right? Confirm and sourcing can start. You can still edit any answer later.
+              </p>
+              <Button onClick={onConfirm} disabled={confirming} data-testid="confirm-blueprint">
+                {confirming ? "Confirming…" : "Looks right, start sourcing"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </section>

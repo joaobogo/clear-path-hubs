@@ -19,8 +19,10 @@ import {
 import {
   archiveWorkspacePosition,
   deleteWorkspacePosition,
+  restoreWorkspacePosition,
 } from "@/lib/client-positions.functions";
-import { toastError } from "@/lib/toast-error";
+import { lifecycleFailureMessage } from "@/lib/positions/lifecycle-failure";
+import { logTechnical, normalizeError } from "@/lib/error-taxonomy";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 
@@ -40,6 +42,16 @@ export function RoleEditorLifecycleActions({
   const queryClient = useQueryClient();
   const archiveFn = useServerFn(archiveWorkspacePosition);
   const deleteFn = useServerFn(deleteWorkspacePosition);
+  const restoreFn = useServerFn(restoreWorkspacePosition);
+
+  // Never "this area isn't part of your workspace access" for these two
+  // actions (QA F-28): a sentence we wrote is shown as-is; anything technical
+  // becomes one plain line with a reference to quote.
+  const fail = (e: unknown, action: "archive" | "delete") => {
+    const normalized = normalizeError(e, { tone: "client" });
+    logTechnical(e, normalized, { surface: `role-editor-${action}` });
+    toast.error(lifecycleFailureMessage(e, action, normalized.correlationId));
+  };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const isDraft = status === "draft";
 
@@ -51,13 +63,30 @@ export function RoleEditorLifecycleActions({
 
   const archive = useMutation({
     mutationFn: () => archiveFn({ data: { orgId, positionId } }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       invalidate();
-      toast.success(`“${title || "Untitled role"}” archived. You'll find it under Closed.`);
+      const previous = (res as { previousStatus?: string }).previousStatus;
+      const canUndo = !!previous && ["draft", "submitted", "needs_clarification"].includes(previous);
+      toast.success(`“${title || "Untitled role"}” archived. You'll find it under Closed.`, {
+        action: canUndo
+          ? {
+              label: "Undo",
+              onClick: () => {
+                void restoreFn({
+                  data: { orgId, positionId, toStatus: previous as "draft" | "submitted" | "needs_clarification" },
+                })
+                  .then(() => {
+                    invalidate();
+                    toast.success("Role restored.");
+                  })
+                  .catch((e: unknown) => fail(e, "archive"));
+              },
+            }
+          : undefined,
+      });
       void navigate({ to: "/client/positions", search: { status: "closed" } as never });
     },
-    onError: (e: unknown) =>
-      toastError(e, { fallback: "We couldn't archive this role. Nothing was changed." }),
+    onError: (e: unknown) => fail(e, "archive"),
   });
 
   const remove = useMutation({
@@ -70,7 +99,7 @@ export function RoleEditorLifecycleActions({
     },
     onError: (e: unknown) => {
       setConfirmOpen(false);
-      toastError(e, { fallback: "We couldn't delete this role. Nothing was changed." });
+      fail(e, "delete");
     },
   });
 

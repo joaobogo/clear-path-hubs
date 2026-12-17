@@ -348,7 +348,7 @@ export function WorkspaceRolesAndStarts({ orgId }: { orgId: string }) {
             icon={Briefcase}
             title="No roles yet"
             description="Once you brief a role, it appears here with its live stage and hire count."
-            action={{ label: "Submit a role", to: "/intake" }}
+            action={{ label: "Add a role", to: "/client/positions/new" }}
           />
         ) : (
           <ul className="divide-y">

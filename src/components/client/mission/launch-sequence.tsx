@@ -46,6 +46,8 @@ export function LaunchSequence(props: {
   backTo?: { label: string; to: string; params?: Record<string, string> };
   /** The page shows its own main action (the blueprint sign-off) instead. */
   hideAction?: boolean;
+  /** A clear way back to the dashboard (/client), always shown when set. */
+  dashboardLink?: boolean;
 }) {
   const m = props.model;
   const [shown, setShown] = useState<number | null>(null); // null = live (everything)
@@ -251,6 +253,11 @@ export function LaunchSequence(props: {
         ) : props.backTo && !replaying ? (
           <ButtonLink variant="secondary" to={props.backTo.to} params={props.backTo.params}>
             {props.backTo.label}
+          </ButtonLink>
+        ) : null}
+        {props.dashboardLink && !replaying && !(m.action?.to === "/client" && !props.hideAction) ? (
+          <ButtonLink variant="secondary" to="/client">
+            Go to your dashboard
           </ButtonLink>
         ) : null}
       </div>

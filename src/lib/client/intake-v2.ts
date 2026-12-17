@@ -56,10 +56,19 @@ export const WIZARD_RADAR_LINES: Record<number, string> = {
   4: "Confirm the process, then deploy the agents. I'll prepare the blueprint and start the search.",
 };
 
-export const NEW_ROLE_RADAR_LINE =
-  "What's the role called? I'll open its brief, and you can drop in the job description on the next screen.";
+export const NEW_ROLE_RADAR_LINE = "Paste the job description below and I'll fill in the rest.";
 
-export const DEPLOY_LABEL = "Deploy the agents";
+/** First-Time Flow report (A6): the deploy button says what it does. */
+export const DEPLOY_LABEL = "Deploy sourcing agents";
+
+/** Progress while the role is saved and submitted (F-31). */
+export const DEPLOY_PROGRESS = {
+  saving: "Saving your role…",
+  deploying: "Deploying… sending your brief to Deep Search Radar",
+} as const;
+
+/** One honest sentence about review (decision 1, until John decides otherwise). */
+export const REVIEW_LINE = "We review every new role within 1 business day, then the agents start.";
 
 export function radarLine(lines: Record<string | number, string>, key: string | number): string | null {
   return lines[key] ?? null;

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import type { IncompleteRole } from "@/lib/position-readiness.functions";
+import { roleDetailsReassurance } from "@/lib/client/role-details-copy";
 
 /**
  * Optional polish, not a blocker. Intake stays light on purpose: anything still
@@ -9,7 +10,7 @@ import type { IncompleteRole } from "@/lib/position-readiness.functions";
  */
 export function RoleDetailsNeededBanner({
   roles,
-  sourcingLive = true,
+  sourcingLive = false,
 }: {
   roles: IncompleteRole[];
   /**
@@ -35,9 +36,7 @@ export function RoleDetailsNeededBanner({
           : `${roles.length} roles can be sharpened with a few optional details`}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {sourcingLive
-          ? "Nothing is blocked — your workspace is live and sourcing is already moving. Add these now if you like, or we go over them together on the call."
-          : "These details are not what you are waiting on. Add them now if you like, or we go over them together on the call."}
+        {roleDetailsReassurance(roles, sourcingLive)}
       </p>
 
       <ul className="mt-4 space-y-3">

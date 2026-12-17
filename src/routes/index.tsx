@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { RunChapters } from "@/components/home/run-chapters";
 import { RunHero } from "@/components/home/run-hero";
@@ -38,15 +38,11 @@ export const Route = createFileRoute("/")({
  */
 function Home() {
   const { role } = Route.useSearch();
-  const navigate = useNavigate();
-  // Running a role from the hero keeps the visitor here: the address gains
-  // the role, the field redraws and every chapter speaks about it.
-  const runRole = (next: string) =>
-    void navigate({ to: "/", search: next ? { role: next } : {}, replace: true, resetScroll: false });
+  // "Run this role" goes straight to /start with the role (RoleInput).
   const roleTitle = role || SAMPLE_SHORTLIST_ROLE;
   return (
     <SiteShell hideLinkHub hideClosingBand>
-      <RunHero role={role} onRun={runRole} />
+      <RunHero role={role} />
       <ProductTour />
       <SectorBand />
       <RunChapters role={roleTitle} lastUpdated={OFFER_LAST_UPDATED_LABEL} />

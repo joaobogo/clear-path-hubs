@@ -86,6 +86,7 @@ import {
   JD_ACCEPT_ATTR,
 
   EXPRESS_IDEMPOTENCY_KEY,
+  EXPRESS_DRAFT_KEY,
   INTAKE_STEPS,
   INTAKE_TOTAL_MINUTES,
   STEP_FIELDS,
@@ -127,6 +128,7 @@ import { FieldExamples } from "@/components/intake/field-examples";
 import { RequirementsList, type SuggestionState } from "@/components/intake/requirements-list";
 import type { JdBlueprint } from "@/lib/jd-blueprint";
 import { supabase } from "@/integrations/supabase/client";
+import { intakeGoesToStart } from "@/lib/start/start-flow";
 import { lovable } from "@/integrations/lovable/index";
 import { clearIntakeDraft } from "@/lib/intake-draft.functions";
 import {
@@ -1048,6 +1050,30 @@ function ExpressIntakePage() {
       let signedInEmail: string | null = null;
       try {
         const { data: sess } = await supabase.auth.getSession();
+        // First-time flow (report A3): a plain signed-out visit goes to the
+        // account step at /start, carrying ?role=. Links that resume an
+        // account step, a draft, a carried or duplicated brief stay here.
+        if (!sess?.session) {
+          const params = Object.fromEntries(new URLSearchParams(window.location.search));
+          let hasLocalDraft = false;
+          try {
+            hasLocalDraft = !!localStorage.getItem(EXPRESS_DRAFT_KEY);
+          } catch {
+            /* no storage: no draft to keep */
+          }
+          if (
+            !hasLocalDraft &&
+            intakeGoesToStart({ ...params, carry: carryParam, duplicate: duplicateParam })
+          ) {
+            clearTimeout(safety);
+            void navigate({
+              to: "/start",
+              search: { role: roleFromSearch(params.role) || undefined } as never,
+              replace: true,
+            });
+            return;
+          }
+        }
         if (sess?.session) {
           const { data } = await supabase.auth.getUser();
           const user = data?.user;
@@ -2252,7 +2278,7 @@ function ExpressIntakePage() {
 
 
       trackFgv(FGV_EVENTS.formSubmit, { form_type: "employer_intake" });
-      trackConfirmedConversion({ formType: "employer_intake", serviceInterest: "recruiting_subscription", destinationBrand: "taasflow", submissionId: body.intakeId ?? "" });
+      trackConfirmedConversion({ formType: "employer_intake", serviceInterest: "recruiting_pilot", destinationBrand: "taasflow", submissionId: body.intakeId ?? "" });
 
       trackEvent("express_intake_submitted", {
         flow: "express_onboarding",
@@ -4030,7 +4056,7 @@ function ExpressIntakePage() {
             <div className="rounded-lg bg-[color:var(--brand-navy)]/4 p-4">
               <p className="text-sm font-semibold">What happens after you submit</p>
               <ol className="mt-2 space-y-1 text-sm leading-relaxed text-[color:var(--brand-navy)]/75">
-                <li>1. Your account and workspace are created — free.</li>
+                <li>1. Your account and workspace are created.</li>
                 <li>2. We review the role and confirm we can deliver it.</li>
                 {PAYMENTS_ENABLED ? (
                   <li>

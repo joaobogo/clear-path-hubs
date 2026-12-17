@@ -68,6 +68,9 @@ describe("funnel pages", () => {
     const src = read("src/routes/pilot.tsx");
     expect(src).toContain("One role. Ten candidates. Five days.");
     expect(src).toContain('source="pilot-hero"');
+    // The pilot card is an explainer: its one action is the self-serve start.
+    expect(src).toContain("CTA_PRIMARY.to");
+    expect(src).not.toContain("EmployerInquiryForm");
     expect(src).not.toMatch(/Start the pilot intake|Start intake|Day 3|free trial|weekly/i);
   });
 

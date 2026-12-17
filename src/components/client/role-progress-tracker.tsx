@@ -84,7 +84,9 @@ export function RoleProgressTracker({
               <div className="mt-1.5 min-w-0">
                 <p
                   className={cn(
-                    "flex items-center gap-1 truncate leading-tight",
+                    // Labels wrap (hyphenated) rather than truncate: at ~1150px
+                    // "Screening" and "Shortlist" were cut to "Screeni" (F-33).
+                    "flex items-start gap-1 leading-tight",
                     compact ? "text-[10px]" : "text-xs",
                     step.state === "current"
                       ? "font-semibold text-foreground"
@@ -95,9 +97,9 @@ export function RoleProgressTracker({
                   title={step.hint}
                 >
                   {step.state === "done" ? (
-                    <Check className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                    <Check className="mt-px h-3 w-3 shrink-0 text-muted-foreground/70" />
                   ) : null}
-                  <span className="truncate">{step.label}</span>
+                  <span className="min-w-0 break-words hyphens-auto">{step.label}</span>
                 </p>
                 <p
                   className={cn(

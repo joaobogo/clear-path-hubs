@@ -2,7 +2,7 @@
 // Three steps: Requisition → Candidate profile & gates → Locations.
 // Job-post personalisation lives on the publish flow, not here.
 import { RadarGuide } from "@/components/client/mission/radar-guide";
-import { DEPLOY_LABEL, WIZARD_RADAR_LINES, radarLine } from "@/lib/client/intake-v2";
+import { DEPLOY_LABEL, DEPLOY_PROGRESS, WIZARD_RADAR_LINES, radarLine } from "@/lib/client/intake-v2";
 import * as React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -96,6 +96,7 @@ import { DEAL_BREAKER_WHY_IT_MATTERS } from "@/lib/client-deal-breakers";
 import { stripInlineMarkup } from "@/lib/marketing/inline-format";
 import { applyJdPrefill, blueprintToPrefill, takeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
 import { requestJdParse } from "@/lib/jd-parse-client";
+import { trackRoleDeployed } from "@/lib/tracking/pixels";
 import { quickReadJd } from "@/lib/jd-quick-read";
 import { JdReadSummary } from "@/components/positions/jd-read-summary";
 
@@ -630,15 +631,21 @@ export function PositionEditWizard({
     audience === "client" && ["draft", "needs_clarification"].includes(String(initial.status));
 
   const lifecycleFn = useServerFn(setPositionLifecycle);
+  // What Deploy is doing right now, so the button never sits on a bare
+  // "Submitting…" for 20 seconds (First-Time Flow report F-31).
+  const [deployStep, setDeployStep] = useState<keyof typeof DEPLOY_PROGRESS>("saving");
   const submitMutation = useMutation({
     mutationFn: async () => {
+      setDeployStep("saving");
       // reqDirty used to trigger a brief save, which does not write locations at
       // all — unsaved location edits were silently dropped on submit.
       if (reqDirty && reqSaveRef.current) await reqSaveRef.current();
       if (contentDirty) await saveMutation.mutateAsync();
+      setDeployStep("deploying");
       return lifecycleFn({ data: { positionId: state.id, action: "submit" } });
     },
     onSuccess: async () => {
+      trackRoleDeployed({ positionId: state.id, source: audience });
       toast.success("Role submitted for review. We'll come back with questions or a shortlist.");
       await Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
       navigate({ to: submittedTo ?? returnTo });
@@ -1823,7 +1830,13 @@ export function PositionEditWizard({
                         : undefined
                     }
                   >
-                    {submitMutation.isPending ? "Submitting…" : radarGuide ? DEPLOY_LABEL : "Submit for review"}
+                    {radarGuide
+                      ? submitMutation.isPending
+                        ? DEPLOY_PROGRESS[deployStep]
+                        : DEPLOY_LABEL
+                      : submitMutation.isPending
+                        ? "Submitting…"
+                        : "Submit for review"}
                   </Button>
                 )
               )}

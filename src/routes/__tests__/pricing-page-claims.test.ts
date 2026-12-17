@@ -67,7 +67,7 @@ describe("package cards", () => {
   it("shows the pilot first with the primary action, others send a message", () => {
     expect(PRICING_TIERS[0]!.id).toBe("pilot");
     expect(PRICING_TIERS[0]!.ctaLabel).toBe(CTA_PRIMARY.label);
-    expect(PRICING_TIERS[0]!.ctaTo).toBe("/pilot");
+    expect(PRICING_TIERS[0]!.ctaTo).toBe("/start");
     for (const t of PRICING_TIERS.filter((x) => x.id !== "pilot" && x.id !== "enterprise")) {
       expect(t.ctaLabel).toBe(CTA_MESSAGE.label);
     }

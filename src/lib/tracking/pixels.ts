@@ -793,3 +793,25 @@ export function verifyTrackers(): Record<TrackerKey, TrackerStatus> {
     hotjar: build("hotjar", HOTJAR_ID, typeof w.hj === "function"),
   };
 }
+
+/* ------------------------------------------------- first-time funnel -- */
+
+/**
+ * The visitor created their account on /start. Fire once, after the account
+ * exists. `method` is how they signed up (password, magic_link, google).
+ */
+export function trackSignUp(params: { method?: string; source?: string } = {}) {
+  trackEvent("sign_up", { method: params.method ?? "password", source: params.source ?? "start" });
+}
+
+/**
+ * The first role was deployed: the agents start once the team confirms the
+ * brief. Never send the role title or company name, only ids and the source.
+ */
+export function trackRoleDeployed(params: { positionId?: string; source?: string; firstRole?: boolean } = {}) {
+  trackEvent("role_deployed", {
+    position_id: params.positionId,
+    source: params.source ?? "start",
+    first_role: params.firstRole ?? true,
+  });
+}

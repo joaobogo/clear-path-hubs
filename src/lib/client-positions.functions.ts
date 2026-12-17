@@ -747,11 +747,18 @@ export const archiveWorkspacePosition = createServerFn({ method: "POST" })
       .eq("organization_id", data.orgId)
       .maybeSingle();
     if (!before) throw new Error("We couldn't find that role in your workspace.");
-    if ((before as AnyRow).status === "archived")
-      return { ok: true as const, already: true as const, trace_id };
-    const { error } = await context.supabase
+    const previousStatus = String((before as AnyRow).status ?? "");
+    if (previousStatus === "archived")
+      return { ok: true as const, already: true as const, trace_id, previousStatus };
+    // The update runs with the service role AFTER assertEditor, exactly like
+    // the role page's "Archive role" (runSetRoleState). With the user's own
+    // client the RLS policy positions_editor_update only allows draft /
+    // submitted / needs_clarification as the NEW status, so a client admin
+    // could never archive from the editor (QA F-01). RLS is not loosened.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as unknown as AnyRow)
       .from("positions")
-      .update({ status: "archived" } as never)
+      .update({ status: "archived" })
       .eq("id", data.positionId)
       .eq("organization_id", data.orgId);
     if (error) throw new Error(error.message);
@@ -765,7 +772,56 @@ export const archiveWorkspacePosition = createServerFn({ method: "POST" })
       after: { id: data.positionId, status: "archived" },
       trace_id,
     });
-    return { ok: true as const, already: false as const, trace_id };
+    return { ok: true as const, already: false as const, trace_id, previousStatus };
+  });
+
+/**
+ * Undo for the editor's Archive: put an archived role back to the status it
+ * had (draft, submitted or needs clarification). Same service-role path as
+ * the archive itself, after assertEditor; never publishes anything.
+ */
+export const RESTORABLE_ROLE_STATUSES = ["draft", "submitted", "needs_clarification"] as const;
+export const restoreWorkspacePosition = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { orgId: string; positionId: string; toStatus: string }) =>
+    z
+      .object({
+        orgId: z.string().uuid(),
+        positionId: z.string().uuid(),
+        toStatus: z.enum(RESTORABLE_ROLE_STATUSES),
+      })
+      .parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    await assertEditor(context.supabase, context.userId, data.orgId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const s = supabaseAdmin as unknown as AnyRow;
+    const { data: before } = await s
+      .from("positions")
+      .select("id, status")
+      .eq("id", data.positionId)
+      .eq("organization_id", data.orgId)
+      .maybeSingle();
+    if (!before) throw new Error("We couldn't find that role in your workspace.");
+    if ((before as AnyRow).status !== "archived")
+      return { ok: true as const, status: String((before as AnyRow).status) };
+    const { error } = await s
+      .from("positions")
+      .update({ status: data.toStatus })
+      .eq("id", data.positionId)
+      .eq("organization_id", data.orgId);
+    if (error) throw new Error(error.message);
+    await writeAudit(context.supabase, {
+      actor: context.userId,
+      action: "client.position.restore",
+      entity_type: "positions",
+      entity_id: data.positionId,
+      organization_id: data.orgId,
+      before,
+      after: { id: data.positionId, status: data.toStatus },
+      trace_id: crypto.randomUUID(),
+    });
+    return { ok: true as const, status: data.toStatus };
   });
 
 /**
@@ -806,7 +862,17 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
       _actor_user_id: context.userId,
       _reason: "Deleted by the workspace from the role editor",
     } as never);
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Until migration 20260904090000_client_may_delete_own_draft is applied,
+      // the database refuses a client's delete with "forbidden". Say what is
+      // true instead of blaming the person's access (QA F-01 / F-28).
+      if (/forbidden|not allowed|permission/i.test(error.message)) {
+        throw new Error(
+          "Deleting drafts isn't available for workspaces yet. Archive the role instead: it moves to Closed and you can restore it.",
+        );
+      }
+      throw new Error(error.message);
+    }
     await writeAudit(context.supabase, {
       actor: context.userId,
       action: "client.position.delete",

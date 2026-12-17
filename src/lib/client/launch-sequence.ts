@@ -30,6 +30,11 @@ export const LAUNCH_STEPS = [
 
 export const LAUNCH_EYEBROW = "DEEP SEARCH RADAR · LAUNCHING YOUR SEARCH";
 export const LIVE_EYEBROW = "DEEP SEARCH RADAR · LIVE";
+export const REVIEW_EYEBROW = "DEEP SEARCH RADAR · UNDER REVIEW";
+/** What a submitted role shows once its blueprint is in: it is waiting for our review, not running. */
+export const UNDER_REVIEW_HEADLINE = "Under review — we review it within 1 business day, then the agents start";
+/** positions.status values that mean the role is waiting for TaaSFlow's review. */
+export const REVIEW_STATUSES: ReadonlySet<string> = new Set(["submitted", "under_review", "needs_clarification"]);
 export const LOG_MAX_VISIBLE = 11;
 
 /** How far along the blueprint is, in the order the pipeline moves. */
@@ -103,6 +108,8 @@ export type LaunchSequenceInput = {
     created_at?: string | null;
     blueprint_status?: string | null;
     blueprint_generated_at?: string | null;
+    /** positions.status; a submitted role is under review, not launching. */
+    status?: string | null;
   };
   launch: Pick<RoleLaunchState, "stages" | "channels" | "firstCandidatesExpected" | "delayed"> | null;
   summary: BlueprintSummary | null;
@@ -294,10 +301,14 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
   const isClosed = liveStage?.state === "done" && liveStage.label === "Role closed";
   const liveDay = isLive && liveStage?.at ? `${formatShortDayMonth(liveStage.at, "", zone)}`.trim() : "";
 
+  // A role still waiting for our review is not launching yet (F-30/F-31).
+  const underReview = !isLive && !isClosed && REVIEW_STATUSES.has(String(p.status ?? ""));
+
   let headline: string;
   if (failed) headline = "Handed to a TaaSFlow specialist";
   else if (isClosed) headline = "This search is closed.";
   else if (isLive) headline = liveDay ? `Deep Search Radar has been running since ${liveDay}.` : "Deep Search Radar is running.";
+  else if (underReview && blueprintDone) headline = UNDER_REVIEW_HEADLINE;
   else if (qualityDone) headline = "Your agents are deploying.";
   else if (blueprintDone && anyMoving) headline = "Deploying your agents across every channel…";
   else if (blueprintDone && briefStage?.state !== "done") headline = "Your role blueprint is ready.";
@@ -318,7 +329,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
 
   return {
     phase: failed ? "failed" : qualityDone ? "done" : "running",
-    eyebrow: isLive || isClosed ? LIVE_EYEBROW : LAUNCH_EYEBROW,
+    eyebrow: isLive || isClosed ? LIVE_EYEBROW : underReview ? REVIEW_EYEBROW : LAUNCH_EYEBROW,
     headline,
     roleLine,
     orb: failed ? "attention" : qualityDone ? "done" : "working",

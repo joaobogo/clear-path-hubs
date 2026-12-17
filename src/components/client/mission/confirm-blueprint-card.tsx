@@ -1,5 +1,5 @@
 import { Card } from "./card";
-import { PrimaryButton } from "./buttons";
+import { blueprintHasContent } from "@/lib/positions/blueprint-review";
 
 /**
  * The one thing a client must do once the role blueprint is drafted: confirm
@@ -13,7 +13,10 @@ export function awaitingBlueprintConfirm(position: {
   blueprint_status?: string | null;
   blueprint_confirmed_at?: string | null;
   approved_at?: string | null;
+  blueprint?: unknown;
 }): boolean {
+  // Never ask to confirm a blueprint there is nothing to read in (QA F-35).
+  if ("blueprint" in position && !blueprintHasContent(position.blueprint)) return false;
   return (
     position.blueprint_status === "ready" &&
     !position.blueprint_confirmed_at &&
@@ -35,19 +38,20 @@ export function ConfirmBlueprintCard(props: {
         <p className="mc-eyebrow">Next step · waiting on you</p>
         <p className="mt-1 font-semibold">Confirm the role blueprint</p>
         <p className="text-sm" style={{ color: "var(--mc-text-2)" }}>
-          Deep Search Radar drafted the blueprint from your job description. Check it, then confirm so sourcing can
-          start.
+          Deep Search Radar drafted the blueprint from your job description. It's shown below: check it, then press
+          "Looks right, start sourcing" under it.
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        {props.reviewHref ? (
-          <a href={props.reviewHref} className="text-sm font-medium" style={{ color: "var(--mc-link)" }}>
-            Check it first
-          </a>
-        ) : null}
-        <PrimaryButton onClick={props.onConfirm} disabled={props.confirming || props.disabled} data-testid="confirm-blueprint">
-          {props.confirming ? "Confirming…" : "Confirm blueprint"}
-        </PrimaryButton>
+        {/* The confirm button lives UNDER the blueprint itself (QA F-35), so it
+            can never be pressed without the blueprint on screen. */}
+        <a
+          href={props.reviewHref ?? "#role-blueprint"}
+          className="mc-btn mc-btn--primary"
+          data-testid="check-blueprint"
+        >
+          Check the blueprint
+        </a>
       </div>
     </Card>
   );

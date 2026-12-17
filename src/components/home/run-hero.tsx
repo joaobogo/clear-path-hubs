@@ -9,6 +9,7 @@ import { EvidenceStrip, type EvidenceState } from "@/components/signature/eviden
 import { RoleInput } from "@/components/system/role-input";
 import { BookCallButton } from "@/components/marketing/book-call-button";
 import { offer } from "@/config/offer";
+import { HERO_SUBLINE, PRICE_SENTENCE } from "@/config/cta";
 import { ROLE_SUGGESTIONS } from "@/config/role-suggestions";
 import {
   PREVIEW_RUN_FUNNEL,
@@ -190,6 +191,9 @@ export function RunHero({ role, onRun }: { role?: string; onRun?: (role: string)
                 onRun={onRun}
                 className="border-[color:var(--blue-200)] [box-shadow:0_18px_40px_-24px_var(--blue-300)]"
               />
+              <p className="mt-3 text-sm leading-relaxed text-[color:var(--slate)]" data-testid="hero-subline">
+                {HERO_SUBLINE} {PRICE_SENTENCE}
+              </p>
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link

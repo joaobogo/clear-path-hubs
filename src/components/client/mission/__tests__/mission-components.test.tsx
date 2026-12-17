@@ -177,6 +177,7 @@ describe("client layout with the switch", () => {
   });
 
   it("reads the switch for the active workspace only", () => {
-    expect(layout).toMatch(/useClientExperienceV2Query\(active\?\.organization_id \?\? null\)/);
+    // Loading-aware read (F-16): same workspace, same query, plus "still loading".
+    expect(layout).toMatch(/useClientExperienceV2QueryState\(\s*active\?\.organization_id \?\? null,?\s*\)/);
   });
 });

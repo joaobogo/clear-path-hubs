@@ -14,10 +14,11 @@ import { useClientOrgSearch } from "@/lib/use-client-org";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { toastError } from "@/lib/toast-error";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
-import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { useClientExperienceV2State } from "@/hooks/use-client-experience-v2";
 import { RadarFormLayout, RadarGuide } from "@/components/client/mission/radar-guide";
 import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
-import { NEW_ROLE_RADAR_LINE } from "@/lib/client/intake-v2";
+import { NEW_ROLE_RADAR_LINE, REVIEW_LINE } from "@/lib/client/intake-v2";
+import { carriedRoleTitle } from "@/lib/start/start-flow";
 import { JdQuickStartFields, useJdQuickStart } from "@/components/positions/jd-quick-start";
 import { storeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
 
@@ -37,6 +38,11 @@ const ESSENTIALS = [
 ];
 
 export const Route = createFileRoute("/_authenticated/client/positions/new")({
+  // ?title= carries the role from the homepage / account step (/start).
+  validateSearch: (s: Record<string, unknown>): { title?: string } => {
+    const title = carriedRoleTitle(s.title);
+    return title ? { title } : {};
+  },
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.positions.new.tsx"),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   head: () => ({
@@ -53,7 +59,8 @@ function NewRolePage() {
   const ctxFn = useServerFn(getClientContext);
   const createFn = useServerFn(createWorkspacePosition);
   const orgSearch = useClientOrgSearch();
-  const [title, setTitle] = useState("");
+  const carried = Route.useSearch().title ?? "";
+  const [title, setTitle] = useState(carried);
   const jd = useJdQuickStart();
 
   const ctxQuery = useQuery({
@@ -96,7 +103,7 @@ function NewRolePage() {
   const valid = !!orgId && (title.trim().length >= 2 || jd.hasDescription);
   const busy = create.isPending || jd.reading;
   // Client experience switch (Phase 5 · Screen 3): same fields, same calls.
-  const experienceV2 = useClientExperienceV2();
+  const { v2: experienceV2, loading: experienceLoading } = useClientExperienceV2State();
   const startRole = async () => {
     if (!valid || busy) return;
     if (!jd.hasDescription) {
@@ -136,6 +143,18 @@ function NewRolePage() {
     );
   }
 
+  // Switch not known yet (first visit, nothing remembered): a skeleton, never
+  // the old form for a moment (F-16).
+  if (experienceLoading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:px-6" aria-busy="true" data-testid="new-role-loading">
+        <span className="sr-only">Loading…</span>
+        <div className="h-8 w-1/2 animate-pulse rounded bg-muted" />
+        <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-64 w-full animate-pulse rounded bg-muted" />
+      </div>
+    );
+  }
   if (experienceV2) {
     return (
       <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
@@ -147,8 +166,8 @@ function NewRolePage() {
             </h1>
             <p className="mt-1 text-sm" style={{ color: "var(--mc-muted)" }}>
               {orgName
-                ? `Creates a draft in ${orgName}. Nothing goes live until we've reviewed it.`
-                : "Creates a draft in your workspace. Nothing goes live until we've reviewed it."}
+                ? `For ${orgName}. ${REVIEW_LINE}`
+                : REVIEW_LINE}
             </p>
             <div className="mt-5 space-y-2">
               <Label htmlFor="new-role-title">Role title</Label>

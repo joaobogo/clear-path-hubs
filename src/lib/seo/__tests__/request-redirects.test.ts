@@ -76,7 +76,7 @@ describe("dead language folders", () => {
     expect(lang("/it/book-a-call")).toBe("/contact");
     expect(lang("/pt/industries/tech")).toBe("/industries/technology");
     expect(lang("/nl/resources/recruiting-as-a-service")).toBe("/recruiting-as-a-service");
-    expect(lang("/ko/pilot/intake")).toBe("/intake");
+    expect(lang("/ko/pilot/intake")).toBe("/start");
   });
 
   it("walks an unknown deep path up to the closest existing parent", () => {
@@ -151,7 +151,7 @@ describe("composed request redirects (one hop)", () => {
       expect(resolvePathRedirect(`/resources/${from}`)).toEqual({ path: to });
     }
     expect(resolvePathRedirect("/industries/non-profit")).toEqual({ path: "/industries/nonprofit" });
-    expect(resolvePathRedirect("/pilot/intake")).toEqual({ path: "/intake" });
+    expect(resolvePathRedirect("/pilot/intake")).toEqual({ path: "/start" });
   });
 
   it("folds case and a table into one hop (no chain through the case rule)", () => {

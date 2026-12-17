@@ -27,6 +27,31 @@ export const CLIENT_EXPERIENCE_QUERY_OPTIONS = {
  * seconds after the column was added, stayed "off" in that tab for good.
  */
 export function useClientExperienceV2Query(orgId: string | null): boolean {
+  return useClientExperienceV2QueryState(orgId).v2;
+}
+
+/** The switch's answer, and whether it is still unknown. */
+export type ClientExperienceState = { v2: boolean; loading: boolean };
+
+/**
+ * `loading` is true only while the first read for a workspace is in flight
+ * and no last-known answer was kept on this device (warm-start.ts). Pages that
+ * look different with the switch on show a skeleton then, instead of opening
+ * in the old look and swapping a moment later (F-16). With a warm answer, an
+ * error, or no workspace it is false and `v2` is as for the boolean read.
+ */
+export function experienceStateFrom(q: {
+  enabled: boolean;
+  data: { v2: boolean } | undefined;
+  isPending: boolean;
+}): ClientExperienceState {
+  return {
+    v2: q.data?.v2 === true,
+    loading: q.enabled && q.data === undefined && q.isPending,
+  };
+}
+
+export function useClientExperienceV2QueryState(orgId: string | null): ClientExperienceState {
   const read = useServerFn(getClientExperienceFlag);
   const q = useQuery({
     queryKey: clientExperienceQueryKey(orgId),
@@ -44,12 +69,19 @@ export function useClientExperienceV2Query(orgId: string | null): boolean {
     initialDataUpdatedAt: 0,
     ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
-  return q.data?.v2 === true;
+  return experienceStateFrom({ enabled: !!orgId, data: q.data, isPending: q.isPending });
 }
 
 export const ClientExperienceContext = createContext<boolean>(false);
+/** True while the client layout is still waiting for the switch's first answer. */
+export const ClientExperienceLoadingContext = createContext<boolean>(false);
 
 /** True only inside a workspace whose switch staff turned on. */
 export function useClientExperienceV2(): boolean {
   return useContext(ClientExperienceContext);
+}
+
+/** Loading-aware read: show a skeleton while `loading`, not the old screen. */
+export function useClientExperienceV2State(): ClientExperienceState {
+  return { v2: useContext(ClientExperienceContext), loading: useContext(ClientExperienceLoadingContext) };
 }

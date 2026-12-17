@@ -1,14 +1,16 @@
 import { useId, useState, type FormEvent } from "react";
-import { CTA_RUN_ROLE } from "@/config/cta";
+import { useNavigate } from "@tanstack/react-router";
+import { CTA_RUN_ROLE, startHref } from "@/config/cta";
 import { cleanRole, ROLE_INPUT_MAX } from "@/lib/marketing/role-input";
 import { trackEvent } from "@/lib/tracking/pixels";
 import { cn } from "@/lib/utils";
 import { runButtonClass } from "@/components/system/run-button";
-import { RunRoleDialog } from "@/components/system/run-role-dialog";
 
 /**
  * RoleInput (The Run): "I'm hiring a …", a typed role, one button.
- * Submits on Enter and carries the role to Intake as ?role=.
+ * Submits on Enter and goes straight to the self-serve start (/start) with
+ * the role carried as ?role= — no lead popup in between (first-time flow,
+ * 17 Dec: the popup made visitors think they were done).
  *
  * Sizes: "site" 68 high (hero, hub, industry pages), "closing" 84 (the
  * closing band). It reads the surface it sits on, so on the blue band the
@@ -28,34 +30,24 @@ export function RoleInput({
   source: string;
   /** Typical roles offered under the field. */
   suggestions?: readonly string[];
-  /**
-   * The homepage keeps the visitor on the page and redraws every chapter for
-   * the role. Everywhere else the input opens Intake with the role filled in.
-   */
+  /** Called with the cleaned role just before leaving for /start. */
   onRun?: (role: string) => void;
   className?: string;
 }) {
   const id = useId();
   const listId = `${id}-roles`;
   const [role, setRole] = useState(defaultRole);
-  const [dialogRole, setDialogRole] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const clean = cleanRole(role);
     trackEvent("role_typed", { source, has_role: clean.length > 0 });
     onRun?.(clean);
-    setDialogRole(clean);
+    void navigate({ href: startHref(clean) });
   };
 
   return (
-    <>
-    <RunRoleDialog
-      open={dialogRole !== null}
-      onOpenChange={(o) => !o && setDialogRole(null)}
-      role={dialogRole ?? ""}
-      source={source}
-    />
     <form
       onSubmit={submit}
       role="search"
@@ -105,6 +97,5 @@ export function RoleInput({
         {CTA_RUN_ROLE.label}
       </button>
     </form>
-    </>
   );
 }

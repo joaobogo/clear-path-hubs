@@ -57,6 +57,7 @@ import { Route as SitemapJobsDotxmlRouteImport } from './routes/sitemap-jobs[.]x
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SolutionsRouteImport } from './routes/solutions'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as SubscriptionRecruitingRouteImport } from './routes/subscription-recruiting'
 import { Route as SystemRouteImport } from './routes/system'
@@ -466,6 +467,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SolutionsRoute = SolutionsRouteImport.update({
   id: '/solutions',
   path: '/solutions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatusRoute = StatusRouteImport.update({
@@ -1465,6 +1471,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
+  '/start': typeof StartRoute
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
@@ -1684,6 +1691,7 @@ export interface FileRoutesByTo {
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
+  '/start': typeof StartRoute
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
@@ -1895,6 +1903,7 @@ export interface FileRoutesById {
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/solutions': typeof SolutionsRoute
+  '/start': typeof StartRoute
   '/status': typeof StatusRoute
   '/subscription-recruiting': typeof SubscriptionRecruitingRoute
   '/system': typeof SystemRoute
@@ -2116,6 +2125,7 @@ export interface FileRouteTypes {
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
+    | '/start'
     | '/status'
     | '/subscription-recruiting'
     | '/system'
@@ -2335,6 +2345,7 @@ export interface FileRouteTypes {
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
+    | '/start'
     | '/status'
     | '/subscription-recruiting'
     | '/system'
@@ -2545,6 +2556,7 @@ export interface FileRouteTypes {
     | '/sitemap-pages.xml'
     | '/sitemap.xml'
     | '/solutions'
+    | '/start'
     | '/status'
     | '/subscription-recruiting'
     | '/system'
@@ -2766,6 +2778,7 @@ export interface RootRouteChildren {
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SolutionsRoute: typeof SolutionsRoute
+  StartRoute: typeof StartRoute
   StatusRoute: typeof StatusRoute
   SubscriptionRecruitingRoute: typeof SubscriptionRecruitingRoute
   SystemRoute: typeof SystemRoute
@@ -3173,6 +3186,13 @@ declare module '@tanstack/react-router' {
       path: '/solutions'
       fullPath: '/solutions'
       preLoaderRoute: typeof SolutionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/status': {
@@ -4766,6 +4786,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SolutionsRoute: SolutionsRoute,
+  StartRoute: StartRoute,
   StatusRoute: StatusRoute,
   SubscriptionRecruitingRoute: SubscriptionRecruitingRoute,
   SystemRoute: SystemRoute,

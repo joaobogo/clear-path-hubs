@@ -278,9 +278,9 @@ function TalentAsAServicePage() {
               <time dateTime={TAAS_REVIEWED}>{formatDate(TAAS_REVIEWED)}</time>
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <RunLinkButton to="/pilot">Start the {PRICE_PILOT_DISPLAY} pilot</RunLinkButton>
-              <RunLinkButton to="/intake" variant="ghost">
-                Share a role
+              <RunLinkButton to="/start">Start the {PRICE_PILOT_DISPLAY} pilot</RunLinkButton>
+              <RunLinkButton to="/contact" variant="ghost">
+                Send us a message
               </RunLinkButton>
             </div>
           </div>
@@ -487,8 +487,8 @@ function TalentAsAServicePage() {
         eyebrow="Try it on one role"
         title={`Run one role for ${PRICE_PILOT_DISPLAY} and judge the shortlist yourself.`}
         description="The pilot is a paid evaluation of one role, one time per company. You see the brief, the evidence and the ranked shortlist before you decide on more."
-        primary={{ to: "/pilot", label: `Start the ${PRICE_PILOT_DISPLAY} pilot` }}
-        secondary={{ to: "/intake", label: "Share a role" }}
+        primary={{ to: "/start", label: `Start the ${PRICE_PILOT_DISPLAY} pilot` }}
+        secondary={{ to: "/contact", label: "Send us a message" }}
       />
     </SiteShell>
   );

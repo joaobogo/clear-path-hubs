@@ -7,6 +7,7 @@
  * row (only when one exists). Before ready, no number is ever shown.
  */
 import type { OrbState } from "@/components/client/mission/radar-orb";
+import { hasJobDescription } from "@/lib/positions/blueprint-review";
 
 export const RADAR_SCAN_STEPS = [
   "Reading your job description",
@@ -157,9 +158,15 @@ export function radarScanModel(input: RadarScanInput): RadarScanModel {
 export function isPreparingOnRolePage(position: {
   status?: string | null;
   blueprint_status?: string | null;
+  description?: string | null;
+  jd_file_name?: string | null;
+  jd_source?: string | null;
 } | null | undefined): boolean {
   const status = String(position?.blueprint_status ?? "none");
   const positionStatus = String(position?.status ?? "draft");
   const decisionReady = positionStatus === "active" || positionStatus === "closed" || positionStatus === "archived";
-  return positionStatus !== "closed" && status !== "ready" && status !== "none" && !!status && !decisionReady;
+  // A draft with no job description has nothing to analyse (QA F-27): the
+  // panel shows "Add a job description", so the radar must not claim to scan.
+  const noJobDescription = status !== "ready" && !hasJobDescription(position);
+  return positionStatus !== "closed" && status !== "ready" && status !== "none" && !!status && !decisionReady && !noJobDescription;
 }

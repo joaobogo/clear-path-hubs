@@ -4,6 +4,8 @@ import {
   launchSequenceModel,
   LAUNCH_STEPS,
   replayDelays,
+  LAUNCH_EYEBROW,
+  REVIEW_EYEBROW,
   type LaunchSequenceInput,
 } from "../launch-sequence";
 import type { LaunchChannel, LaunchStage } from "@/lib/role-launch";
@@ -188,3 +190,38 @@ describe("elapsed and replay timing", () => {
     expect(replayDelays([{ at: at(0) }, { at: at(1) }], { speed: 10 })).toEqual([700, 350]);
   });
 });
+
+describe("launch sequence: a submitted role is under review, not launching (F-30/F-31)", () => {
+  const doneBase = () => {
+    const base = input("ready");
+    base.launch!.stages = stages({ brief: { state: "done", at: at(60) }, channels: { state: "done", at: at(70) }, quality: { state: "done", at: at(90) } });
+    return base;
+  };
+
+  it.each(["submitted", "under_review", "needs_clarification"])("%s: review eyebrow and headline", (status) => {
+    const base = doneBase();
+    base.position.status = status;
+    const m = launchSequenceModel(base);
+    expect(m.eyebrow).toBe(REVIEW_EYEBROW);
+    expect(m.eyebrow).not.toBe(LAUNCH_EYEBROW);
+    expect(m.headline).toBe("Under review — we review it within 1 business day, then the agents start");
+    expect(m.headline).not.toMatch(/deploying|launching/i);
+  });
+
+  it("while the blueprint is still being read, the eyebrow already says under review", () => {
+    const base = input("analyzing_jd");
+    base.position.status = "submitted";
+    const m = launchSequenceModel(base);
+    expect(m.eyebrow).toBe(REVIEW_EYEBROW);
+    expect(m.headline).toBe("Reading your job description…");
+  });
+
+  it("an approved or active role keeps the launch wording", () => {
+    const base = doneBase();
+    base.position.status = "approved";
+    const m = launchSequenceModel(base);
+    expect(m.eyebrow).toBe(LAUNCH_EYEBROW);
+    expect(m.headline).toBe("Your agents are deploying.");
+  });
+});
+

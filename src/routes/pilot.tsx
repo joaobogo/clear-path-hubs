@@ -2,13 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { getPage } from "@/lib/marketing/content";
 import { marketingHead } from "@/lib/marketing/head";
 import { SiteShell, PublicPage, PublicSection } from "@/components/marketing/site-shell";
-import { EmployerInquiryForm } from "@/components/marketing/employer-inquiry-form";
 import { NEVER_CHARGED } from "@/content/pricing";
 import { offer, pilotPriceLabel } from "@/config/offer";
 import { PRICE_PILOT_DISPLAY } from "@/config/pricing-core";
 import { PagePhotograph } from "@/components/marketing/page-photograph";
 import pilotReview from "@/assets/page-pilot-review.jpg";
-import { CTA_MESSAGE, CTA_FULL_INTAKE, CTA_PRICING } from "@/config/cta";
+import { CTA_MESSAGE, CTA_PRICING, CTA_PRIMARY, PRICE_SENTENCE, REVIEW_SENTENCE } from "@/config/cta";
 import {
   FIRST_SHORTLIST_TIMING,
   HUMAN_OVERSIGHT_NOTE,
@@ -58,9 +57,9 @@ const NOT_INCLUDED = [
 const linkClass = "font-medium text-[color:var(--blue-600)] underline underline-offset-4 hover:no-underline";
 
 /**
- * The pilot as a checkout (The Run). The visitor arriving here has decided:
- * the left column reassures, the blue order card on the right collects and
- * stays in view. The header's button is the quiet alternative, so the card's
+ * The pilot explained (The Run). The left column reassures; the blue card on
+ * the right sends the visitor to the self-serve start (/start) and stays in
+ * view. The header's button is the quiet alternative, so the card's
  * white button is the one primary action on the page.
  */
 function PilotPage() {
@@ -141,9 +140,6 @@ function PilotPage() {
                   <Link to="/sample-shortlist" className={linkClass}>
                     See a sample top 10
                   </Link>
-                  <Link to={CTA_FULL_INTAKE.to} className={linkClass}>
-                    {CTA_FULL_INTAKE.label}
-                  </Link>
                   <Link to={CTA_MESSAGE.to} className={linkClass}>
                     {CTA_MESSAGE.label}
                   </Link>
@@ -158,8 +154,25 @@ function PilotPage() {
               <p className="mt-2 text-[15px] text-[color:var(--text-2)]">
                 One role · up to {offer.pilot.candidates} candidates · {offer.pilot.seats} seats · once per company
               </p>
-              <div className="mt-6">
-                <EmployerInquiryForm source="pilot-hero" idPrefix="pilot-hero" variant="blue" />
+              {/* Self-serve: create the account, add the role, deploy the agents
+                  (first-time flow, 17 Dec). The human path stays one link away. */}
+              <div className="mt-6 space-y-3">
+                <Link
+                  to={CTA_PRIMARY.to}
+                  data-source="pilot-hero"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-white px-5 text-base font-semibold text-[color:var(--blue-700)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {CTA_PRIMARY.label}
+                </Link>
+                <p className="text-[14px] leading-relaxed text-[color:var(--text-2)]">
+                  Create your account, add the role, deploy the agents. {PRICE_SENTENCE} {REVIEW_SENTENCE}
+                </p>
+                <p className="text-[14px] text-[color:var(--text-2)]">
+                  Rather talk first?{" "}
+                  <Link to={CTA_MESSAGE.to} className="font-semibold text-[color:var(--text)] underline underline-offset-4">
+                    {CTA_MESSAGE.label}
+                  </Link>
+                </p>
               </div>
               <dl className="mt-6 flex flex-col gap-2 border-t border-[color:var(--line)] pt-4">
                 {NEVER_CHARGED.slice(0, 3).map((label) => (

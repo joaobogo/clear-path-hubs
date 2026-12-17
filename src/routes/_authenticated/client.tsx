@@ -48,7 +48,7 @@ import { EmptyState, PermissionDenied } from "@/components/client/states";
 import { QueryErrorCard } from "@/components/client/query-error";
 import {
   ClientExperienceContext,
-  useClientExperienceV2Query,
+  useClientExperienceV2QueryState,
 } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 
@@ -277,7 +277,9 @@ function ClientLayout() {
 
   // Client experience v2 (build spec v2, section 3.2). Read once here for the
   // active workspace; anything but a confirmed "on" keeps today's screens.
-  const experienceV2 = useClientExperienceV2Query(active?.organization_id ?? null);
+  const { v2: experienceV2, loading: experienceLoading } = useClientExperienceV2QueryState(
+    active?.organization_id ?? null,
+  );
 
   const effectiveRole = staffMembershipsElsewhere
     ? permissionPreview
@@ -353,7 +355,7 @@ function ClientLayout() {
             action={
               data?.isStaff
                 ? { label: "Go to clients", to: "/admin/clients" }
-                : { label: "Submit a role", to: "/intake" }
+                : { label: "Create your workspace", to: "/start" }
             }
           >
             <p className="mt-4 text-xs text-muted-foreground">
@@ -476,6 +478,10 @@ function ClientLayout() {
     </SupportViewContext.Provider>
   );
 
+  // First visit on this device (no remembered answer) while the switch is
+  // still being read: a neutral skeleton, not the old screens (F-16, B4).
+  if (experienceLoading) return <ExperienceLoadingSkeleton />;
+
   // Switch off: exactly today's tree, no wrapper. Switch on: the same tree
   // inside the mission control scope, with the answer provided to every page.
   if (!experienceV2) return workspace;
@@ -485,6 +491,24 @@ function ClientLayout() {
         {workspace}
       </MissionControlScope>
     </ClientExperienceContext.Provider>
+  );
+}
+
+function ExperienceLoadingSkeleton() {
+  return (
+    <div
+      className="min-h-screen bg-background"
+      aria-busy="true"
+      aria-live="polite"
+      data-testid="client-experience-loading"
+    >
+      <span className="sr-only">Loading your workspace…</span>
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6">
+        <div className="h-8 w-1/3 animate-pulse rounded bg-muted" />
+        <div className="h-40 w-full animate-pulse rounded bg-muted" />
+        <div className="h-40 w-full animate-pulse rounded bg-muted" />
+      </div>
+    </div>
   );
 }
 

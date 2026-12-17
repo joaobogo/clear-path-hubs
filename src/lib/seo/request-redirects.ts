@@ -31,7 +31,7 @@ export const MOVED_RESOURCE_GUIDES: Readonly<Record<string, string>> = {
 
 /** One-off retired routes that each redirect from their own route file. */
 const RETIRED_ROUTE_PATHS: Readonly<Record<string, string>> = {
-  "/pilot/intake": "/intake",
+  "/pilot/intake": "/start",
   "/industries/non-profit": "/industries/nonprofit",
   // The briefing of the same legacy slug answered 404; send it on as well.
   "/industries/non-profit/briefing": "/industries/nonprofit/briefing",

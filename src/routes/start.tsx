@@ -1,0 +1,426 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { RadarOrb } from "@/components/client/mission/radar-orb";
+import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
+import { MIN_ACCOUNT_PASSWORD } from "@/lib/express-intake-schema";
+import { startWorkspace } from "@/lib/start-workspace.functions";
+import {
+  START_REVIEW_LINE,
+  carriedRoleTitle,
+  companyFromEmail,
+  newRolePath,
+} from "@/lib/start/start-flow";
+import { trackSignUp } from "@/lib/tracking/pixels";
+import { trackDashboardSignup } from "@/lib/tracking/conversions";
+
+/**
+ * /start — the account step of the first-time flow (First-Time Flow report,
+ * A3/A4). Name, work email, password (or Google), one terms line. The account
+ * is created and signed in at once (verification never blocks), the workspace
+ * is created on the new client experience, and the visitor lands on the same
+ * New role screen signed-in clients use, with the homepage's role title.
+ */
+export const Route = createFileRoute("/start")({
+  validateSearch: (s: Record<string, unknown>): { role?: string; resume?: string } => ({
+    role: carriedRoleTitle(s.role) || undefined,
+    resume: typeof s.resume === "string" ? s.resume : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: "Create your account · TaaSFlow" },
+      {
+        name: "description",
+        content: "Create your TaaSFlow account, add the role and deploy Deep Search Radar's sourcing agents.",
+      },
+    ],
+  }),
+  component: StartPage,
+});
+
+type Phase = "checking" | "form" | "workspace" | "busy";
+
+function StartPage() {
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const role = search.role ?? "";
+  const createWs = useServerFn(startWorkspace);
+
+  const [phase, setPhase] = useState<Phase>("checking");
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [signInMode, setSignInMode] = useState(false);
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [company, setCompany] = useState("");
+  const [companyTouched, setCompanyTouched] = useState(false);
+  const [terms, setTerms] = useState(false);
+
+  const suggested = useMemo(() => companyFromEmail(email), [email]);
+  const companyValue = companyTouched ? company : company || suggested;
+
+  const goToRole = () => {
+    const p = newRolePath(role);
+    void navigate({ to: p.to, search: p.search as never, replace: true });
+  };
+
+  // Signed in already: into the workspace, or finish creating it.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const user = data.session?.user;
+        if (!live) return;
+        if (!user) {
+          setPhase("form");
+          return;
+        }
+        const { data: rows } = await supabase
+          .from("memberships")
+          .select("organization_id, role")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .limit(5);
+        if (!live) return;
+        if ((rows ?? []).some((r) => String(r.role ?? "").startsWith("client_"))) {
+          goToRole();
+          return;
+        }
+        const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+        const full = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
+        const [f, ...rest] = full.trim().split(/\s+/);
+        setFirstName(f ?? "");
+        setLastName(rest.join(" "));
+        setEmail(user.email ?? "");
+        setPhase("workspace");
+      } catch {
+        if (live) setPhase("form");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function finishWorkspace(method: string) {
+    setProgress("Setting up your workspace…");
+    const res = await createWs({
+      data: { companyName: companyValue.trim(), firstName: firstName.trim(), lastName: lastName.trim() },
+    });
+    if (!res.ok) {
+      setError(res.message);
+      setPhase(signInMode || method === "google" ? "workspace" : "form");
+      return;
+    }
+    if (res.created) {
+      trackDashboardSignup({ method, plan: "first_time_flow" });
+      trackSignUp({ method, source: "start" });
+    }
+    setProgress("Opening your first role…");
+    goToRole();
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const mail = email.trim().toLowerCase();
+    if (!signInMode) {
+      if (!firstName.trim()) return setError("Add your first name.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setError("Enter a valid work email.");
+      if (password.length < MIN_ACCOUNT_PASSWORD)
+        return setError(`Use at least ${MIN_ACCOUNT_PASSWORD} characters for your password.`);
+      if (companyValue.trim().length < 2) return setError("Add your company name.");
+      if (!terms) return setError("Please accept the Terms and Privacy policy to continue.");
+    } else if (!password) {
+      return setError("Enter your password to sign in.");
+    }
+    setPhase("busy");
+    try {
+      if (!signInMode) {
+        setProgress("Creating your account…");
+        const res = await fetch("/api/public/intake-account", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "create",
+            email: mail,
+            password,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+          }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
+        if (!res.ok || !body.ok) {
+          if (res.status === 409 || body.error === "account_exists") {
+            setSignInMode(true);
+            setPhase("form");
+            setError("That email already has a TaaSFlow account. Enter its password to sign in.");
+            return;
+          }
+          setPhase("form");
+          setError(body.message ?? "We couldn't create your account. Please try again.");
+          return;
+        }
+      }
+      setProgress("Signing you in…");
+      const { error: signErr } = await supabase.auth.signInWithPassword({ email: mail, password });
+      if (signErr) {
+        setPhase("form");
+        setError(
+          signInMode
+            ? "That email and password don't match. Try again, or reset your password from Sign in."
+            : "Your account is ready, but we couldn't sign you in. Try signing in.",
+        );
+        setSignInMode(true);
+        return;
+      }
+      if (signInMode) {
+        // An existing account: into its workspace, or create one.
+        const { data: u } = await supabase.auth.getUser();
+        const { data: rows } = await supabase
+          .from("memberships")
+          .select("role")
+          .eq("user_id", u.user?.id ?? "")
+          .eq("status", "active")
+          .limit(5);
+        if ((rows ?? []).some((r) => String(r.role ?? "").startsWith("client_"))) {
+          goToRole();
+          return;
+        }
+        // Signed in but no workspace yet: one more screen (company + terms).
+        setPhase("workspace");
+        return;
+      }
+      await finishWorkspace("email_password");
+    } catch {
+      setPhase(signInMode ? "workspace" : "form");
+      setError("Network problem. Please try again.");
+    }
+  }
+
+  async function google() {
+    setError(null);
+    try {
+      const back = `${window.location.origin}/start?resume=google${role ? `&role=${encodeURIComponent(role)}` : ""}`;
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: back });
+      if (result.error) {
+        setError("Google sign-in didn't complete. Try again or use email.");
+        return;
+      }
+      if (result.redirected) return;
+      const { data } = await supabase.auth.getUser();
+      if (data.user) {
+        setEmail(data.user.email ?? "");
+        setPhase("workspace");
+      }
+    } catch {
+      setError("Google sign-in didn't complete. Try again or use email.");
+    }
+  }
+
+  async function submitWorkspace(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (companyValue.trim().length < 2) return setError("Add your company name.");
+    if (!terms) return setError("Please accept the Terms and Privacy policy to continue.");
+    setPhase("busy");
+    try {
+      await finishWorkspace("google");
+    } catch {
+      setPhase("workspace");
+      setError("Network problem. Please try again.");
+    }
+  }
+
+  const termsLine = (
+    <label className="flex items-start gap-2 text-sm" style={{ color: "var(--mc-muted)" }} htmlFor="start-terms">
+      <input
+        id="start-terms"
+        type="checkbox"
+        checked={terms}
+        onChange={(e) => setTerms(e.target.checked)}
+        className="mt-0.5 h-4 w-4 shrink-0"
+        aria-label="I accept the Terms and Privacy policy (one $699 pilot per company)"
+        data-testid="start-terms"
+      />
+      <span>
+        I accept the{" "}
+        <Link to="/terms" target="_blank" className="underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link to="/privacy" target="_blank" className="underline">
+          Privacy policy
+        </Link>{" "}
+        (one $699 pilot per company).
+      </span>
+    </label>
+  );
+
+  const companyField = (
+    <div className="space-y-1.5">
+      <Label htmlFor="start-company">Company</Label>
+      <Input
+        id="start-company"
+        value={companyValue}
+        onChange={(e) => {
+          setCompanyTouched(true);
+          setCompany(e.target.value);
+        }}
+        placeholder="Your company"
+        autoComplete="organization"
+      />
+      {!companyTouched && suggested ? (
+        <p className="text-xs" style={{ color: "var(--mc-muted)" }}>
+          From your email. Change it if it's not right.
+        </p>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <MissionControlScope>
+      <main className="mc-start mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center px-4 py-10 sm:px-6">
+        <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section className="flex flex-col items-center text-center md:items-start md:text-left">
+            <RadarOrb size="L" state={phase === "busy" ? "working" : "idle"} />
+            <p className="mc-eyebrow mt-5">Deep Search Radar</p>
+            <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl" style={{ color: "var(--mc-text)" }}>
+              Create your account. Your role is next.
+            </h1>
+            <p className="mt-3 text-base" style={{ color: "var(--mc-muted)" }}>
+              {role ? (
+                <>
+                  Next, paste the job description for <strong>{role}</strong> and we build the role. {START_REVIEW_LINE}
+                </>
+              ) : (
+                <>Next, paste the job description and we build the role. {START_REVIEW_LINE}</>
+              )}
+            </p>
+            <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }}>
+              $699 for your first role. You pay only once we've confirmed the brief with you.
+            </p>
+          </section>
+
+          <section className="mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
+            {phase === "checking" ? (
+              <div className="space-y-3" aria-busy="true">
+                <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+                <div className="h-10 w-full animate-pulse rounded bg-muted" />
+                <div className="h-10 w-full animate-pulse rounded bg-muted" />
+              </div>
+            ) : phase === "workspace" ? (
+              <form onSubmit={submitWorkspace} className="space-y-4" noValidate>
+                <h2 id="start-form-heading" className="text-lg font-semibold" style={{ color: "var(--mc-text)" }}>
+                  One last detail
+                </h2>
+                <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
+                  Signed in as {email || "your account"}. Which company are you hiring for?
+                </p>
+                {companyField}
+                {termsLine}
+                {error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+                <PrimaryButton type="submit" className="w-full">
+                  Create my workspace
+                </PrimaryButton>
+              </form>
+            ) : (
+              <form onSubmit={submit} className="space-y-4" noValidate>
+                <h2 id="start-form-heading" className="text-lg font-semibold" style={{ color: "var(--mc-text)" }}>
+                  {signInMode ? "Sign in to continue" : "Your account"}
+                </h2>
+                {!signInMode ? (
+                  <>
+                    <SecondaryButton type="button" className="w-full" onClick={() => void google()} disabled={phase === "busy"}>
+                      Continue with Google
+                    </SecondaryButton>
+                    <p className="text-center text-xs uppercase tracking-wide" style={{ color: "var(--mc-muted)" }}>
+                      or with your work email
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="start-first">First name</Label>
+                        <Input id="start-first" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="start-last">Last name</Label>
+                        <Input id="start-last" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="start-email">Work email</Label>
+                  <Input
+                    id="start-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    inputMode="email"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="start-password">Password</Label>
+                  <Input
+                    id="start-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete={signInMode ? "current-password" : "new-password"}
+                  />
+                  {!signInMode ? (
+                    <p className="text-xs" style={{ color: "var(--mc-muted)" }}>
+                      At least {MIN_ACCOUNT_PASSWORD} characters.
+                    </p>
+                  ) : null}
+                </div>
+                {!signInMode ? companyField : null}
+                {!signInMode ? termsLine : null}
+                {error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+                <PrimaryButton type="submit" className="w-full" disabled={phase === "busy"} data-testid="start-submit">
+                  {phase === "busy" ? progress || "Working…" : signInMode ? "Sign in and continue" : "Create my account"}
+                </PrimaryButton>
+                <p aria-live="polite" className="sr-only">
+                  {phase === "busy" ? progress : ""}
+                </p>
+                <p className="text-center text-sm" style={{ color: "var(--mc-muted)" }}>
+                  {signInMode ? (
+                    <button type="button" className="underline" onClick={() => setSignInMode(false)}>
+                      Create a new account instead
+                    </button>
+                  ) : (
+                    <>
+                      Already have an account?{" "}
+                      <button type="button" className="underline" onClick={() => setSignInMode(true)}>
+                        Sign in
+                      </button>
+                    </>
+                  )}
+                </p>
+              </form>
+            )}
+          </section>
+        </div>
+      </main>
+    </MissionControlScope>
+  );
+}

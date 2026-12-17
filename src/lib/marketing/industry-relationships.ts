@@ -100,7 +100,7 @@ export type IndustryRelationshipBundle = {
   resources: IndustryResource[];
   commercial: { to: string; label: string };
   audience: { to: string; label: string; blurb: string };
-  startHiring: { to: "/intake"; label: "Start hiring" };
+  startHiring: { to: "/start"; label: "Start hiring" };
 };
 
 function pickRelated(entry: IndustryEntry): IndustryRelated[] {
@@ -232,7 +232,7 @@ export function getIndustryRelationships(entry: IndustryEntry): IndustryRelation
     resources: pickResources(entry),
     commercial: { to: COMMERCIAL_ANCHOR.to, label: "View pricing" },
     audience: { to: audience.to, label: audience.label, blurb: audience.blurb },
-    startHiring: { to: "/intake", label: "Start hiring" },
+    startHiring: { to: "/start", label: "Start hiring" },
   };
 }
 

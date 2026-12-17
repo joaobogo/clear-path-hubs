@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id_/laun
     replay: search.replay === "demo" ? "demo" : undefined,
   }),
   head: () => ({
-    meta: [{ title: "Launching your search · Client workspace" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Your new role · Client workspace" }, { name: "robots", content: "noindex" }],
   }),
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.positions.$id_.launch.tsx"),
   component: LaunchPage,
@@ -246,6 +246,7 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
         autoReplay={isDemo && replay === "demo"}
         toolbar={toolbar}
         backTo={{ label: "Continue in the background", to: "/client/positions/$id", params: { id: positionId } }}
+        dashboardLink
       />
       {/* Starts and watches the analysis exactly as the role page does, with
           its retry and edit controls; its step list is hidden (decision 10A). */}

@@ -531,11 +531,11 @@ function LoginPage() {
               </button>
               <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
                 TaaSFlow is invitation-only for client workspaces. If you were invited, use the
-                email address on the invitation. Employers can{" "}
-                <Link to="/intake" className="underline">
-                  start an intake
+                email address on the invitation. New employers can{" "}
+                <Link to="/start" className="underline">
+                  create an account
                 </Link>{" "}
-                to talk to our team. Trouble signing in? Email{" "}
+                and add their first role. Trouble signing in? Email{" "}
                 <a className="underline [overflow-wrap:anywhere]" href={directContactMailto("Sign-in problem")}>
                   {DIRECT_CONTACT_EMAIL}
                 </a>

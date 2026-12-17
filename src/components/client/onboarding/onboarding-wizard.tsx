@@ -157,7 +157,7 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
         title="No workspace yet"
         description="This setup starts once a workspace exists."
         whatAppearsHere="Once your workspace is created, the ten setup steps appear here."
-        action={{ label: "Start intake", to: "/intake" }}
+        action={{ label: "Create your workspace", to: "/start" }}
       />
     );
   }

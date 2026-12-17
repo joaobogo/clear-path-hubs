@@ -118,7 +118,7 @@ describe("Industry pictures", () => {
     const signOff = readFileSync("src/components/home/chapters/chapter-signoff.tsx", "utf8");
     expect(signOff).toContain("<SignedOffCard");
     expect(signOff).toContain("<DecisionCell");
-    for (const [file, control] of [["src/routes/pilot.tsx", "<EmployerInquiryForm"]]) {
+    for (const [file, control] of [["src/routes/pilot.tsx", "to={CTA_PRIMARY.to}"]]) {
       const source = readFileSync(file, "utf8");
       expect(source).toContain("<PagePhotograph");
       expect(source).toContain(control);

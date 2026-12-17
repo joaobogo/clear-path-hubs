@@ -44,7 +44,7 @@ export type IndustryEntry = {
 const DEFAULT_RESOURCES: IndustryResource[] = [
   { title: "How TaaSFlow works", kind: "Product", to: "/how-it-works", description: "The full workflow, end to end." },
   { title: "Pricing", kind: "Pricing", to: "/pricing", description: "Subscription pricing without placement fees." },
-  { title: "Submit a role", kind: "Get started", to: "/intake", description: "Guided intake with draft saving." },
+  { title: "Submit a role", kind: "Get started", to: "/start", description: "Create your account, add the role, deploy the agents." },
 ];
 
 export const INDUSTRY_ENTRIES: IndustryEntry[] = [

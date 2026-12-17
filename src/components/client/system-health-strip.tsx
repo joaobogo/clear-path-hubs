@@ -163,7 +163,7 @@ function SignalRow({ signal }: { signal: HealthSignal }) {
 export function SystemHealthStrip({
   organizationId,
   className,
-  sourcingLive = true,
+  sourcingLive = false,
 }: {
   organizationId: string | null;
   className?: string;

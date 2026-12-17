@@ -134,7 +134,7 @@ export function HiringHealthLine({
         <p className="min-w-0 text-sm font-medium">No roles open yet</p>
         {canSubmit ? (
           <Button size="sm" asChild>
-            <Link to="/intake">Start a role</Link>
+            <Link to="/client/positions/new">Start a role</Link>
           </Button>
         ) : null}
       </div>

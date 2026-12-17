@@ -300,7 +300,7 @@ export const BUSINESS_RULES_DEFAULTS = {
     ] satisfies ScoreBand[],
   },
   ctas: {
-    start_intake: { label: "Start client intake", to: "/intake", description: "Open the 5-step intake wizard." },
+    start_intake: { label: "Start client intake", to: "/start", description: "Create the account, add the role (job description read automatically), deploy the agents." },
     // Key kept for stored plan definitions; the action is now a message, not a booking.
     book_a_call: { label: "Send us a message", to: "/contact", description: "Reach the team; we reply within one business day." },
     contact_sales: { label: "Contact sales", to: "/contact", description: "For enterprise / custom scope." },

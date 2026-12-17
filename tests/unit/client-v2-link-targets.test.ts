@@ -136,6 +136,9 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/components/client/position-detail/pipeline-board.tsx",
       "src/components/client/position-detail/role-candidates.tsx",
       "src/lib/client/radar-email.ts",
+      // First-time flow (17 Dec): a workspace created on /start starts with
+      // the switch on (it writes the column; it never branches on it).
+      "src/lib/start-workspace.functions.ts",
       "src/routes/_authenticated/client.candidates.$id.tsx",
       "src/routes/_authenticated/client.candidates.index.tsx",
       "src/routes/_authenticated/client.candidates.reveal.tsx",
@@ -148,6 +151,9 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/routes/_authenticated/client.tsx",
       "src/routes/intake.tsx",
       "src/routes/share.$token.tsx",
+      // First-time flow (17 Dec): the public account step wears the scope
+      // for its look only; it never reads a workspace's switch.
+      "src/routes/start.tsx",
     ]);
   });
 
