@@ -1,0 +1,78 @@
+import type { MissionLaunchModel } from "@/lib/client/mission-launch";
+import { Card } from "./card";
+import { TimelineStep } from "./timeline-step";
+import { ChannelRow } from "./channel-row";
+import { StatTile } from "./stat-tile";
+import { RadarOrb } from "./radar-orb";
+import { ButtonLink } from "./buttons";
+
+/**
+ * Screen 5 · Role setup and search channels (spec section 7). Renders only
+ * what missionLaunchModel took from computeRoleLaunchState.
+ */
+export function MissionLaunchPanel(props: {
+  model: MissionLaunchModel;
+  roleTitle: string;
+  positionId: string;
+}) {
+  const m = props.model;
+  return (
+    <section id="search-channels" className="scroll-mt-24 space-y-4" aria-labelledby="launch-headline">
+      <div>
+        <p className="mc-eyebrow">ROLE SETUP · SEARCH CHANNELS</p>
+        <h2 id="launch-headline" className="mt-1 text-xl font-semibold sm:text-2xl">
+          {m.headline}
+        </h2>
+        <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
+          {props.roleTitle}
+        </p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <Card className="p-4 sm:p-5" aria-labelledby="launch-setup">
+          <h3 id="launch-setup" className="text-sm font-semibold">
+            Role setup
+          </h3>
+          <ol className="mt-2">
+            {m.stages.map((s) => (
+              <TimelineStep key={s.key} stage={s} />
+            ))}
+          </ol>
+        </Card>
+        <Card className="p-4 sm:p-5" aria-labelledby="launch-channels">
+          <h3 id="launch-channels" className="text-sm font-semibold">
+            Search channels
+          </h3>
+          <ul className="mt-3 space-y-2">
+            {m.channels.map((c) => (
+              <ChannelRow key={c.key} channel={c} />
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Search numbers">
+        {m.metrics.map((x) => (
+          <StatTile key={x.key} label={x.label} value={x.value} />
+        ))}
+      </div>
+
+      <Card emphasis={m.delayed ? "attention" : "default"} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+        <RadarOrb size="M" state={m.orb} />
+        <div className="min-w-0 flex-1">
+          {m.nextAction ? <p className="font-semibold">{m.nextAction}</p> : null}
+          {m.expectedLine ? (
+            <p className="text-sm" style={{ color: m.delayed ? "var(--mc-amber-ink)" : "var(--mc-text-2)" }}>
+              {m.expectedLine}
+            </p>
+          ) : null}
+        </div>
+        {m.seeCandidates ? (
+          <ButtonLink variant="primary" to="/client/candidates" search={{ position: props.positionId }}>
+            See candidates
+          </ButtonLink>
+        ) : null}
+      </Card>
+    </section>
+  );
+}
