@@ -61,13 +61,10 @@ function clientUrls(file: string): string[] {
 }
 
 /**
- * Links that already point nowhere TODAY, with the switch off. Not caused by
- * the new experience; listed in the Phase 1 report for John. The list may only
- * shrink.
- *   /client/approvals      global search quick actions and task results
- *   /client/talent-memory  a block on the unlinked /client/dashboards page
+ * Links that point nowhere. Phase 1 found two (/client/approvals and
+ * /client/talent-memory); both were fixed on 17 Dec 2026. Keep it empty.
  */
-const BROKEN_TODAY = ["/client/approvals", "/client/talent-memory"];
+const BROKEN_TODAY: string[] = [];
 
 describe("client links written by the server and the app resolve to a client route", () => {
   const files = walk(join(ROOT, "src")).filter((f) => !f.startsWith(join(ROOT, "src/routeTree")));

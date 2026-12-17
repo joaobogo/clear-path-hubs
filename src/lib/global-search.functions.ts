@@ -402,7 +402,8 @@ export const globalSearch = createServerFn({ method: "POST" })
           .filter(Boolean)
           .join(" · "),
         state: sentenceLabel(t.status),
-        href: scope === "admin" ? "/admin" : "/client/approvals",
+        // No client approvals page exists; open items are on the Overview.
+        href: scope === "admin" ? "/admin" : "/client",
         search: scope === "client" ? { org: t.organization_id as string } : undefined,
       }));
     }

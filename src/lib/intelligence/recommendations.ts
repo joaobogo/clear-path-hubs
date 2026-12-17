@@ -362,10 +362,10 @@ export function deriveRecommendations(input: {
           { label: "Blocking progress", value: String(blocking) },
         ],
         suggestedAction:
-          "Open pending approvals and clear the blocking items first — those are the ones holding other work up.",
+          "Clear the blocking items first — those are the ones holding other work up.",
         expectedImpact:
           "Clearing blocking items lets dependent work resume. Items not marked blocking can wait without stopping the pipeline.",
-        link: { label: "Open pending approvals", to: "/client/approvals" },
+        link: { label: "See what's waiting on you", to: "/client" },
         derivedFrom: "role_risk",
         dismissible: false,
         snoozable: true,
