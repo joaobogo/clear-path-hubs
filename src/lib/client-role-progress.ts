@@ -112,6 +112,9 @@ export function formatStageDate(iso: string | null | undefined, _now: Date = new
 }
 
 
+/** Stage ages beyond this many days are not shown as a count (see caption). */
+export const STAGE_AGE_WINDOW_DAYS = 30;
+
 export function computeRoleProgress(
   input: RoleProgressInput,
   now: Date = new Date(),
@@ -187,7 +190,16 @@ export function computeRoleProgress(
   else caption = since ? `${currentLabel} since ${since}` : currentLabel;
 
   const daysInCurrentStage = steps[currentIndex]?.daysInStage ?? null;
-  if (!inactive && !isDraft && since && daysInCurrentStage != null) {
+  // The day count only while it is news. Past STAGE_AGE_WINDOW_DAYS a
+  // "126 days in stage" reads as an alarm on a role that is simply settled
+  // (review 18 Dec, round 3): the calm "Offer since 14 Aug" says it all.
+  if (
+    !inactive &&
+    !isDraft &&
+    since &&
+    daysInCurrentStage != null &&
+    daysInCurrentStage <= STAGE_AGE_WINDOW_DAYS
+  ) {
     caption = `${currentLabel} since ${since} · ${
       daysInCurrentStage === 1 ? "1 day" : `${daysInCurrentStage} days`
     } in stage`;

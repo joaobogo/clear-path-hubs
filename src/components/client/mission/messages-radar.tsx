@@ -59,9 +59,10 @@ export function MessagesRadarLine({ threads }: { threads: readonly MessagesRadar
  * The page header (review 18 Dec, item 15). With the new look on: the same
  * pattern as the other Radar pages, eyebrow "DEEP SEARCH RADAR · MESSAGES",
  * the H1 and one Radar line that now carries the count ("2 threads, 1 waiting
- * on you", plus how many empty threads are hidden). `quiet` drops the line's
- * orb when the page shows its own orb in an empty state (one orb a screen).
- * With it off: `classic`, today's header.
+ * on you", plus how many empty threads are hidden). `quiet` (the page shows an
+ * empty state) no longer swaps the line's orb for a dot (round 3, spec 1): the
+ * empty card drops its orb instead, so every workspace shows the same Radar
+ * line and a screen still has one orb. With it off: `classic`, today's header.
  */
 export function MessagesHeader({
   threads,
@@ -82,7 +83,6 @@ export function MessagesHeader({
 export function MessagesHeaderView({
   threads,
   hiddenEmpty,
-  quiet = false,
 }: {
   threads: readonly MessagesRadarThread[] | null;
   hiddenEmpty: number;
@@ -102,7 +102,11 @@ export function MessagesHeaderView({
       title="Messages"
       line={line}
       lineState={waiting ? "attention" : "idle"}
-      lineOrb={!quiet}
+      // Round 3 (spec 1, "Reuse"): the Radar line always carries the orb, on
+      // every workspace (TEST showed a dot, the demo the orb). When the page
+      // also shows an empty state, that card drops its own orb instead
+      // (MessagesEmpty / MessagesQuietEmpty), so a screen still has one.
+      lineOrb
       lineTestId="messages-radar-line"
       testId="messages-header"
     />
@@ -125,15 +129,19 @@ export function MessagesQuietEmpty({
 }) {
   const v2 = useClientExperienceV2();
   if (!v2) return <>{classic}</>;
-  return <RadarQuietEmptyCard sentence={sentence} action={action} />;
+  // The Messages header's Radar line already shows the orb.
+  return <RadarQuietEmptyCard sentence={sentence} action={action} orb={false} />;
 }
 
 export function RadarQuietEmptyCard({
   sentence,
   action,
+  orb = true,
 }: {
   sentence: string;
   action: { label: string; onClick?: () => void; to?: string; search?: Record<string, unknown> };
+  /** False when the page's Radar line already shows the orb (one a screen). */
+  orb?: boolean;
 }) {
   return (
     <div
@@ -142,8 +150,8 @@ export function RadarQuietEmptyCard({
       className="mc-card mc-empty mx-auto flex w-full max-w-xl flex-col items-center px-6 py-8 text-center"
       data-testid="radar-empty"
     >
-      <RadarOrb size="M" state="idle" />
-      <p className="mt-4 text-[15px]" style={{ color: "var(--mc-text)" }}>
+      {orb ? <RadarOrb size="M" state="idle" /> : null}
+      <p className={orb ? "mt-4 text-[15px]" : "text-[15px]"} style={{ color: "var(--mc-text)" }}>
         {sentence}
       </p>
       {action.to ? (
@@ -272,7 +280,8 @@ export function MessagesEmpty({
 }) {
   const v2 = useClientExperienceV2();
   if (!v2) return <>{classic}</>;
-  return <RadarEmptyCard content={content} fallbackAction={fallbackAction} />;
+  // The Messages header's Radar line already shows the orb.
+  return <RadarEmptyCard content={content} fallbackAction={fallbackAction} orb={false} />;
 }
 
 /**
@@ -284,9 +293,12 @@ export function MessagesEmpty({
 export function RadarEmptyCard({
   content,
   fallbackAction,
+  orb = true,
 }: {
   content: SurfaceStateContent;
   fallbackAction?: { label: string; to: string; search?: Record<string, unknown> };
+  /** False when the page's Radar line already shows the orb (one a screen). */
+  orb?: boolean;
 }) {
   const action = content.action?.to
     ? { label: content.action.label, to: content.action.to, search: content.action.search }
@@ -299,8 +311,8 @@ export function RadarEmptyCard({
       data-testid="radar-empty"
       data-radar-empty={content.id}
     >
-      <RadarOrb size="M" state="idle" />
-      <h2 className="mt-4 text-lg font-semibold" style={{ color: "var(--mc-text)" }}>
+      {orb ? <RadarOrb size="M" state="idle" /> : null}
+      <h2 className={orb ? "mt-4 text-lg font-semibold" : "text-lg font-semibold"} style={{ color: "var(--mc-text)" }}>
         {content.title}
       </h2>
       <p className="mt-1 max-w-md text-sm" style={{ color: "var(--mc-text-2)" }}>

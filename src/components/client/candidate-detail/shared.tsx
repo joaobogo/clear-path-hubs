@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- pre-existing loose candidate payload types */
 import { recheckExplanation } from "@/lib/client/recheck-explanation";
+import { RecheckLine } from "@/components/client/mission/recheck-line";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -102,15 +103,8 @@ export function CandidateHeader({
         {/* QA 18 Dec round 2: "Being re-checked" said nothing about why or
             until when. One plain line, on every device (a tooltip never shows
             on touch). */}
-        {(() => {
-          const recheck = recheckExplanation(candidate.freshness);
-          return recheck ? (
-            <p className="mt-1 text-xs text-muted-foreground" data-testid="recheck-explanation">
-              <span className="font-medium text-foreground">Being re-checked: </span>
-              {recheck.line}
-            </p>
-          ) : null;
-        })()}
+        {/* Round 3: with the new look, one short line and a "Why?" popover. */}
+        <RecheckLine explanation={recheckExplanation(candidate.freshness)} />
         <div className="mt-2">
           <DealbreakerWarnings warnings={candidate.dealbreaker_warnings} score={candidate.score} />
         </div>

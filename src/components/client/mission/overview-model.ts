@@ -172,3 +172,36 @@ export function roleGridClass(count: number): string {
   if (count === 2) return "grid gap-4 sm:grid-cols-2";
   return "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 }
+
+/**
+ * One review button and one review sentence per screen (review 18 Dec,
+ * round 3: two "Review" buttons on Overview; a new client read the same
+ * "we review every new role…" sentence three times).
+ *
+ *  - While the "Waiting on you" strip shows, it carries the page's one review
+ *    button, so a role card's "Review candidates" becomes "Open role" (its
+ *    pill still says how many are waiting).
+ *  - A card sentence the briefing already says is dropped from the card.
+ */
+type OverviewCard = {
+  positionId: string;
+  sentence: string | null;
+  button: { label: string; to: string; params?: Record<string, string>; search?: Record<string, unknown> };
+};
+export function oneReviewPerScreen<T extends OverviewCard>(
+  cards: readonly T[],
+  opts: { stripShown: boolean; briefingText: ReadonlyArray<string | null | undefined> },
+): T[] {
+  const said = new Set(opts.briefingText.filter((s): s is string => !!s).map((s) => s.trim()));
+  return cards.map((c) => {
+    let next = c;
+    if (opts.stripShown && c.button.label === "Review candidates") {
+      next = {
+        ...next,
+        button: { label: "Open role", to: "/client/positions/$id", params: { id: c.positionId } },
+      } as T;
+    }
+    if (c.sentence && said.has(c.sentence.trim())) next = { ...next, sentence: null } as T;
+    return next;
+  });
+}

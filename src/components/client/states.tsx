@@ -275,7 +275,17 @@ export function SkeletonBoard({ columns = 6 }: { columns?: number }) {
 
 export function SkeletonStats({ tiles = 4 }: { tiles?: number }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
+    // As many columns as tiles (three tiles never sit in a four-column grid).
+    <div
+      className={
+        tiles === 3
+          ? "grid gap-3 sm:grid-cols-3"
+          : tiles === 2
+            ? "grid gap-3 sm:grid-cols-2"
+            : "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      }
+      aria-busy="true"
+    >
       {Array.from({ length: tiles }).map((_, i) => (
         <div key={i} className="rounded-xl border bg-card p-4">
           <Skeleton className="h-3 w-20" />

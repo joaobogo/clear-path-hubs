@@ -1924,3 +1924,363 @@
   .tf-mc .mc-briefing .mc-skel-btn { width: 11rem; }
 }
 .tf-mc .mc-skel-block { display: block; border-radius: var(--mc-r-control, 6px); }
+
+/* round 4 · rows (agent rows: Roles rows action slot, sidebar, Candidates,
+   Board) ───────────────────────────────────────────────────────────────── */
+/* Spec 4: a FIXED action slot (200px) at the right of every row; hover icons
+   live in their own reserved column to the LEFT of it and never inside. */
+.tf-mc .mc-role-row__slot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.tf-mc .mc-role-row__slot > :first-child:not(:only-child) { max-width: calc(100% - 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 768px) {
+  .tf-mc .mc-role-row { grid-template-columns: 10px minmax(0, 1fr) 168px 80px 200px; }
+  .tf-mc .mc-role-row__slot { width: 200px; }
+}
+.tf-mc .mc-icon-btn:disabled { opacity: 0.5; cursor: default; }
+.tf-mc .mc-icon-btn--danger { color: var(--mc-faint); }
+.tf-mc .mc-icon-btn--danger:hover:not(:disabled) { color: #C0262D; background: #FDECEC; }
+/* One status palette (src/lib/client-role-status-tone): blue = progress. */
+.tf-mc .mc-role-row__dot[data-tone="progress"] { background: var(--mc-blue); }
+.tf-mc .mc-role-row__dot[data-tone="setup"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mc-faint); }
+.tf-mc .mc-role-row__dot[data-tone="paused"] { background: var(--mc-amber); }
+.tf-mc .mc-role-row__dot[data-tone="closed"] { background: var(--mc-faint); opacity: 0.6; }
+/* After a delete (spec 4): the row collapses in 180ms, then leaves the
+   list. A transition on the one row being removed, never on a save; reduced
+   motion drops it (the global rule) and the row simply goes. */
+.tf-mc .mc-role-row { max-height: 120px; }
+.tf-mc .mc-role-row[data-collapsing="true"] {
+  max-height: 0;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: max-height 180ms cubic-bezier(.2, .8, .2, 1), padding 180ms cubic-bezier(.2, .8, .2, 1), min-height 180ms cubic-bezier(.2, .8, .2, 1), opacity 120ms cubic-bezier(.2, .8, .2, 1);
+}
+/* A hidden hover icon never takes a click meant for something else. */
+@media (min-width: 768px) and (hover: hover) {
+  .tf-mc .mc-role-row__hover { pointer-events: none; }
+  .tf-mc .mc-role-row:hover .mc-role-row__hover,
+  .tf-mc .mc-role-row:focus-within .mc-role-row__hover { pointer-events: auto; }
+}
+/* Spec 5: the workspace pill above Collapse (name + role, app font). */
+.tf-mc .mc-ws-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: left;
+  font-family: inherit;
+  color: var(--mc-text);
+  transition: background-color 180ms cubic-bezier(.2, .8, .2, 1);
+}
+.tf-mc .mc-ws-pill:hover,
+.tf-mc .mc-ws-pill[data-state="open"] { background: var(--mc-bg-deep); }
+.tf-mc .mc-ws-pill:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
+.tf-mc .mc-ws-pill[data-collapsed="true"] { justify-content: center; padding: 6px 0; }
+.tf-mc .mc-ws-pill__mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--mc-blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tf-mc .mc-ws-pill__text { display: flex; min-width: 0; flex: 1; flex-direction: column; line-height: 1.25; }
+.tf-mc .mc-ws-pill__name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-mc .mc-ws-pill__role { font-size: 12px; color: var(--mc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-mc .mc-ws-pill__chev { width: 16px; height: 16px; flex: none; color: var(--mc-faint); }
+/* The Candidates "More filters" popover wears the scope (its Done is the one
+   primary blue) with its own 16px padding back. */
+.tf-mc.mc-portal--menu.mc-portal--popover { padding: 16px; }
+/* Candidates stage chips: one line that scrolls sideways, so a chip coming
+   or going never adds a second row (round 3: 44px reflow on filtering). */
+.tf-mc .mc-stage-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.tf-mc .mc-stage-chips::-webkit-scrollbar { display: none; }
+.tf-mc .mc-stage-chip { flex: none; }
+/* Board (round 3: Hired clipped at 1150): from lg the columns scroll
+   sideways with snap; inside a bounded height each column header stays on
+   top while its cards scroll. Never clipped. */
+@media (min-width: 1024px) {
+  .tf-mc [data-mc-board="true"] {
+    max-height: calc(100dvh - 9rem);
+    overflow: auto;
+    scroll-snap-type: x proximity;
+    /* Room for "100 · Exceptional" on one line (one band vocabulary, #14). */
+    grid-auto-columns: minmax(11rem, 1fr);
+  }
+  .tf-mc [data-mc-board="true"] > [role="listitem"] { scroll-snap-align: start; }
+  .tf-mc [data-mc-board="true"] [data-mc-board-head="true"] {
+    position: sticky;
+    top: -8px;
+    z-index: 2;
+    margin: -8px -8px 8px;
+    padding: 8px 12px;
+    border-radius: 8px 8px 0 0;
+    background: var(--mc-bg-deep);
+  }
+}
+
+/* round 3 · pages (one header everywhere, privacy, team, bell, role) ─────── */
+/* Account: the tab's Radar line, then the tabs, sit inside the one header. */
+.tf-mc [data-account-radar-line]:empty { display: none; }
+.tf-mc [data-account-tabs] [data-section-tabs] { margin-bottom: 0; }
+/* Quiet text links: link colour, no underline, darker on hover. */
+.tf-mc .mc-link-quiet,
+.tf-mc [data-visibility-trigger] {
+  color: var(--mc-link);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: color var(--mc-dur-hover) var(--mc-ease);
+}
+.tf-mc .mc-link-quiet:hover,
+.tf-mc [data-visibility-trigger]:hover { color: var(--mc-blue); text-decoration: none; }
+.tf-mc .mc-link-quiet:focus-visible,
+.tf-mc [data-visibility-trigger]:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; border-radius: 4px; }
+/* Team: "Active" is a status, not a button (subtle tinted pill). */
+.tf-mc [data-member-status="active"] {
+  background: rgba(31, 102, 229, 0.08);
+  border-color: transparent;
+  color: var(--mc-link);
+  font-weight: 500;
+  box-shadow: none;
+}
+.tf-mc [data-member-status="active"]:hover { background: rgba(31, 102, 229, 0.08); }
+/* My profile / Privacy: every card spans the column, so both pages share one
+   right edge as well as one left edge. */
+.tf-mc [data-personal-column] > *,
+.tf-mc [data-personal-column] > .space-y-5 > * { width: 100%; max-width: 100%; margin-inline: 0; box-sizing: border-box; }
+/* Live role: the must-haves as quiet tags. */
+.tf-mc .mc-tag-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: var(--mc-r-full);
+  background: var(--mc-bg-deep);
+  color: var(--mc-text-2);
+  font-size: var(--mc-fs-small);
+  line-height: 1.35;
+}
+
+/* round 3 · editor (role editor footer bar, Fix ring, neutral required mark) */
+/* Spec 3: the footer bar, 64px, white, top border, pinned to the bottom of
+   the content column; full width on a phone. Nothing in it moves while
+   saving (fixed height, labels swap in place). */
+.tf-mc .mc-deploy-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  padding: 0 16px;
+  background: var(--mc-panel);
+  border-top: 1px solid var(--mc-elev-1-border);
+}
+@media (max-width: 639px) {
+  .tf-mc .mc-deploy-bar { margin-inline: -16px; padding: 0 12px; }
+}
+.tf-mc .mc-deploy-bar__status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tf-mc .mc-deploy-bar__dot {
+  width: 8px; height: 8px; flex: none; border-radius: var(--mc-r-full); background: var(--mc-amber);
+}
+.tf-mc .mc-deploy-bar__dot--ready { background: var(--mc-green); }
+.tf-mc .mc-deploy-bar__line {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--mc-fs-small); font-weight: 500; color: var(--mc-text);
+}
+.tf-mc .mc-deploy-bar__line--fix {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+}
+.tf-mc .mc-deploy-bar__fix { color: var(--mc-link); font-weight: 500; }
+.tf-mc .mc-deploy-bar__line--fix:hover .mc-deploy-bar__fix { color: var(--mc-blue); }
+.tf-mc .mc-deploy-bar__line--fix:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; border-radius: 4px; }
+.tf-mc .mc-deploy-bar__actions { display: flex; flex: none; align-items: center; gap: 8px; }
+/* The checklist's Fix: a 1s blue ring on the field it opened. */
+.tf-mc [data-fix-flash] {
+  box-shadow: 0 0 0 3px rgba(31, 102, 229, 0.35) !important;
+  border-color: var(--mc-blue) !important;
+  transition: box-shadow var(--mc-dur-hover) var(--mc-ease);
+}
+/* "Required" is not an error: the mark is neutral, red stays for destructive. */
+.tf-mc [data-mc-surface="wizard"] .mc-required { color: var(--mc-muted); }
+
+/* round 3 · launch (agent launch: living orb + Launch page, orb sizes, toasts)
+   QA 18 Dec round 3, spec 1 and spec 2. ─────────────────────────────────── */
+
+/* Orb sizes 24 / 48 (spec 1, "Reuse"): small orbs drop the noisy layers. */
+.tf-mc .mc-orb[data-detail="small"] .o-ring,
+.tf-mc .mc-orb[data-detail="small"] .o-caustic { display: none; }
+.tf-mc .mc-orb[data-detail="small"] .o-sw { filter: blur(4px); }
+.tf-mc .mc-orb[data-size="24"] .o-orbit { display: none; }
+
+/* Launch page: one column, a calm header. */
+.tf-mc .mc-launch2 { display: grid; gap: 24px; }
+.tf-mc .mc-launch2__title {
+  margin-top: 8px;
+  font-family: var(--mc-font-display);
+  font-size: var(--mc-fs-h2);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--mc-text);
+}
+.tf-mc .mc-launch2__sub { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--mc-text-2); }
+
+/* The stage: 320px, the 160px orb in the middle, chips on an ellipse. */
+.tf-mc .mc-orbit { position: relative; height: 320px; contain: layout; }
+.tf-mc .mc-orbit__path {
+  position: absolute;
+  inset: 12% 10%;
+  border: 1px dashed var(--mc-elev-1-border);
+  border-radius: 50%;
+}
+.tf-mc .mc-orbit__orb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160px;
+  height: 160px;
+  margin: -80px 0 0 -80px;
+}
+.tf-mc .mc-orbit__pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: var(--mc-r-full, 999px);
+  background: var(--mc-glow-a, #5CD0FF);
+  box-shadow: 0 0 12px 4px rgba(92, 208, 255, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+.tf-mc .mc-orbit__chips { margin: 0; padding: 0; list-style: none; }
+.tf-mc .mc-orbit__chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  background: var(--mc-elev-1);
+  border: 1px solid var(--mc-elev-1-border);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--mc-text);
+  cursor: default;
+  transition: border-color var(--mc-dur-hover, 180ms) var(--mc-ease), box-shadow var(--mc-dur-hover, 180ms) var(--mc-ease);
+}
+.tf-mc .mc-orbit__chip:hover,
+.tf-mc .mc-orbit__chip:focus-visible { border-color: var(--mc-blue); outline: none; box-shadow: var(--mc-elev-2-shadow); z-index: 1; }
+.tf-mc .mc-orbit__name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tf-mc .mc-orbit__state { flex: none; font-size: 12px; color: var(--mc-muted); }
+.tf-mc .mc-orbit__dot { width: 8px; height: 8px; flex: none; border-radius: 999px; background: var(--mc-faint); }
+.tf-mc .mc-orbit__chip[data-tone="active"] .mc-orbit__dot { background: var(--mc-blue); }
+.tf-mc .mc-orbit__chip[data-tone="active"] .mc-orbit__state { color: var(--mc-link); font-weight: 600; }
+.tf-mc .mc-orbit__chip[data-tone="paused"] .mc-orbit__dot { background: var(--mc-amber); }
+.tf-mc .mc-orbit__chip[data-tone="paused"] .mc-orbit__state { color: var(--mc-amber-ink, var(--mc-amber)); }
+.tf-mc .mc-orbit__chip[data-tone="hidden"] { opacity: 0.45; }
+.tf-mc .mc-orbit__chip[data-pulse="true"] { border-color: var(--mc-blue); box-shadow: 0 0 0 3px rgba(31, 102, 229, 0.16); }
+
+/* Motion: the orb's texture drifts once a minute (not a spin, no float). */
+@keyframes tf-mc-orb-texture {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-6%, 4%) rotate(24deg); }
+}
+.tf-mc[data-motion="on"] .mc-orbit .mc-orb[data-visible="true"] { animation: none; }
+.tf-mc[data-motion="on"] .mc-orbit .mc-orb[data-visible="true"] .o-a { animation: tf-mc-orb-texture 60s var(--mc-ease) infinite; }
+.tf-mc[data-motion="on"] .mc-orbit .mc-orb[data-visible="true"] .o-b { animation: tf-mc-orb-texture 60s var(--mc-ease) infinite reverse; }
+.tf-mc[data-motion="on"] .mc-orbit .mc-orb[data-visible="true"] .o-caustic { animation: mc-drift 60s ease-in-out infinite; }
+.tf-mc[data-motion="on"] .mc-orbit .mc-orb[data-visible="true"] .o-orbit { animation: mc-spin 60s linear infinite; }
+
+/* Mission log 60% beside the refinement card 40%. */
+.tf-mc .mc-launch2__grid { display: grid; gap: 16px; align-items: stretch; }
+@media (min-width: 768px) {
+  .tf-mc .mc-launch2__grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.tf-mc .mc-launch2__aside { min-width: 0; }
+.tf-mc .mc-launch2__log .mc-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.tf-mc .mc-launch2__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+
+/* The blueprint's place: fixed height while drafted; folded to the same
+   height once it lands, fading in over 200ms. */
+.tf-mc .mc-launch2__bp-placeholder { height: 480px; padding: 20px; overflow: hidden; }
+@keyframes tf-mc-bp-in { from { opacity: 0; } to { opacity: 1; } }
+.tf-mc[data-motion="on"] .mc-launch2__bp { animation: tf-mc-bp-in 200ms var(--mc-ease) both; }
+.tf-mc .mc-launch2__bp-body { position: relative; }
+.tf-mc .mc-launch2__bp[data-open="false"] .mc-launch2__bp-body {
+  max-height: 480px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent);
+}
+.tf-mc .mc-launch2__bp-more { display: flex; justify-content: center; margin-top: 12px; }
+
+/* Red is for destructive actions only: a dealbreaker is a neutral pill; the
+   client's own question says "Yours" in the link blue. */
+.tf-mc [data-pill="dealbreaker"] {
+  background: var(--mc-bg-subtle);
+  border-color: var(--mc-elev-1-border);
+  color: var(--mc-text);
+  border-radius: var(--mc-r-control, 6px);
+}
+.tf-mc [data-pill="yours"] { border-color: var(--mc-link); color: var(--mc-link); border-radius: var(--mc-r-control, 6px); }
+
+/* Phone: a 120px orb, the chips in one scrolling row under it, the mission
+   log before the refinement card. */
+@media (max-width: 639px) {
+  .tf-mc .mc-launch2__title { font-size: var(--mc-fs-h3); }
+  .tf-mc .mc-orbit { height: auto; padding-top: 136px; }
+  .tf-mc .mc-orbit__path { display: none; }
+  .tf-mc .mc-orbit__orb { top: 0; width: 120px; height: 120px; margin: 0 0 0 -60px; }
+  .tf-mc .mc-orbit__orb > .mc-orb { transform: scale(0.75); transform-origin: top left; }
+  .tf-mc .mc-orbit__pulse { display: none; }
+  .tf-mc .mc-orbit__chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tf-mc .mc-orbit__chip { position: static; transform: none; flex: none; scroll-snap-align: start; }
+  .tf-mc .mc-launch2__bp-placeholder { height: 360px; }
+  .tf-mc .mc-launch2__bp[data-open="false"] .mc-launch2__bp-body { max-height: 360px; }
+  .tf-mc .mc-launch2__actions { justify-content: stretch; }
+  .tf-mc .mc-launch2__actions > a { flex: 1 1 auto; }
+}
+
+/* Toasts (spec 2): 420px at most; one at a time, the new one crossfading
+   over the old in 150ms; placed where the toaster measured (24px up, or 16px
+   above the highest button or sticky bar in its way). */
+.tf-mc.mc-toaster { width: min(420px, calc(100vw - 32px)); }
+.tf-mc.mc-toaster.toaster-measured[data-y-position="bottom"] {
+  bottom: var(--offset-bottom) !important;
+  transition: bottom var(--mc-dur-hover, 180ms) var(--mc-ease);
+}
+@media (max-width: 600px) {
+  .tf-mc.mc-toaster.toaster-measured[data-y-position="bottom"] { bottom: var(--mobile-offset-bottom) !important; }
+}
+.tf-mc.mc-toaster [data-sonner-toast] { transition: opacity 150ms var(--mc-ease), transform 150ms var(--mc-ease); }
+.tf-mc.mc-toaster [data-sonner-toast][data-removed="true"] { --y: translateY(0); opacity: 0; }
+.tf-mc.mc-toaster [data-sonner-toast][data-mounted="false"] { --y: translateY(0); }

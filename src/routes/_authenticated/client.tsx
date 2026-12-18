@@ -51,6 +51,8 @@ import {
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
 import { AppFrameLoader } from "@/components/workspace/app-frame-loader";
+import { WorkspacePill } from "@/components/client/mission/workspace-pill";
+import { useClientNavBadges } from "@/components/client/mission/use-nav-badges";
 
 /**
  * A bad workspace id in the URL is a bad LINK, not a page failure.
@@ -238,6 +240,9 @@ function ClientLayout() {
   const { v2: experienceV2, loading: experienceLoading } = useClientExperienceV2QueryState(
     active?.organization_id ?? null,
   );
+  // Sidebar counts (spec 5), switch on only: read from queries the Roles and
+  // Messages pages already run.
+  const navBadges = useClientNavBadges(experienceV2 ? (active?.organization_id ?? null) : null);
 
   const effectiveRole = staffMembershipsElsewhere
     ? permissionPreview
@@ -410,8 +415,28 @@ function ClientLayout() {
               }
             : undefined
         }
+        // Switch on (spec 5): logo alone at the top, workspace pill above
+        // Collapse (it carries the switcher), nav pills with live counts.
+        sidebar={
+          experienceV2
+            ? {
+                badges: navBadges,
+                footer: (collapsed: boolean) => (
+                  <WorkspacePill
+                    name={active.name}
+                    role={effectiveRole}
+                    activeOrgId={active.organization_id}
+                    organizations={data?.organizations ?? []}
+                    canManage={canManage}
+                    collapsed={collapsed}
+                    linkSearch={linkSearch}
+                  />
+                ),
+              }
+            : undefined
+        }
         aboveNav={
-          data && data.organizations.length > 1 ? (
+          !experienceV2 && data && data.organizations.length > 1 ? (
             <OrgSwitcher activeOrgId={active.organization_id} organizations={data.organizations} />
           ) : undefined
         }
@@ -427,7 +452,13 @@ function ClientLayout() {
           // data-client-workspace scopes the phone ergonomics in
           // styles/client-mobile.css: 44px targets, 14px floor, no side scroll.
           <div data-client-workspace className="min-w-0">
-            <SectionTabs groups={CLIENT_SECTION_GROUPS} linkSearch={linkSearch} />
+            {/* With the new look on, the Account pages draw this row under
+                their own header (AccountRadarHeader), not above it. */}
+            <SectionTabs
+              groups={CLIENT_SECTION_GROUPS}
+              linkSearch={linkSearch}
+              omitGroupIds={experienceV2 ? ACCOUNT_TABS_IN_HEADER : undefined}
+            />
             {/* Tells the user whether to wait or to act when something measured is off. */}
             <DegradedModeBanner className="mt-4" />
             <Outlet />
@@ -466,6 +497,8 @@ function ClientLayout() {
  * cannot know it). The app frame both looks share (QA 18 Dec round 3, 12c):
  * the same frame the server painted, so nothing swaps style on the way in.
  */
+const ACCOUNT_TABS_IN_HEADER = ["account"] as const;
+
 function ExperienceLoadingSkeleton() {
   return (
     <div data-testid="client-experience-loading">

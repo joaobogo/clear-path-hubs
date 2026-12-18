@@ -11,7 +11,7 @@ import {
   makeRouteNotFoundComponent,
 } from "@/components/workspace/route-states";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
@@ -29,6 +29,8 @@ import { getClientPositions } from "@/lib/client-positions.functions";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { orgGate, panelState, useStuckAfter } from "@/lib/client/panel-gate";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
+import { allCandidatesInitial } from "@/lib/client/shared-query-cache";
+import { loaderClientOrgId } from "@/lib/client/route-prefetch";
 import { VisibilityNote } from "@/components/client/visibility-note";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,16 +100,15 @@ export const Route = createFileRoute("/_authenticated/client/candidates/")({
   loaderDeps: ({ search }) => ({ org: search.org ?? null }),
   loader: async ({ context, deps, location }) => {
     try {
-      const org = deps.org;
-      const ctx = await context.queryClient.ensureQueryData({
-        queryKey: ["client-context", org],
-        queryFn: () => getClientContext({ data: org ? { orgId: org } : {} }),
-      });
-      const orgId = (ctx as { active?: { organization_id?: string } } | null)?.active?.organization_id;
+      // Last visit's workspace answer when there is one (warm start), so the
+      // list read does not wait for the context round trip first.
+      const orgId = await loaderClientOrgId(context.queryClient, deps.org);
       if (!orgId) return;
       const s = searchSchema.parse(location.search ?? {});
       await context.queryClient.ensureQueryData({
         queryKey: ["client-candidates", orgId, s.position, s.stage, s.fit, s.filter],
+        // The Overview already read every candidate: open with that answer.
+        ...(!s.position && s.fit === "all" ? allCandidatesInitial(context.queryClient, orgId) : {}),
         queryFn: () =>
           withQueryTimeout(
             getClientCandidates({
@@ -133,6 +134,7 @@ function CandidatesPage() {
   const overviewFn = useServerFn(loadClientOverview);
   const positionsFn = useServerFn(getClientPositions);
   const orgSearch = useClientOrgSearch();
+  const qc = useQueryClient();
   // Client experience switch (Phase 4, Screens 6 and 8).
   const experienceV2 = useClientExperienceV2();
   // Switch on: J / K move through the candidates (spec 9B).
@@ -160,8 +162,10 @@ function CandidatesPage() {
   });
   const { data: overview, isFetching: kpisLoading } = overviewQuery;
 
+  // Same key as the Roles page: the same server call, so either screen opens
+  // with what the other one already read.
   const { data: positions = [] } = useQuery({
-    queryKey: ["client-positions-filter", orgId],
+    queryKey: ["client-positions", orgId, "all"],
     queryFn: () => positionsFn({ data: { orgId: orgId! } }),
     enabled: !!orgId,
   });
@@ -195,6 +199,9 @@ function CandidatesPage() {
       ),
     enabled: !!orgId,
     placeholderData: (prev) => prev,
+    // Coming from the Overview, which already read every candidate: show that
+    // at once (refreshed in place when it is old) instead of a skeleton.
+    ...(!search.position && search.fit === "all" ? allCandidatesInitial(qc, orgId) : {}),
   });
 
   // "Scored" on the Radar line is what the radar did for the role, so it must

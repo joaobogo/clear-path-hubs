@@ -3,9 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import {
   canDismiss,
+  compactRelativeTime,
   contextInitials,
+  groupCandidateName,
   groupHeadline,
-  relativeTime,
   type NotificationGroup,
 } from "@/lib/notifications/notification-tiers";
 import { formatDateTime } from "@/lib/format/datetime";
@@ -53,10 +54,11 @@ export function RadarNotificationRow({
   className?: string;
   style?: CSSProperties;
 }) {
-  const headline = groupHeadline(group);
+  const lines = radarRowLines(group, context, actor);
+  const headline = lines.headline;
   const unread = group.unread > 0;
   const done = canDismiss(group.tier);
-  const sub = [context, actor && actor !== context ? actor : null].filter(Boolean).join(" · ");
+  const sub = lines.sub;
 
   const body = (
     <div className="mc-bell-row__body">
@@ -86,7 +88,7 @@ export function RadarNotificationRow({
         dateTime={group.latestAt}
         title={formatDateTime(group.latestAt)}
       >
-        {relativeTime(group.latestAt)}
+        {compactRelativeTime(group.latestAt)}
       </time>
     </div>
   );
@@ -132,4 +134,27 @@ export function RadarNotificationRow({
       ) : null}
     </li>
   );
+}
+
+/**
+ * What a Radar row says (review 18 Dec, round 3, bell): the role once (the
+ * title "15 new candidates for Senior Full-Stack Engineer" already names it,
+ * so the line under it does not repeat it), and an interview row names its
+ * candidate ("Interview scheduled · Helena Carvalho").
+ */
+export function radarRowLines(
+  group: NotificationGroup,
+  context: string | null,
+  actor: string | null,
+): { headline: ReturnType<typeof groupHeadline>; sub: string } {
+  const base = groupHeadline(group);
+  const name = groupCandidateName(group);
+  const title =
+    name && !base.title.toLowerCase().includes(name.toLowerCase()) ? `${base.title} · ${name}` : base.title;
+  const inTitle = (s: string | null) => !!s && title.toLowerCase().includes(s.toLowerCase());
+  const parts = [
+    context && !inTitle(context) ? context : null,
+    actor && actor !== context ? actor : null,
+  ].filter(Boolean);
+  return { headline: { ...base, title }, sub: parts.join(" · ") };
 }

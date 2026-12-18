@@ -647,7 +647,7 @@ function MemberRow({
  <RoleIcon role={role} />
  <span>{ROLE_LABEL[role] ?? role}</span>
  <span>·</span>
- <Badge variant={statusMeta.variant} className={`${statusMeta.className} h-4 px-1.5 py-0 text-[10px]`}>
+ <Badge variant={statusMeta.variant} data-member-status={status} className={`${statusMeta.className} h-4 px-1.5 py-0 text-[10px]`}>
  {statusMeta.label}
  </Badge>
  </div>
@@ -681,7 +681,7 @@ function MemberRow({
  {ROLE_LABEL[role] ?? role}
  </span>
  )}
- <Badge variant={statusMeta.variant} className={statusMeta.className}>
+ <Badge variant={statusMeta.variant} data-member-status={status} className={statusMeta.className}>
  {statusMeta.label}
  </Badge>
  </div>

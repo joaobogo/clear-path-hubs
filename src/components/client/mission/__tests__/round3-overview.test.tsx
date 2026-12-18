@@ -168,9 +168,9 @@ describe("round 3 · Roles list rows", () => {
     expect(rowNextAction(roleRow({ status: "archived" }))).toEqual({ kind: "restore" });
   });
   it("status dot", () => {
-    expect(rowDotTone(roleRow())).toBe("green");
-    expect(rowDotTone(roleRow({ client_status: { key: "paused", label: "Paused" } }))).toBe("amber");
-    expect(rowDotTone(roleRow({ status: "archived" }))).toBe("neutral");
+    expect(rowDotTone(roleRow())).toBe("progress");
+    expect(rowDotTone(roleRow({ client_status: { key: "paused", label: "Paused" } }))).toBe("paused");
+    expect(rowDotTone(roleRow({ status: "archived" }))).toBe("closed");
   });
   it("workspace figures live in the Radar line", () => {
     expect(rolesRadarSentence([roleRow(), roleRow({ id: "p2", status: "paused" })])).toBe(

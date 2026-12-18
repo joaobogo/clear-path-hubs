@@ -95,7 +95,10 @@ export function PipelineBoard({
     return () => ro.disconnect();
   }, [updateScrollCue, matches.length]);
   return (
-    <section aria-label="Candidates by stage">
+    // contain: inline-size — the board never widens the page column it sits
+    // in, so the row scrolls sideways instead of the last column being
+    // clipped by the page (round 3: Hired clipped at 1150).
+    <section aria-label="Candidates by stage" className="w-full min-w-0 max-w-full [contain:inline-size]">
       {/* Switch on (QA 18 Dec round 3, board): the page already has its
           "Candidates" heading and total, and every column header carries its
           own count, so this second heading is for screen readers only. */}
@@ -123,6 +126,9 @@ export function PipelineBoard({
         ref={scrollRef}
         onScroll={updateScrollCue}
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(10rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
+        // Switch on: columns snap as the row scrolls, and column headers
+        // stay put while a long column scrolls (mission-control.css).
+        data-mc-board={experienceV2 ? "true" : undefined}
         role="list"
         aria-label="Candidates by stage"
       >
@@ -153,7 +159,10 @@ export function PipelineBoard({
                 if (matchId && from) attemptMove(matchId, from, col.key);
               }}
             >
-              <div className="flex items-start justify-between gap-2 px-1 mb-2 select-none pointer-events-none">
+              <div
+                className="flex items-start justify-between gap-2 px-1 mb-2 select-none pointer-events-none"
+                data-mc-board-head="true"
+              >
                 <div
                   className="min-w-0 text-xs font-medium uppercase tracking-wide [overflow-wrap:normal] [word-break:keep-all]"
                   title={col.short ? col.label : undefined}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { RadarPageHeaderView } from "./radar-page-header";
 
@@ -67,7 +68,7 @@ export function PersonalPageHeader({
 }: {
   eyebrow: string;
   title: string;
-  line: string | null;
+  line: ReactNode | null;
   actions?: ReactNode;
   classic: ReactNode;
 }) {
@@ -104,4 +105,43 @@ export function privacyRadarText(email: string | null | undefined): string {
   return e
     ? `Signed in as ${e}. Change your password, sign out of other devices or ask for a copy of your data here.`
     : "Change your password, sign out of other devices or ask for a copy of your data here.";
+}
+
+/**
+ * Privacy & settings, for a client: where their name and sign-in email live.
+ * Review 18 Dec, round 3: with the new look this sat as a second banner under
+ * the Radar line (two stacked banners), with an underlined link. With the new
+ * look it is part of the one Radar line (PrivacyRadarLine); with it off, the
+ * note renders as before.
+ */
+export function PrivacyProfileNote() {
+  const v2 = useClientExperienceV2();
+  if (v2) return null;
+  return (
+    <p className="rounded-lg border bg-card px-5 py-3 text-sm text-muted-foreground">
+      Your name and sign-in email are on{" "}
+      <Link to="/me/profile" className="font-medium text-foreground underline">
+        My profile
+      </Link>
+      .
+    </p>
+  );
+}
+
+/** The Privacy Radar line, with the My profile pointer for a client (no underline). */
+export function PrivacyRadarLine({ email, client }: { email: string | null; client: boolean }) {
+  return (
+    <>
+      {privacyRadarText(email)}
+      {client ? (
+        <>
+          {" "}Your name and sign-in email are on{" "}
+          <Link to="/me/profile" className="mc-link-quiet font-medium">
+            My profile
+          </Link>
+          .
+        </>
+      ) : null}
+    </>
+  );
 }

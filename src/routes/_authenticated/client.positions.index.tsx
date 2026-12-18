@@ -14,6 +14,7 @@ import { useClientOrgSearch } from "@/lib/use-client-org";
 import { SavedViewsBar } from "@/components/workspace/saved-views-bar";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
+import { prefetchClientScreen } from "@/lib/client/route-prefetch";
 import { formatRelative } from "@/lib/format/datetime";
 import {
   PortfolioSnapshot,
@@ -51,6 +52,17 @@ export const Route = createFileRoute("/_authenticated/client/positions/")({
   ),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   validateSearch: zodValidator(searchSchema),
+  // Round 3 speed pass: hovering "Roles" (or arriving here) starts the roles
+  // read under the page's own key. Not awaited, so the page never waits on it.
+  loader: ({ context, location }) => {
+    const org = (location.search as { org?: string } | undefined)?.org ?? null;
+    void prefetchClientScreen(context.queryClient, org, (orgId) => [
+      {
+        queryKey: ["client-positions", orgId, "all"],
+        queryFn: () => withQueryTimeout(getClientPositions({ data: { orgId } })),
+      },
+    ]);
+  },
   head: () => ({
     meta: [{ title: "Roles · Client workspace" }, { name: "robots", content: "noindex" }],
   }),

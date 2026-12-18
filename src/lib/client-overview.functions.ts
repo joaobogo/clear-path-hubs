@@ -90,7 +90,13 @@ export const loadClientOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string }) => z.object({ orgId: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
-    await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
+    // Round 3 speed pass: the access check no longer holds up the first round
+    // of reads; it goes out with them and the whole load fails if it fails.
+    // Nothing here writes, and nothing is returned before the check passes.
+    const accessCheck = assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
+    // A failure is reported through the Promise.all below; this only stops the
+    // runtime from flagging it as unhandled while the modules are loading.
+    accessCheck.catch(() => undefined);
     const s = context.supabase as AnyRow;
 
     // Every read below depends only on (supabase, orgId) — they ran as a
@@ -248,6 +254,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       )
         .order("updated_at", { ascending: false })
         .limit(12),
+      // Last on purpose: rejects the whole batch when the caller has no access.
+      accessCheck,
     ]);
 
     // Second and last round: reads that need a result from the first one.
@@ -259,8 +267,14 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     const allPositionIds = activePositionsList.map((p) => p.id as string);
     const overviewPositionIds = activePositionsList.slice(0, 6).map((p) => p.id as string);
     const latestMatches = (latestMatchesRes as AnyRow).data as AnyRow[] | null;
-    const [scorecardsRes, healthCommitmentRes, overviewStageDates, eventsRes, hydratedLatest] =
-      await Promise.all([
+    const [
+      scorecardsRes,
+      healthCommitmentRes,
+      overviewStageDates,
+      eventsRes,
+      hydratedLatest,
+      earlierActivityRes,
+    ] = await Promise.all([
         completedInterviews.length > 0
           ? s
               .from("interview_scorecards")
@@ -294,6 +308,21 @@ export const loadClientOverview = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false })
           .limit(6),
         hydrateClientCandidateProfiles(latestMatches as AnyRow[]),
+        // The latest few client-relevant events of any age, used only when
+        // nothing happened this week (below). Read in this round rather than
+        // after it (round 3 speed pass: most workspaces have a quiet week, so
+        // it was one more round trip on almost every load).
+        (auditDb as AnyRow)
+          .from("audit_events")
+          .select("id, action, entity_type, entity_id, created_at")
+          .eq("organization_id", data.orgId)
+          .in("action", [...CLIENT_RELEVANT_ACTIONS])
+          .order("created_at", { ascending: false })
+          .limit(5)
+          .then(
+            (res: AnyRow) => res,
+            () => ({ data: [] as AnyRow[] }),
+          ),
       ]);
 
     const scoredInterviewIds = new Set<string>();
@@ -752,18 +781,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // instead of looking empty. Same whitelist, same organization.
     let earlierActivity: AnyRow[] = [];
     if (!events || events.length === 0) {
-      try {
-        const res = await (auditDb as AnyRow)
-          .from("audit_events")
-          .select("id, action, entity_type, entity_id, created_at")
-          .eq("organization_id", data.orgId)
-          .in("action", [...CLIENT_RELEVANT_ACTIONS])
-          .order("created_at", { ascending: false })
-          .limit(5);
-        earlierActivity = ((res as AnyRow)?.data as AnyRow[]) ?? [];
-      } catch {
-        earlierActivity = [];
-      }
+      earlierActivity = ((earlierActivityRes as AnyRow)?.data as AnyRow[]) ?? [];
     }
     const lastEvent = (events as AnyRow[] | undefined)?.[0];
     const last_updated: string | null =

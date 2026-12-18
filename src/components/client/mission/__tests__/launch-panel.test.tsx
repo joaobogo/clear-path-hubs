@@ -40,6 +40,8 @@ const launch: RoleLaunchState = {
 
 const FIXED = new Set([
   "ROLE SETUP · SEARCH CHANNELS",
+  // Round 3: with the channels card shown, the eyebrow does not repeat it.
+  "ROLE SETUP",
   "Role setup",
   "Search channels",
   "Identified",

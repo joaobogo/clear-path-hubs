@@ -88,10 +88,22 @@ const DAYS_IN_OFFICE =
   /\b([1-5]|one|two|three|four|five)\s*(?:x\s*)?days?\s*(?:a|per|each|every|\/)?\s*(?:week|wk)?\s*(?:in|at|from|on)\s+(?:the\s+|our\s+)?(?:[A-Z][a-z]+\s+)?(?:office|site|studio|hub|HQ)\b/i;
 const HYBRID_DAYS = /\bhybrid\b[^.;\n]{0,12}?\b([1-5]|one|two|three|four|five)\s*(?:x\s*)?days?\b/i;
 const OFFICE_DAYS_AFTER = /\b(?:in|at) the office\s+([1-5]|one|two|three|four|five)\s*days?\b/i;
+// "work from the Lisbon office 3 days per week" (how the blueprint words it).
+const OFFICE_THEN_DAYS =
+  /\b(?:office|site|studio|hub|HQ)\s+([1-5]|one|two|three|four|five)\s*(?:x\s*)?days?\s*(?:a|per|each|every|\/)\s*(?:week|wk)\b/i;
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
 
+/** Days a week in the office a text states ("3 days a week in the office"), 1–5. */
+export function officeDaysIn(text: string): number | undefined {
+  return daysIn(String(text ?? "").replace(/\s*\n\s*/g, " "));
+}
+
 function daysIn(text: string): number | undefined {
-  const m = DAYS_IN_OFFICE.exec(text) ?? HYBRID_DAYS.exec(text) ?? OFFICE_DAYS_AFTER.exec(text);
+  const m =
+    DAYS_IN_OFFICE.exec(text) ??
+    HYBRID_DAYS.exec(text) ??
+    OFFICE_DAYS_AFTER.exec(text) ??
+    OFFICE_THEN_DAYS.exec(text);
   if (!m) return undefined;
   const raw = m[1]!.toLowerCase();
   const n = NUM[raw] ?? Number(raw);

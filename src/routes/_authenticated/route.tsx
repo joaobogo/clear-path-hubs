@@ -1,8 +1,10 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import type { User } from "@supabase/supabase-js";
 import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
 import { ensureFreshSession, useSessionKeepAlive } from "@/lib/auth/session-keepalive";
 import { AppFramePending } from "@/components/workspace/app-frame-loader";
+import { cachedVerifiedUser, rememberVerifiedUser } from "@/lib/auth/verified-user-cache";
 
 /**
  * Protected-route gate.
@@ -28,6 +30,17 @@ export const Route = createFileRoute("/_authenticated")({
     meta: [{ name: "robots", content: "noindex, nofollow" }],
   }),
   beforeLoad: async ({ location }) => {
+    // Round 3 speed pass: this ran getUser() (a round trip to the auth
+    // server) on every navigation and every hover preload. The server's
+    // answer is reused for a couple of minutes while the browser still holds
+    // the very token it was given for and that token is not about to expire
+    // (verified-user-cache.ts); anything else asks the server again.
+    const { data: local } = await supabase.auth.getSession();
+    const localSession = local.session;
+    const tokenLive =
+      !!localSession?.expires_at && localSession.expires_at * 1000 > Date.now() + 30_000;
+    const kept = tokenLive ? cachedVerifiedUser<User>(localSession?.access_token) : null;
+    if (kept) return { user: kept };
     // getUser() verifies the token against the auth server rather than
     // trusting whatever is in local storage.
     let { data, error } = await supabase.auth.getUser();
@@ -44,6 +57,8 @@ export const Route = createFileRoute("/_authenticated")({
       // happened and returns the user to where they were.
       throw redirect({ to: "/login", search: { redirect: location.href, reason: "expired" } });
     }
+    const { data: after } = await supabase.auth.getSession();
+    rememberVerifiedUser(after.session?.access_token, data.user);
     return { user: data.user };
   },
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/route.tsx"),

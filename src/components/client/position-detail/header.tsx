@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { OpenThreadButton } from "@/components/comms/open-thread-button";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,13 @@ export function PositionHeader({
   candidateCount,
   hideRestore = false,
   hideShare = false,
+  eyebrow,
 }: {
+  /**
+   * The one page-header eyebrow above the H1 ("DEEP SEARCH RADAR · ROLE"),
+   * passed by the role page with the new look on (round 3).
+   */
+  eyebrow?: ReactNode;
   position: AnyRow;
   orgId: string | undefined;
   canEdit: boolean;
@@ -192,6 +199,7 @@ export function PositionHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
+        {eyebrow}
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{position.title}</h1>
           {/* An archived role reads "Archived" whatever its pipeline: the

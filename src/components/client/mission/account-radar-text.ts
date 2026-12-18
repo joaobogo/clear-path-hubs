@@ -119,3 +119,26 @@ export function workspaceRadarText(
   if (review === 0) return liveText;
   return `${liveText}, ${review} under review`;
 }
+
+/**
+ * "3 of 5 seats in use · 1 invitation pending" on Account > Team (round 3:
+ * every Account tab gets its own Radar line). Reads the one seat reader the
+ * Team tab's own meter reads, so the line and the meter cannot disagree.
+ */
+export function teamRadarText(seats: {
+  seatsUsed: number;
+  seatLimit: number;
+  seatsLeft: number;
+  pendingInvites: number;
+}): string {
+  const used = `${seats.seatsUsed} of ${seats.seatLimit} ${seats.seatLimit === 1 ? "seat" : "seats"} in use`;
+  const pending =
+    seats.pendingInvites > 0
+      ? ` · ${seats.pendingInvites} ${seats.pendingInvites === 1 ? "invitation" : "invitations"} pending`
+      : "";
+  const left =
+    seats.seatsLeft <= 0
+      ? " · every seat is taken"
+      : ` · ${seats.seatsLeft} free to invite your team`;
+  return `${used}${pending}${left}`;
+}

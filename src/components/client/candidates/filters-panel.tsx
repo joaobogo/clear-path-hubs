@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePortalSkin } from "@/components/ui/portal-skin";
 import { SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { plural, pluralWord } from "@/lib/format/plural";
 import { SavedViewsBar } from "@/components/workspace/saved-views-bar";
@@ -81,6 +82,10 @@ export function CandidatesFiltersPanel({
   hideStage?: boolean;
 }) {
   const hydrated = useHydrated();
+  // Under the new look this popover wears the scope like menus do, so its
+  // "Done" is the one primary blue (round 3: it rendered a muted navy).
+  // Without a look provider this is undefined and nothing changes.
+  const popoverSkin = usePortalSkin("menu");
   const [open, setOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const phoneHidden = compactOnPhone && !phoneOpen ? "hidden" : "flex";
@@ -120,7 +125,7 @@ export function CandidatesFiltersPanel({
           onValueChange={(v) => setF({ position: v === "all" ? "" : v })}
         >
           <SelectTrigger
-            className="md:w-64"
+            className="md:w-64 md:shrink-0"
             aria-label="Role"
             title={positions.find((p) => p.id === search.position)?.title ?? "All roles"}
           >
@@ -152,7 +157,9 @@ export function CandidatesFiltersPanel({
         {/* Label beside the menu, not above it: stacked, it pushed the Sort
             menu below the row's other controls (report 18 Dec: misaligned
             filter row). */}
-        <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+        {/* Never squeezed: when a filter badge widened "Filters" the Sort
+            menu shrank and lost its chevron (round 3). */}
+        <div className="flex flex-col gap-1 md:shrink-0 md:flex-row md:items-center md:gap-2">
           <label
             htmlFor="candidates-sort"
             className="text-[11px] font-medium text-muted-foreground md:text-xs"
@@ -160,7 +167,11 @@ export function CandidatesFiltersPanel({
             Sort
           </label>
           <Select value={search.sort} onValueChange={(v) => setF({ sort: v })}>
-            <SelectTrigger id="candidates-sort" className="md:w-44" disabled={!hydrated}>
+            <SelectTrigger
+              id="candidates-sort"
+              className="gap-2 md:w-44 md:shrink-0 [&>span]:min-w-0 [&>svg]:shrink-0"
+              disabled={!hydrated}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -177,7 +188,7 @@ export function CandidatesFiltersPanel({
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              className="justify-center md:w-auto"
+              className="justify-center md:w-auto md:shrink-0"
               aria-label="More filters"
             >
               <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -189,7 +200,10 @@ export function CandidatesFiltersPanel({
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-[22rem] space-y-3">
+          <PopoverContent
+            align="end"
+            className={popoverSkin ? `${popoverSkin} mc-portal--popover w-[22rem] space-y-3` : "w-[22rem] space-y-3"}
+          >
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">More filters</p>
               {advancedCount > 0 && (
@@ -263,7 +277,9 @@ export function CandidatesFiltersPanel({
       </div>
 
       {/* Result count · active filter chips · saved views */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* Height reserved (round 3: the row jumped 44px as filter chips and
+          "Clear all" came and went). */}
+      <div className="mt-3 flex min-h-11 flex-wrap items-center gap-2" data-candidates-result-row="true">
         <span className="text-xs text-muted-foreground" data-testid="candidates-result-count">
           {(() => {
             // The list below shows the one loading skeleton (QA M7).
@@ -295,7 +311,7 @@ export function CandidatesFiltersPanel({
           </span>
         ))}
         {activeFilters.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={clearFilters}>
+          <Button size="sm" variant="ghost" className="sm:h-7" onClick={clearFilters}>
             Clear all
           </Button>
         )}

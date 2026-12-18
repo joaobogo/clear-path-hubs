@@ -175,7 +175,8 @@ describe("board (finding 4)", () => {
     expect(board).toContain("lg:auto-cols-[minmax(10rem,1fr)]");
     expect(board).toContain("{col.short ?? col.label}");
     expect(KANBAN_COLUMNS.find((c) => c.key === "delivered")?.short).toBe("To review");
-    expect(compactBandHeadline("Exceptional")).toBe("Excellent");
+    // Round 3 (#14): one band vocabulary — the board says Exceptional too.
+    expect(compactBandHeadline("Exceptional")).toBe("Exceptional");
     expect(compactBandHeadline("Consider")).toBe("Consider");
   });
 });

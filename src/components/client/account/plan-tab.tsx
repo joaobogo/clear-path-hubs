@@ -25,7 +25,6 @@ import { QueryErrorCard } from "@/components/client/query-error";
 import { useQueryState } from "@/hooks/use-query-state";
 import { areaDeniedMessage, canAccessArea } from "@/lib/collaborator-roles";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlanRadarLine } from "@/components/client/mission/account-radar-lines";
 
 import { Button } from "@/components/ui/button";
 
@@ -80,8 +79,7 @@ export function PlanTab() {
         </h2>
       </div>
 
-      {/* Switch on only: one Radar line from the plan the panel below reads. */}
-      {orgId && canSeeBilling && !ctxState.isError ? <PlanRadarLine orgId={orgId} /> : null}
+      {/* The tab's Radar line sits in the Account header (AccountTabRadarLine). */}
 
       {showSeatContext && (
         <div

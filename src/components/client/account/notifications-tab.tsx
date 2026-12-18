@@ -7,7 +7,6 @@ import { NotificationPreferences } from "@/components/client/notification-prefer
 import { QueryErrorCard } from "@/components/client/query-error";
 import { useQueryState } from "@/hooks/use-query-state";
 import { BannerAmber } from "@/components/client/account/shared";
-import { NotificationsRadarLine } from "@/components/client/mission/account-radar-lines";
 
 export function NotificationsTab() {
  const ctxFn = useServerFn(getClientContext);
@@ -53,8 +52,7 @@ export function NotificationsTab() {
  // data-mc-surface: with the new look on, each setting reads as its own card
  // (mission-control.css); inert with it off.
  <div className="space-y-6" data-mc-surface="notifications">
- {/* Switch on only: one Radar line from the settings saved below. */}
- <NotificationsRadarLine orgId={orgId} />
+ {/* The tab's Radar line sits in the Account header (AccountTabRadarLine). */}
  {isViewer && !readOnlySupport && (
  <BannerAmber>
  You have viewer access — ask a workspace admin to change these settings.

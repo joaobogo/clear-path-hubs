@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
@@ -12,6 +12,9 @@ import { useClientOrgSearch } from "@/lib/use-client-org";
 import { PositionDetailPending } from "@/components/client/position-detail/pending";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { LaunchSequence } from "@/components/client/mission/launch-sequence";
+import { LaunchBlueprintZone, LaunchShell } from "@/components/client/mission/launch-shell";
+import { planChannelsFromBlueprint } from "@/lib/client/launch-orbit";
+import { launchSeedFromCache } from "@/lib/client/launch-seed";
 import { SecondaryButton } from "@/components/client/mission/buttons";
 import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
 import { launchSequenceModel, launchTimingLines, REVIEW_STATUSES } from "@/lib/client/launch-sequence";
@@ -68,6 +71,11 @@ function LaunchPage() {
     queryFn: () => ctxFn({ data: orgSearch ? { orgId: orgSearch } : {} }),
   });
   const orgId: string | null = ctxQuery.data?.active?.organization_id ?? null;
+  // What the editor already knew at Deploy (its cached copy of the role), so
+  // the header and the shell are on screen at once instead of after a 6 s
+  // skeleton (QA 18 Dec round 3: Deploy → Launch took 7.2 s).
+  const qc = useQueryClient();
+  const [seed] = useState(() => launchSeedFromCache(qc, id));
   const flagFn = useServerFn(getClientExperienceFlag);
   // Same key and read as the client layout, so this is the cached answer.
   const flag = useQuery({
@@ -84,16 +92,33 @@ function LaunchPage() {
       </div>
     );
   }
-  if (!orgId || flag.isPending) return <PositionDetailPending />;
+  if (!orgId || flag.isPending) return seed ? <LaunchShell seed={seed} /> : <PositionDetailPending />;
   if (flag.data?.v2 !== true) {
     return (
       <Navigate to="/client/positions/$id" params={{ id }} search={orgSearch ? { org: orgSearch } : {}} replace />
     );
   }
-  return <LaunchView orgId={orgId} positionId={id} companyName={(ctxQuery.data?.active as Any)?.name ?? null} />;
+  return (
+    <LaunchView
+      orgId={orgId}
+      positionId={id}
+      companyName={(ctxQuery.data?.active as Any)?.name ?? null}
+      seed={seed}
+    />
+  );
 }
 
-function LaunchView({ orgId, positionId, companyName }: { orgId: string; positionId: string; companyName: string | null }) {
+function LaunchView({
+  orgId,
+  positionId,
+  companyName,
+  seed,
+}: {
+  orgId: string;
+  positionId: string;
+  companyName: string | null;
+  seed: ReturnType<typeof launchSeedFromCache>;
+}) {
   const { replay } = Route.useSearch();
   const orgSearch = useClientOrgSearch();
   const navigate = useNavigate();
@@ -147,6 +172,7 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
             summary: blueprintSummary(position.blueprint_status, position.blueprint),
             companyName,
             observed,
+            planChannels: planChannelsFromBlueprint(position.blueprint),
           })
         : null,
     [position, data?.launch, companyName, observed],
@@ -180,7 +206,7 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
   const run = useMutation({
     mutationFn: () => runFn({ data: { orgId } }),
     onSuccess: (res) => {
-      toast.success("Demo role created. Deep Search Radar is starting.");
+      toast.success("Demo role created.");
       void navigate({
         to: "/client/positions/$id/launch",
         params: { id: res.id },
@@ -194,7 +220,7 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
     mutationFn: () => replayFn({ data: { orgId, excludeId: positionId } }),
     onSuccess: (res) => {
       if (!res.id) {
-        toast.info("No finished demo launch to replay yet. Run one first.");
+        toast.info("No finished demo launch to replay yet.");
         return;
       }
       void navigate({
@@ -211,7 +237,7 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
   const confirm = useMutation({
     mutationFn: () => confirmFn({ data: { orgId, positionId } }),
     onSuccess: () => {
-      toast.success("Blueprint confirmed. Deep Search Radar is planning your channels.");
+      toast.success("Blueprint confirmed.");
       void detail.refetch();
     },
     onError: (e: unknown) => toastError(e, { fallback: "We couldn't record that. Please try again." }),
@@ -224,7 +250,9 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
       </div>
     );
   }
-  if (!position || !model) return <PositionDetailPending />;
+  // The shell (header, orb, log and blueprint places) while the role loads,
+  // in the same layout, so nothing jumps when it lands.
+  if (!position || !model) return <LaunchShell seed={seed} companyName={companyName} />;
 
   const toolbar =
     isDemo && isStaff ? (
@@ -247,17 +275,11 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
     shortlistBusinessDays: FIRST_SHORTLIST_BUSINESS_DAYS,
   });
 
+  const blueprintStatus = String(position.blueprint_status ?? "");
   return (
     // overflow-anchor: none — log lines and the brief arriving below never
-    // pull the page down with them.
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" style={{ overflowAnchor: "none" }}>
-      {needsConfirm ? (
-        <ConfirmBlueprintCard
-          onConfirm={() => confirm.mutate()}
-          confirming={confirm.isPending}
-          reviewHref="#role-blueprint"
-        />
-      ) : null}
+    // pull the page down with them. Spec 1: one column, 880px at most.
+    <div className="mx-auto w-full max-w-[880px] space-y-6 px-4 py-6 sm:px-6 sm:py-8" style={{ overflowAnchor: "none" }}>
       <LaunchSequence
         hideAction={needsConfirm}
         key={`${positionId}:${replay ?? ""}`}
@@ -267,9 +289,18 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
         toolbar={toolbar}
         backTo={{ label: "Continue in the background", to: "/client/positions/$id", params: { id: positionId } }}
         dashboardLink
+        beforeStage={
+          needsConfirm ? (
+            <ConfirmBlueprintCard
+              onConfirm={() => confirm.mutate()}
+              confirming={confirm.isPending}
+              reviewHref="#role-blueprint"
+            />
+          ) : null
+        }
         aside={
           timing ? (
-            <Card className="p-4" aria-label="What happens next" data-testid="launch-timing-card">
+            <Card className="h-full p-4" aria-label="What happens next" data-testid="launch-timing-card">
               <p className="text-sm font-semibold" style={{ color: "var(--mc-text)" }}>
                 {timing[0]}
               </p>
@@ -282,23 +313,32 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
           ) : null
         }
       />
-      {/* Starts and watches the analysis exactly as the role page does, with
-          its retry and edit controls; its step list is hidden (decision 10A). */}
-      <div id="role-blueprint" className="scroll-mt-24">
-        <GeneratedBlueprintPanel
-          position={position}
-          audience="client"
-          editTo={{ to: "/client/positions/$id/edit", params: { id: positionId } }}
-          onConfirm={() => confirm.mutate()}
-          confirming={confirm.isPending}
-          hideStageList
-          // QA 18 Dec round 2 (item 13): a role under review shows one
-          // headline above. "Analysing your role…" under it was a fourth
-          // message; the panel appears once the brief is ready. Starting and
-          // polling still run (presentational only), as on the role page.
-          onlyWhenReady={REVIEW_STATUSES.has(String(position.status ?? ""))}
-        />
-      </div>
+      {/* Spec 1: a fixed-height place for the blueprint while it is drafted,
+          so the page does not grow 1081 → 3353px when it lands; it fades in
+          and long sections stay folded. The panel below still starts and
+          watches the analysis exactly as the role page does, with its retry
+          and edit controls; its step list is hidden (decision 10A). */}
+      <LaunchBlueprintZone
+        drafting={BLUEPRINT_IN_PROGRESS.has(blueprintStatus)}
+        ready={blueprintStatus === "ready"}
+      >
+        <div id="role-blueprint" className="scroll-mt-24">
+          <GeneratedBlueprintPanel
+            position={position}
+            audience="client"
+            editTo={{ to: "/client/positions/$id/edit", params: { id: positionId } }}
+            onConfirm={() => confirm.mutate()}
+            confirming={confirm.isPending}
+            hideStageList
+            // QA 18 Dec round 2 (item 13): a role under review shows one
+            // headline above; the panel appears once the brief is ready.
+            // While it is drafted the placeholder above holds its place.
+            onlyWhenReady={
+              BLUEPRINT_IN_PROGRESS.has(blueprintStatus) || REVIEW_STATUSES.has(String(position.status ?? ""))
+            }
+          />
+        </div>
+      </LaunchBlueprintZone>
     </div>
   );
 }

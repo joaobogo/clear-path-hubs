@@ -18,6 +18,7 @@ import { clientAction, undoClientDecision } from "@/lib/client-decisions.functio
 import { ACTION_TO_STAGE as RESULT_STAGE } from "@/lib/client-shared.server";
 import { getClientCandidate } from "@/lib/client-candidates.functions";
 import { getClientContext } from "@/lib/client-context.functions";
+import { prefetchClientScreen } from "@/lib/client/route-prefetch";
 import type { MatchStage } from "@/lib/client-kpi.server";
 import { OpenThreadButton } from "@/components/comms/open-thread-button";
 import { NextStepNote } from "@/components/client/next-step-note";
@@ -113,6 +114,21 @@ function CandidatePagePending() {
 export const Route = createFileRoute("/_authenticated/client/candidates/$id")({
   pendingMs: 150,
   pendingComponent: CandidatePagePending,
+  // Round 3 speed pass: hovering a candidate row (its link preloads on
+  // intent) starts this candidate's read under the page's own key, so the
+  // profile is usually in by the time the click lands. Not awaited. Staff
+  // (who may be in support preview, a different key) are left to the page.
+  loader: ({ context, params, location }) => {
+    const org = (location.search as { org?: string } | undefined)?.org ?? null;
+    const ctx = context.queryClient.getQueryData<{ isStaff?: boolean }>(["client-context", org]);
+    if (ctx?.isStaff) return;
+    void prefetchClientScreen(context.queryClient, org, (orgId) => [
+      {
+        queryKey: ["client-candidate", orgId, params.id, "live"],
+        queryFn: () => getClientCandidate({ data: { orgId, matchId: params.id } }),
+      },
+    ]);
+  },
   head: () => ({
     meta: [{ title: "Candidate · Client workspace" }, { name: "robots", content: "noindex" }],
   }),
@@ -564,7 +580,10 @@ function CandidateDetailPage() {
             >
               {/* A short recruiter introduction, when one is attached. Nothing
                   about an unpublished candidate reaches the client. */}
-              {assessmentVisible && (
+              {/* With the new look, the video sits under the score hero, so
+                  the verdict is the first thing seen (review 18 Dec, round 3:
+                  a 330px video pushed the score below the fold). */}
+              {assessmentVisible && !experienceV2 && (
                 <IntroVideoPanel
                   matchId={candidate.match_id}
                   video={candidate.intro_video}
@@ -603,6 +622,13 @@ function CandidateDetailPage() {
                       <AskInInterview candidate={candidate} onOpenGuide={openInterviewGuide} />
                     ))}
                 </div>
+              )}
+              {assessmentVisible && experienceV2 && (
+                <IntroVideoPanel
+                  matchId={candidate.match_id}
+                  video={candidate.intro_video}
+                  candidateName={candidate.candidate.display_name}
+                />
               )}
               {/* Contact: in the summary below 1200px; the right card has it above. */}
               <ContactBlock

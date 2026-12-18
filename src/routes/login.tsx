@@ -86,12 +86,8 @@ export function LoginFallback() {
         <Button variant="outline" className="w-full" onClick={() => window.location.reload()}>
           Reload
         </Button>
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
-        >
-          ← Back home
-        </Link>
+        {/* "Exit" in the header is the one way home (round 3: Exit and
+            Back home said the same thing). */}
       </section>
     </LoginFrame>
   );
@@ -613,7 +609,7 @@ function LoginPage() {
                 </button>
                 <p className="pt-1 text-sm text-muted-foreground">
                   New to TaaSFlow?{" "}
-                  <Link to="/start" className="font-medium text-foreground underline">
+                  <Link to="/start" className="mc-link-quiet font-medium">
                     Create your account
                   </Link>
                 </p>
@@ -621,7 +617,7 @@ function LoginPage() {
                   Joining a teammate's workspace? Sign in with the email address you were invited
                   with. Trouble signing in? Email{" "}
                   <a
-                    className="underline [overflow-wrap:anywhere]"
+                    className="mc-link-quiet [overflow-wrap:anywhere]"
                     href={directContactMailto("Sign-in problem")}
                   >
                     {DIRECT_CONTACT_EMAIL}
@@ -683,12 +679,7 @@ function LoginPage() {
             </form>
           )}
 
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
-          >
-            ← Back home
-          </Link>
+          {/* "Exit" in the header is the one way home (round 3). */}
         </section>
 
         {qa.enabled && qa.personas.length > 0 && (

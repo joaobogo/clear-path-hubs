@@ -17,6 +17,9 @@ import { RadarOrb, type OrbState } from "./radar-orb";
  * The sentence is the title plus the one line that says why it is empty;
  * the rest of the catalogue entry (what fills it, timing) stays for the
  * classic card and for screen readers is not repeated.
+ *
+ * Full width of the list it stands in for (round 3: the card was 575px
+ * under a full-width list); the sentence keeps a readable measure.
  */
 const ORB_STATE: Record<SurfaceStateContent["tone"], OrbState> = {
   expected: "idle",
@@ -37,7 +40,7 @@ export function RadarSurfaceState({ content, onAction, className }: SurfaceState
       aria-live="polite"
       data-radar-empty={content.id}
       data-testid="radar-empty"
-      className={`mc-empty mx-auto flex w-full max-w-xl flex-col items-center px-6 py-8 text-center${className ? ` ${className}` : ""}`}
+      className={`mc-empty flex w-full flex-col items-center px-6 py-8 text-center${className ? ` ${className}` : ""}`}
     >
       <RadarOrb size="S" state={ORB_STATE[content.tone]} />
       <h2 className="mc-empty__title mt-4">{content.title}</h2>

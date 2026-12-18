@@ -212,7 +212,10 @@ export function RoleEditorLifecycleActions({
               <MoreHorizontal className="h-4 w-4" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          {/* Opens down and to the left of "…", which sits at the right of
+              the header, and keeps 16px from any edge: it overlapped the
+              sidebar by 27px (QA round 3, item 6). */}
+          <DropdownMenuContent align="end" side="bottom" sideOffset={6} collisionPadding={16} className="w-52">
             <DropdownMenuItem onSelect={() => setArchiveConfirmOpen(true)} data-qa-action="role-archive">
               {archive.isPending && !explainOpen ? "Archiving…" : "Archive role"}
             </DropdownMenuItem>

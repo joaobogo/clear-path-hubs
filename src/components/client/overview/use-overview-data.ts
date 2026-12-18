@@ -18,6 +18,7 @@ import { listPendingPaymentRoles } from "@/lib/pending-payment-roles.functions";
 import { listRolesNeedingDetails } from "@/lib/position-readiness.functions";
 import { panelReadiness, panelSignal } from "@/lib/panel-readiness";
 import { orgGate, panelState, useStuckAfter } from "@/lib/client/panel-gate";
+import { allCandidatesInitial } from "@/lib/client/shared-query-cache";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { bestScoreByRole } from "@/components/client/overview/role-cards";
@@ -65,6 +66,9 @@ export function useOverviewData() {
     queryKey: ["client-candidates", orgId, "overview-best"],
     queryFn: () => withQueryTimeout(candidatesFn({ data: { orgId: orgId! } })),
     enabled: !!orgId,
+    // The Candidates page asks the same question under its own key: open with
+    // its answer when there is one (refreshed in place when old).
+    ...allCandidatesInitial(qc, orgId),
   });
   const bestByRole = useMemo(
     () => bestScoreByRole((candidatesQuery.data ?? []) as ClientCandidateDTO[]),

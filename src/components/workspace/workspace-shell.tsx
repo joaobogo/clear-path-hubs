@@ -89,7 +89,21 @@ export type WorkspaceShellProps = {
    * look passes it; omitted, the panel renders as it always has.
    */
   notificationPanel?: { className?: string; collapseRuleDetails?: boolean; rows?: "classic" | "radar" };
+  /**
+   * Sidebar rework (round 3 spec 5), passed by a layout that wants it:
+   * logo alone at the top, nav rows as tinted pills with optional count
+   * badges, and a footer (the workspace pill) above Collapse. Omitted, the
+   * sidebar renders as it always has.
+   */
+  sidebar?: SidebarRework;
   children: ReactNode;
+};
+
+export type SidebarRework = {
+  /** Count per nav entry (keyed by `to`): a number shows a badge (0 hides it), null shimmers while it loads. */
+  badges?: Record<string, number | null | undefined>;
+  /** Rendered above Collapse; told whether the rail is collapsed. */
+  footer?: (collapsed: boolean) => ReactNode;
 };
 
 const COLLAPSED_KEY = "taasflow:sidebar:collapsed";
@@ -250,6 +264,8 @@ function NavList({
   linkSearch,
   onNavigate,
   flat = false,
+  pill = false,
+  badges,
 }: {
   navItems: WorkspaceNavItem[];
   pathname: string;
@@ -258,6 +274,9 @@ function NavList({
   onNavigate?: () => void;
   /** Website look (client): navy text and a 2px bar, no filled pill. */
   flat?: boolean;
+  /** Spec 5: 15px labels, 36px rows, the active row a tinted pill (no bar). */
+  pill?: boolean;
+  badges?: Record<string, number | null | undefined>;
 }) {
   // Preserve declaration order while collecting items under their section.
   const groups: { name: string | null; items: WorkspaceNavItem[] }[] = [];
@@ -285,6 +304,7 @@ function NavList({
               const active = navItemMatches(item, pathname);
               const search = { ...(linkSearch ?? {}), ...(item.search ?? {}) };
               const hasSearch = Object.keys(search).length > 0;
+              const badge = badges?.[item.to];
               return (
                 <li key={item.to}>
                   <Link
@@ -305,7 +325,10 @@ function NavList({
                       "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none transition-all duration-150",
                       "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                       item.subdued && "py-1.5 text-[0.8125rem] font-normal",
-                      active && flat
+                      pill && "h-9 py-0 text-[15px]",
+                      active && pill
+                        ? "font-semibold text-[color:var(--taas-brand-primary)] bg-[color:color-mix(in_oklab,var(--taas-brand-primary)_10%,transparent)]"
+                        : active && flat
                         ? "font-semibold text-[color:var(--brand-navy)]"
                         : active
                           ? "text-[color:var(--taas-shell-nav-active-fg)] bg-[color:var(--taas-shell-nav-active-bg)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--taas-brand-primary)_18%,transparent)]"
@@ -315,7 +338,7 @@ function NavList({
                       collapsed && "justify-center px-2",
                     )}
                   >
-                    {active && (
+                    {active && !pill && (
                       <span
                         aria-hidden
                         className={cn(
@@ -328,6 +351,26 @@ function NavList({
                     <item.icon className="h-4 w-4 shrink-0" />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                     {collapsed && <span className="sr-only">{item.label}</span>}
+                    {!collapsed && badge === null ? (
+                      <span
+                        aria-hidden
+                        data-nav-badge="loading"
+                        className="ml-auto h-4 w-6 animate-pulse rounded-full bg-muted"
+                      />
+                    ) : !collapsed && typeof badge === "number" && badge > 0 ? (
+                      <span
+                        data-nav-badge={badge}
+                        className="ml-auto min-w-[1.5rem] rounded-full bg-[color:var(--taas-brand-primary)] px-1.5 text-center text-[12px] font-semibold leading-5 text-white tabular-nums"
+                      >
+                        {badge > 99 ? "99+" : badge}
+                        <span className="sr-only"> new</span>
+                      </span>
+                    ) : collapsed && typeof badge === "number" && badge > 0 ? (
+                      <span
+                        aria-hidden
+                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[color:var(--taas-brand-primary)]"
+                      />
+                    ) : null}
                   </Link>
                 </li>
               );
@@ -345,6 +388,7 @@ function ContextHeader({
   sub,
   collapsed,
   wordmark = false,
+  logoOnly = false,
 }: {
   kicker?: string;
   label: string;
@@ -352,6 +396,8 @@ function ContextHeader({
   collapsed: boolean;
   /** Client: the website's wordmark with the workspace name under it. */
   wordmark?: boolean;
+  /** Spec 5: the logo alone (28px tall, 20px padding); the name lives in the footer pill. */
+  logoOnly?: boolean;
 }) {
   if (wordmark && collapsed) {
     return (
@@ -366,6 +412,21 @@ function ContextHeader({
           style={{ background: "var(--brand-navy)" }}
         >
           <img src={brand.logos.icon} alt="" width={20} height={20} className="h-5 w-5" />
+        </Link>
+      </div>
+    );
+  }
+  if (wordmark && logoOnly) {
+    return (
+      <div className="flex items-center border-b p-5" style={{ borderColor: "var(--taas-shell-sidebar-border)" }}>
+        <Link to="/" aria-label="TaaSFlow home" className="inline-flex w-fit">
+          <img
+            src={brand.logos.primary}
+            alt="TaaSFlow"
+            width={116}
+            height={28}
+            className="h-7 w-auto max-w-none"
+          />
         </Link>
       </div>
     );
@@ -468,6 +529,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     children,
     headerSlot,
     notificationPanel,
+    sidebar,
   } = props;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const search = useRouterState({ select: (s) => s.location.search }) as Record<string, unknown>;
@@ -566,6 +628,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             sub={contextSubLabel}
             collapsed={railCollapsed}
             wordmark={isClient}
+            logoOnly={!!sidebar}
           />
           {aboveNav && !railCollapsed && (
             <div
@@ -581,7 +644,14 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             collapsed={railCollapsed}
             linkSearch={linkSearch}
             flat={isClient}
+            pill={!!sidebar}
+            badges={sidebar?.badges}
           />
+          {sidebar?.footer ? (
+            <div className="border-t p-2" style={{ borderColor: "var(--taas-shell-sidebar-border)" }}>
+              {sidebar.footer(railCollapsed)}
+            </div>
+          ) : null}
           <div className="border-t p-2" style={{ borderColor: "var(--taas-shell-sidebar-border)" }}>
             <button
               type="button"
@@ -643,7 +713,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                     T
                   </span>
                 )}
-                <span className="truncate text-sm font-semibold">{contextLabel}</span>
+                {sidebar ? null : <span className="truncate text-sm font-semibold">{contextLabel}</span>}
               </div>
               <button
                 type="button"
@@ -669,12 +739,18 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
               linkSearch={linkSearch}
               onNavigate={() => setMobileOpen(false)}
               flat={isClient}
+              pill={!!sidebar}
+              badges={sidebar?.badges}
             />
             <div
               className="border-t p-3"
               style={{ borderColor: "var(--taas-shell-sidebar-border)" }}
             >
-              <SignOutButton className="inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" />
+              {sidebar?.footer ? (
+                sidebar.footer(false)
+              ) : (
+                <SignOutButton className="inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" />
+              )}
             </div>
           </aside>
         </div>

@@ -77,14 +77,17 @@ type Props = {
 };
 
 /**
- * Band words for a narrow pill (the stage board). The long words change so
- * the pill fits a 160px column on one line, "100 · Excellent" included (QA
- * 18 Dec round 2, item 11: "63 · Conside…"). The full band word and the
+ * Band words for a narrow pill (the stage board). Only "Not recommended"
+ * is shortened so the pill fits a column on one line (QA 18 Dec round 2,
+ * item 11: "63 · Conside…"); every other band keeps its one word
+ * (Exceptional / Top / Strong / Consider, src/lib/client-fit-presentation). The full band word and the
  * recommendation stay in the title and the accessible name. Pure, for tests.
  */
 const COMPACT_BAND: Record<string, string> = {
   "Not recommended": "Low fit",
-  Exceptional: "Excellent",
+  // No "Excellent": one band vocabulary everywhere (round 3, #14). The
+  // board's columns are wide enough for "100 · Exceptional" and scroll
+  // sideways when they are not.
 };
 export function compactBandHeadline(headline: string): string {
   return COMPACT_BAND[headline] ?? headline;

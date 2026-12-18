@@ -53,6 +53,7 @@ import {
 } from "@/lib/express-intake-schema";
 import { normalizeDealBreakers } from "@/lib/client-deal-breakers";
 import { normalizeSeniority } from "@/lib/position-seniority";
+import { officeDaysIn } from "@/lib/positions/jd-obvious-facts";
 import { positionField } from "@/lib/positions/field-registry";
 import {
   normalizeCountryCode,
@@ -434,6 +435,32 @@ export function storedDescription(p: AnyRow): string {
  * stored. Every intake answer has exactly one place it is read from first;
  * the generated blueprint only fills what nobody answered.
  */
+/**
+ * Office days a generated blueprint states in words. The blueprint has no
+ * field for them, so they live in its prose: the role's location or summary,
+ * a screening question, a dealbreaker. The role's description is read last.
+ */
+export function blueprintOfficeDays(blueprint: unknown, description?: unknown): number | null {
+  const bp = obj(blueprint);
+  const role = obj(bp.role);
+  const geo = obj(bp.geography);
+  const questions = Array.isArray(bp.screening_questions) ? bp.screening_questions : [];
+  const texts: unknown[] = [
+    role.location,
+    role.summary,
+    geo.travel_expectation,
+    geo.timezone_requirements,
+    ...(Array.isArray(bp.dealbreakers) ? bp.dealbreakers : []),
+    ...questions.map((q) => obj(q).question),
+    asStr(description).replace(/<[^>]*>/g, " "),
+  ];
+  for (const t of texts) {
+    const days = officeDaysIn(asStr(t));
+    if (days) return days;
+  }
+  return null;
+}
+
 export function positionToEditForm(p: AnyRow, screeningRows: AnyRow[] = []): PositionEditInitial {
   const comp = obj(p.compensation);
   const wa = obj(p.work_authorization);
@@ -474,7 +501,12 @@ export function positionToEditForm(p: AnyRow, screeningRows: AnyRow[] = []): Pos
   const anywhere =
     ctx.remote_anywhere_in_country === true || brief.remoteAnywhereInCountry === true;
 
-  const onsite = wholeNumberIn(ctx.onsite_days ?? brief.onsiteDays, 0, 7);
+  // Office days: what the intake stored, else what the generated blueprint
+  // or the description says in words ("work from the Lisbon office 3 days
+  // per week"), for a hybrid role only (QA round 3, A1).
+  const onsite =
+    wholeNumberIn(ctx.onsite_days ?? brief.onsiteDays, 0, 7) ??
+    (workModel === "hybrid" ? blueprintOfficeDays(blueprint, p.description) : null);
 
   const sponsorshipText = firstText(ctx.sponsorship_available, brief.sponsorshipAvailable);
   const sponsorship: RoleIntakeAnswers["sponsorship_available"] =

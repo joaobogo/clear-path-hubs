@@ -168,3 +168,52 @@ export function withThreadReads<
       : r;
   });
 }
+
+// ── Interview rows name their candidate (review 18 Dec, round 3) ────────────
+// Four rows read "Interview scheduled" with nothing to tell them apart. The
+// candidate is one lookup away: the row's match (or its interview's match).
+// Only the client's own bell, and only rows about interviews.
+
+type CandidateSubjectRow = {
+  event_type: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  audience?: string | null;
+};
+
+const namesCandidate = (r: CandidateSubjectRow) =>
+  r.audience === "client" &&
+  typeof r.event_type === "string" &&
+  r.event_type.startsWith("interview_") &&
+  !!r.entity_id &&
+  (r.entity_type === "candidate_match" || r.entity_type === "interview");
+
+/** The matches and interviews whose candidate the bell should name, once each. */
+export function candidateNameLookups(rows: readonly CandidateSubjectRow[]): {
+  matchIds: string[];
+  interviewIds: string[];
+} {
+  const matchIds = new Set<string>();
+  const interviewIds = new Set<string>();
+  for (const r of rows) {
+    if (!namesCandidate(r)) continue;
+    if (r.entity_type === "candidate_match") matchIds.add(r.entity_id!.toLowerCase());
+    else interviewIds.add(r.entity_id!.toLowerCase());
+  }
+  return { matchIds: [...matchIds], interviewIds: [...interviewIds] };
+}
+
+/** Adds `candidate_name` to the rows whose candidate was found. */
+export function withCandidateNames<T extends CandidateSubjectRow>(
+  rows: readonly T[],
+  nameByMatch: ReadonlyMap<string, string>,
+  matchByInterview: ReadonlyMap<string, string>,
+): Array<T & { candidate_name?: string | null }> {
+  return rows.map((r) => {
+    if (!namesCandidate(r)) return r;
+    const id = r.entity_id!.toLowerCase();
+    const matchId = r.entity_type === "interview" ? matchByInterview.get(id) : id;
+    const name = matchId ? nameByMatch.get(matchId.toLowerCase())?.trim() : undefined;
+    return name ? { ...r, candidate_name: name } : r;
+  });
+}

@@ -119,7 +119,9 @@ describe("launch sequence: steps follow blueprint_status, then the launch stages
       "TaaSFlow job board and inbound: evidence for board",
       "Channel y: evidence for y",
     ]);
-    expect(m.log.find((l) => l.key === "planned")?.text).toBe("Channel x added to the plan");
+    // The chips name the channels; the log only counts them (spec 1: no
+    // channel name twice on the page).
+    expect(m.log.find((l) => l.key === "planned")?.text).toBe("1 channel added to the plan");
   });
 
   it("no channel lights up and no channel line appears before the blueprint is ready", () => {
@@ -172,7 +174,7 @@ describe("launch sequence: steps follow blueprint_status, then the launch stages
     expect(m.log.map((l) => l.text)).toEqual([
       "Role received. Deep Search Radar is starting.",
       "Role blueprint built from the details you entered.",
-      "TaaSFlow talent database and TaaSFlow job board and inbound added to the plan",
+      "2 channels added to the plan",
     ]);
   });
 });
@@ -207,7 +209,8 @@ describe("launch sequence: a submitted role is under review, not launching (F-30
     const m = launchSequenceModel(base);
     expect(m.eyebrow).toBe(REVIEW_EYEBROW);
     expect(m.eyebrow).not.toBe(LAUNCH_EYEBROW);
-    expect(m.headline).toBe("Role received. We review it within 1 business day.");
+    expect(m.headline).toBe("Well received.");
+    expect(m.sub).toBe("Your role is being reviewed — you'll hear from us as soon as it's done.");
     expect(m.headline).not.toMatch(/deploying|launching/i);
   });
 
@@ -217,7 +220,7 @@ describe("launch sequence: a submitted role is under review, not launching (F-30
     const m = launchSequenceModel(base);
     expect(m.eyebrow).toBe(REVIEW_EYEBROW);
     expect(m.eyebrow).not.toMatch(/under review/i);
-    expect(m.headline).toBe("Role received. We review it within 1 business day.");
+    expect(m.headline).toBe("Well received.");
     expect(m.headline).not.toMatch(/starting|analys|reading/i);
     expect(m.reviewNote).toBeNull();
   });
@@ -270,7 +273,8 @@ describe("launch sequence: a role under review shows one headline (QA 18 Dec rou
     base.launch!.stages = stages({ brief: { state: "done", at: at(60) } });
     base.position.status = "submitted";
     const m = launchSequenceModel(base);
-    expect(m.headline).toMatch(/within 1 business day/);
+    expect(m.headline).toBe(UNDER_REVIEW_HEADLINE);
+    expect(m.sub).toMatch(/being reviewed/);
     expect(m.reviewNote).toBeNull();
   });
 
@@ -287,5 +291,47 @@ describe("launch sequence: a role under review shows one headline (QA 18 Dec rou
     live.position.status = "submitted";
     live.launch!.stages = stages({ live: { state: "done", label: "Role live", at: at(100) } });
     expect(launchSequenceModel(live).reviewNote).toBeNull();
+  });
+});
+
+describe("launch page spec 1 (QA 18 Dec round 3): every channel in the plan, once", () => {
+  it("the plan's channels join the launch channels as Planned, never twice", () => {
+    const base = input("ready");
+    base.launch!.channels = [
+      ch("talent_database", "active", 70),
+      ch("job_board", "planned"),
+    ];
+    base.launch!.channels[0].label = "TaaSFlow talent database";
+    base.launch!.channels[1].label = "TaaSFlow job board and inbound";
+    const m = launchSequenceModel({
+      ...base,
+      planChannels: ["Talent database", "LinkedIn Recruiter", "Job board", "Landing.jobs", "LinkedIn Recruiter", "Communities"],
+    });
+    expect(m.nodes.map((n) => n.label)).toEqual([
+      "TaaSFlow talent database",
+      "TaaSFlow job board and inbound",
+      "LinkedIn Recruiter",
+      "Landing.jobs",
+      "Communities",
+    ]);
+    expect(m.nodes.slice(2).every((n) => n.state === "planned" && n.countLine === null)).toBe(true);
+    // The log counts the planned ones; it names none of them.
+    const planned = m.log.find((l) => l.key === "planned")!;
+    expect(planned.text).toBe("4 channels added to the plan");
+    for (const n of m.nodes) expect(planned.text).not.toContain(n.label);
+  });
+
+  it("no plan: the launch channels only (nothing invented)", () => {
+    const base = input("ready");
+    base.launch!.channels = [ch("db", "active", 70)];
+    expect(launchSequenceModel({ ...base, planChannels: [] }).nodes).toHaveLength(1);
+  });
+
+  it("the sub line is only for a role under review", () => {
+    const base = input("ready");
+    base.position.status = "approved";
+    expect(launchSequenceModel(base).sub).toBeNull();
+    base.position.status = "submitted";
+    expect(launchSequenceModel(base).eyebrow).toBe("DEEP SEARCH RADAR · RECEIVED");
   });
 });

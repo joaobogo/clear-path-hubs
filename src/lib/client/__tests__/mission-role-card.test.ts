@@ -19,7 +19,7 @@ describe("mission role card (spec section 5 · role-card)", () => {
   it("waiting: green pill, waiting number, Review candidates for that role", () => {
     const m = roleCardModel({ ...base, waiting_on_you: 4, stage_index: 3 });
     expect(m.pill).toEqual({ tone: "green", text: "4 waiting on you" });
-    expect(m.stage).toEqual({ index: 3, count: 5, inactive: false, tone: "green" });
+    expect(m.stage).toEqual({ index: 3, count: 5, inactive: false, tone: "cyan" });
     expect(m.big).toEqual({ value: 4, label: "candidates ready for your review" });
     expect(m.button).toEqual({ label: "Review candidates", to: "/client/candidates", search: { position: "r1" } });
     expect(m.emphasis).toBe("needs-you");

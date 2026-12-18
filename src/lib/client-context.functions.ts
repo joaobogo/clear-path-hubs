@@ -77,16 +77,17 @@ export const getClientContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input?: { orgId?: string }) => input ?? {})
   .handler(async ({ context, data }) => {
-    const { active, memberships, isStaff } = await resolveContext(
-      context.supabase,
-      context.userId,
-      data.orgId,
-    );
-    const { data: prof } = await context.supabase
-      .from("profiles")
-      .select("full_name, timezone, client_onboarding_dismissed_at")
-      .eq("auth_user_id", context.userId)
-      .maybeSingle();
+    // The workspace lookup and the caller's own profile are independent, so
+    // they go out together (round 3 speed pass: every client screen waits on
+    // this call before its own reads can start).
+    const [{ active, memberships, isStaff }, { data: prof }] = await Promise.all([
+      resolveContext(context.supabase, context.userId, data.orgId),
+      context.supabase
+        .from("profiles")
+        .select("full_name, timezone, client_onboarding_dismissed_at")
+        .eq("auth_user_id", context.userId)
+        .maybeSingle(),
+    ]);
     const onboarding = {
       dismissed_at:
         (prof as { client_onboarding_dismissed_at?: string | null } | null)
@@ -120,25 +121,26 @@ export const getClientContext = createServerFn({ method: "GET" })
       };
     }
     const parentId = (active.organizations?.parent_organization_id ?? null) as string | null;
-    let parentName: string | null = null;
-    if (parentId) {
-      const { data: parentOrg } = await context.supabase
-        .from("organizations")
-        .select("name")
-        .eq("id", parentId)
-        .maybeSingle();
-      parentName = (parentOrg as { name?: string | null } | null)?.name ?? null;
-    }
     // Whether the workspace has any role yet. The welcome tour waits until it
     // does, so it never covers the first "New role" form after sign-up
     // (onboarding-tour-gate.ts). A failed read reads as unknown (null), and
     // unknown keeps the tour closed.
-    // An existence probe, not a business figure: one id at most.
-    const { data: anyRole, error: anyRoleError } = await context.supabase
-      .from("positions")
-      .select("id")
-      .eq("organization_id", active.organization_id)
-      .limit(1);
+    // An existence probe, not a business figure: one id at most. It and the
+    // parent workspace name are independent, so they run together.
+    const [parentRes, { data: anyRole, error: anyRoleError }] = await Promise.all([
+      parentId
+        ? context.supabase.from("organizations").select("name").eq("id", parentId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      context.supabase
+        .from("positions")
+        .select("id")
+        .eq("organization_id", active.organization_id)
+        .limit(1),
+    ]);
+    const parentName: string | null =
+      ((parentRes as { data?: { name?: string | null } | null }).data?.name ?? null) as
+        | string
+        | null;
     const hasRoles: boolean | null = anyRoleError ? null : (anyRole ?? []).length > 0;
     return {
       active: {

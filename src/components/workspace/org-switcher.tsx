@@ -18,22 +18,14 @@ import {
 
 export type OrgSwitcherOrg = { id: string; name: string; role: string };
 
-export function OrgSwitcher({
-  activeOrgId,
-  organizations,
-}: {
-  activeOrgId: string;
-  organizations: OrgSwitcherOrg[];
-}) {
+/**
+ * The switch itself, shared by this menu and the sidebar's workspace pill:
+ * drop every cached tenant-scoped query, then open /client on the new org.
+ */
+export function useOrgSwitch(activeOrgId: string) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-
-  // Hide when there's nothing to switch between.
-  if (organizations.length < 2) return null;
-
-  const active = organizations.find((o) => o.id === activeOrgId);
-
-  const switchTo = async (orgId: string) => {
+  return async (orgId: string) => {
     if (orgId === activeOrgId) return;
     // Cancel any in-flight queries and drop cached tenant-scoped data
     // (positions, candidates, messages, KPIs, notifications, search results).
@@ -42,6 +34,21 @@ export function OrgSwitcher({
     qc.clear();
     navigate({ to: "/client", search: { org: orgId } });
   };
+}
+
+export function OrgSwitcher({
+  activeOrgId,
+  organizations,
+}: {
+  activeOrgId: string;
+  organizations: OrgSwitcherOrg[];
+}) {
+  const switchTo = useOrgSwitch(activeOrgId);
+
+  // Hide when there's nothing to switch between.
+  if (organizations.length < 2) return null;
+
+  const active = organizations.find((o) => o.id === activeOrgId);
 
   return (
     <DropdownMenu>

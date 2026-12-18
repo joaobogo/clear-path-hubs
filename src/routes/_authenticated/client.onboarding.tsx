@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingWizard } from "@/components/client/onboarding/onboarding-wizard";
 import { SetupIntro } from "@/components/client/onboarding/setup-intro";
 import { AccountRadarHeader } from "@/components/client/mission/account-header";
+import { SetupRadarLine } from "@/components/client/mission/account-radar-lines";
 
 export const Route = createFileRoute("/_authenticated/client/onboarding")({
   head: () => ({
@@ -40,6 +41,7 @@ function OnboardingPage() {
           the same header as the other tabs (it had none: review 18 Dec), and
           its own title moves under it. Off: today's header. */}
       <AccountRadarHeader
+        line={<SetupRadarLine />}
         classic={
           <header className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight">Set up your hiring system</h1>

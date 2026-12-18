@@ -28,6 +28,7 @@ import { answerTypeLabel } from "@/lib/positions/answer-type-label";
 import { briefCriteria } from "@/lib/positions/brief-criteria";
 import { INLINE_STEP } from "@/lib/positions/role-inline-edit";
 import { BriefQuickEdit } from "@/components/client/mission/brief-quick-edit";
+import { entryOrigin } from "@/lib/positions/screening-merge";
 import {
   BLUEPRINT_SECTION_STEP,
   blueprintHasContent,
@@ -527,11 +528,28 @@ export function GeneratedBlueprintPanel({
               />
               <ul className="space-y-2 text-sm">
                 {bp.screening_questions.map((q: AnyRow, i: number) => (
-                  <li key={`${i}-${q?.question}`} className="rounded-md border p-3">
+                  <li
+                    key={`${i}-${q?.question}`}
+                    className="rounded-md border p-3"
+                    data-origin={entryOrigin(q)}
+                  >
                     <p>{q?.question}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {/* QA 18 Dec round 3, #3: the client's own questions are
+                          kept by the blueprint and say so. */}
+                      {entryOrigin(q) === "client" && (
+                        <Badge variant="outline" data-pill="yours">
+                          Yours
+                        </Badge>
+                      )}
                       {q?.required && <Badge variant="secondary">Required</Badge>}
-                      {q?.dealbreaker && <Badge variant="destructive">Dealbreaker</Badge>}
+                      {/* Red is for destructive actions only: neutral with the
+                          new look (mission-control.css, data-pill). */}
+                      {q?.dealbreaker && (
+                        <Badge variant="destructive" data-pill="dealbreaker">
+                          Dealbreaker
+                        </Badge>
+                      )}
                       <Badge variant="outline">{answerTypeLabel(q?.answer_type)}</Badge>
                     </div>
                   </li>

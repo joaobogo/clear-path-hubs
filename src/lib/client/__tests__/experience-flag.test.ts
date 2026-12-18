@@ -152,7 +152,9 @@ describe("the switch's write path", () => {
 
   it("the read uses the same workspace resolver as getClientContext", () => {
     expect(fns).toMatch(/resolve: resolveContext/);
-    expect(read("src/lib/client-context.functions.ts")).toMatch(/await resolveContext\(/);
+    // Called inside a Promise.all since the round 3 speed pass, so no "await"
+    // directly in front of it.
+    expect(read("src/lib/client-context.functions.ts")).toMatch(/\bresolveContext\(/);
   });
 
   it("has no URL parameter that turns it on", () => {

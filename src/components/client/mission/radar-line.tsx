@@ -36,7 +36,8 @@ export function RadarLineView({
       className="mc-card mc-radar-line flex items-center gap-3 px-4 py-3"
       data-testid={testId ?? "radar-line"}
     >
-      <RadarOrb size="S" state={state} />
+      {/* Spec 1 "Reuse": the Radar line orb is 48px on every page. */}
+      <RadarOrb size={48} state={state} />
       <p className="min-w-0 text-sm" style={{ color: "var(--mc-text-2)" }}>
         {children}
       </p>

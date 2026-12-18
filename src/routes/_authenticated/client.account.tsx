@@ -8,6 +8,7 @@
  * kept alongside the real forms.
  */
 import { formatCalendarDate } from "@/lib/calendar-date";
+import { canAccessArea } from "@/lib/collaborator-roles";
 import {
   makeRouteErrorComponent,
   makeRouteNotFoundComponent,
@@ -19,6 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getClientContext } from "@/lib/client-context.functions";
 import { getClientPositions } from "@/lib/client-positions.functions";
 import { getAccountOverview } from "@/lib/account.functions";
+import { prefetchClientScreen } from "@/lib/client/route-prefetch";
 import { selectClientRoles } from "@/lib/client/role-counts";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { useSupportView } from "@/lib/support-view";
@@ -32,7 +34,12 @@ import { TeamTab } from "@/components/client/account/team-tab";
 import { PlanTab } from "@/components/client/account/plan-tab";
 import { NotificationsTab } from "@/components/client/account/notifications-tab";
 import { BrandingTab } from "@/components/client/account/branding-tab";
-import { WorkspaceRadarLine } from "@/components/client/mission/account-radar-lines";
+import {
+  NotificationsRadarLine,
+  PlanRadarLine,
+  TeamRadarLine,
+  WorkspaceRadarLine,
+} from "@/components/client/mission/account-radar-lines";
 import { AccountRadarHeader } from "@/components/client/mission/account-header";
 import { parseSeatUpgradeSearch, type SeatUpgradeSearch } from "@/lib/seat-upgrade";
 
@@ -86,6 +93,14 @@ export const Route = createFileRoute("/_authenticated/client/account")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  // Round 3 speed pass: hovering "Account" (or arriving here) starts the
+  // account read under the page's own key. Not awaited.
+  loader: ({ context, location }) => {
+    const org = (location.search as { org?: string } | undefined)?.org ?? null;
+    void prefetchClientScreen(context.queryClient, org, (orgId) => [
+      { queryKey: ["client-account", orgId], queryFn: () => getAccountOverview({ data: { orgId } }) },
+    ]);
+  },
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.account.tsx"),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   component: AccountPage,
@@ -93,6 +108,37 @@ export const Route = createFileRoute("/_authenticated/client/account")({
 
 function fmtDate(iso: string | null | undefined): string {
   return formatCalendarDate(iso, "");
+}
+
+/**
+ * Each Account tab's one Radar line, drawn in the header (new look only; every
+ * line renders nothing with it off). Each reads the query its tab already
+ * reads, so the sentence always matches the panel below.
+ */
+function AccountTabRadarLine({
+  tab,
+  orgId,
+  role,
+}: {
+  tab: AccountTab;
+  orgId: string;
+  role: unknown;
+}) {
+  const isAdmin = role === "client_admin" || role === "platform_admin" || role === "operations";
+  if (tab === "workspace") return <WorkspaceRadarLine orgId={orgId} />;
+  if (tab === "team") return <TeamRadarLine orgId={orgId} isAdmin={isAdmin} />;
+  if (tab === "plan") {
+    return canAccessArea(role as string | undefined, "billing") ? <PlanRadarLine orgId={orgId} /> : null;
+  }
+  return <NotificationsRadarLine orgId={orgId} />;
+}
+
+/** The tile grid has as many columns as tiles, so three never sit in four. */
+export function tileGridClass(count: number): string {
+  if (count >= 4) return "grid gap-3 sm:grid-cols-2 lg:grid-cols-4";
+  if (count === 3) return "grid gap-3 sm:grid-cols-3";
+  if (count === 2) return "grid gap-3 sm:grid-cols-2";
+  return "grid gap-3";
 }
 
 function AccountPage() {
@@ -128,9 +174,28 @@ function AccountPage() {
     );
   }
 
+  // The header (and, with the new look on, the tabs under it) is drawn while
+  // the workspace loads too, so nothing jumps in above the tiles.
+  const header = (
+    <AccountRadarHeader
+      line={orgId ? <AccountTabRadarLine tab={tab} orgId={orgId} role={ctx?.active?.role} /> : null}
+      classic={
+        <header className="min-w-0">
+          <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            Account
+          </div>
+          <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">
+            {ctx?.active?.name ?? "Your account"}
+          </h1>
+        </header>
+      }
+    />
+  );
+
   if (!orgId) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="account">
+        {header}
         {/* Three tiles: the renewal tile only appears when a renewal date is
             on file, so the skeleton no longer shrinks from 4 to 3 on load. */}
         <SkeletonStats tiles={3} />
@@ -142,25 +207,13 @@ function AccountPage() {
     // data-mc-surface: Wave 1 paint for every Account tab (mission-control.css);
     // inert with the new look off.
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="account">
-      {/* The same header on every tab, Setup included (AccountRadarHeader);
-          with the new look off, today's header. */}
-      <AccountRadarHeader
-        classic={
-          <header className="min-w-0">
-            <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              Account
-            </div>
-            <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">
-              {ctx?.active?.name ?? "Your account"}
-            </h1>
-          </header>
-        }
-      />
+      {/* The same header on every tab, Setup included (AccountRadarHeader):
+          eyebrow, H1, the tab's own Radar line, then the tabs. With the new
+          look off, today's header. */}
+      {header}
 
       {tab === "workspace" && (
         <div className="space-y-8">
-          {/* The one Radar line, like the other Account tabs (new look only). */}
-          <WorkspaceRadarLine orgId={orgId} />
           {/* First viewport answers: "What is the health of my workspace?" */}
           <WorkspaceKpiTiles orgId={orgId} />
 
@@ -240,8 +293,12 @@ export function WorkspaceKpiTiles({ orgId }: { orgId: string }) {
     return <SkeletonStats tiles={3} />;
   }
 
+  const showRenewal = Boolean(
+    data?.subscription.renewal_date && fmtDate(data.subscription.renewal_date),
+  );
+
   return (
-    <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section className={tileGridClass(showRenewal ? 4 : 3)} data-tile-count={showRenewal ? 4 : 3}>
       <Tile
         icon={<Briefcase className="h-4 w-4" />}
         label="Open roles"
@@ -273,7 +330,7 @@ export function WorkspaceKpiTiles({ orgId }: { orgId: string }) {
             : `${data?.seats.remaining ?? 0} seat${data?.seats.remaining === 1 ? "" : "s"} free`
         }
       />
-      {data?.subscription.renewal_date && fmtDate(data.subscription.renewal_date) ? (
+      {showRenewal && data?.subscription.renewal_date ? (
         <Tile
           icon={<CalendarClock className="h-4 w-4" />}
           label="Renews"
@@ -294,7 +351,8 @@ export function WorkspaceRolesAndStarts({ orgId }: { orgId: string }) {
   const overviewFn = useServerFn(getAccountOverview);
 
   const positions = useQuery({
-    queryKey: ["client-positions", orgId, "account"],
+    // Same key as Roles and the sidebar counts (one server call, one cache).
+    queryKey: ["client-positions", orgId, "all"],
     queryFn: () => positionsFn({ data: { orgId } }),
     placeholderData: (prev) => prev,
   });

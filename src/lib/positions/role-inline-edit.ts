@@ -26,6 +26,8 @@ export type InlineValues = {
   department: string;
   employment_type: string;
   work_model: string;
+  /** Days a week in the office for a hybrid role (1–5), or "" when not known. */
+  onsite_days: number | "";
   location: string;
   currency: string;
   budget_min: string;
@@ -53,7 +55,7 @@ export type InlineRowKey =
   | "trainable_skills"
   | "description";
 
-export type InlineKind = "text" | "pills" | "salary" | "chips" | "date" | "advanced";
+export type InlineKind = "text" | "pills" | "work" | "salary" | "chips" | "date" | "advanced";
 
 /** How each row edits. The description is long text: it opens the full form. */
 export const INLINE_KIND: Readonly<Record<InlineRowKey, InlineKind>> = {
@@ -61,7 +63,8 @@ export const INLINE_KIND: Readonly<Record<InlineRowKey, InlineKind>> = {
   seniority: "pills",
   department: "text",
   employment_type: "pills",
-  work_model: "pills",
+  // Pills plus a days stepper for a hybrid role (QA round 3, A1).
+  work_model: "work",
   location: "text",
   salary: "salary",
   target_start_date: "date",
@@ -150,6 +153,30 @@ const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const strList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => str(x).trim()).filter(Boolean) : [];
 
+/** Office days the summary can show: a whole number from 1 to 5, else "". */
+export function officeDays(v: unknown): number | "" {
+  const n = typeof v === "number" ? v : Number(str(v).trim());
+  if (str(v).trim() === "" || !Number.isInteger(n) || n < 1 || n > 5) return "";
+  return n;
+}
+
+export const MIN_OFFICE_DAYS = 1;
+export const MAX_OFFICE_DAYS = 5;
+
+/**
+ * The work arrangement in words: "Hybrid · 3 days in Lisbon" when the office
+ * days are known (QA round 3, A1: the row said "Hybrid" and the launch page
+ * later asked which days), "Hybrid · 3 days on site" with no place.
+ */
+export function workArrangementLine(v: Pick<InlineValues, "work_model" | "onsite_days" | "location">): string {
+  const base = roleValueLabel(v.work_model);
+  const days = officeDays(v.onsite_days);
+  if (v.work_model !== "hybrid" || days === "") return base;
+  const n = `${days} ${days === 1 ? "day" : "days"}`;
+  const place = v.location.split(",")[0]?.trim();
+  return `${base} · ${n} ${place ? `in ${place}` : "on site"}`;
+}
+
 /** Any role-shaped object (the editor's form, a JD prefill) → summary values. */
 export function toInlineValues(v: Record<string, unknown>): InlineValues {
   return {
@@ -158,6 +185,7 @@ export function toInlineValues(v: Record<string, unknown>): InlineValues {
     department: str(v.department),
     employment_type: str(v.employment_type),
     work_model: str(v.work_model),
+    onsite_days: officeDays(v.onsite_days),
     location: str(v.location),
     currency: str(v.currency),
     budget_min: str(v.budget_min),
@@ -201,6 +229,7 @@ export function inlineDisplay(key: InlineRowKey, v: InlineValues): string {
     case "seniority":
       return seniorityLabel(v.seniority);
     case "work_model":
+      return workArrangementLine(v);
     case "employment_type":
       return roleValueLabel(v[key]);
     case "must_have_skills":
@@ -228,6 +257,13 @@ export function addChips(list: readonly string[], typed: string): string[] {
   return out;
 }
 
+/** The days stepper: one step up or down, kept between 1 and 5 (unset steps up to 1). */
+export function stepOfficeDays(days: number | "", delta: 1 | -1): number {
+  const cur = officeDays(days);
+  if (cur === "") return MIN_OFFICE_DAYS;
+  return Math.min(MAX_OFFICE_DAYS, Math.max(MIN_OFFICE_DAYS, cur + delta));
+}
+
 export function removeChip(list: readonly string[], index: number): string[] {
   return list.filter((_, i) => i !== index);
 }
@@ -235,6 +271,7 @@ export function removeChip(list: readonly string[], index: number): string[] {
 /** A row's draft while it is open. */
 export type InlineDraft =
   | { kind: "text" | "pills" | "date"; value: string }
+  | { kind: "work"; value: string; days: number | "" }
   | { kind: "chips"; value: string[] }
   | { kind: "salary"; currency: string; min: string; max: string; period: string };
 
@@ -251,6 +288,7 @@ export function draftFor(key: InlineRowKey, v: InlineValues): InlineDraft | null
     };
   }
   if (kind === "chips") return { kind, value: [...(v[key as "must_have_skills"] ?? [])] };
+  if (kind === "work") return { kind, value: v.work_model, days: officeDays(v.onsite_days) };
   return { kind, value: String(v[key as "title"] ?? "") };
 }
 
@@ -270,6 +308,11 @@ export function inlineError(key: InlineRowKey, d: InlineDraft): string | null {
     if (key === "must_have_skills" && d.value.length === 0) return "Keep at least one must-have.";
     return null;
   }
+  if (d.kind === "work") {
+    if (d.value === "hybrid" && d.days !== "" && officeDays(d.days) === "")
+      return "Office days are between 1 and 5 a week.";
+    return null;
+  }
   if (key === "title" && d.value.trim().length < 2) return "Give the role a title.";
   return null;
 }
@@ -285,6 +328,10 @@ export function inlinePatch(key: InlineRowKey, d: InlineDraft): Partial<InlineVa
     };
   }
   if (d.kind === "chips") return { [key]: [...d.value] } as Partial<InlineValues>;
+  if (d.kind === "work") {
+    // Office days only describe a hybrid role; any other choice clears them.
+    return { work_model: d.value, onsite_days: d.value === "hybrid" ? officeDays(d.days) : "" };
+  }
   return { [key]: d.kind === "text" ? d.value.trim() : d.value } as Partial<InlineValues>;
 }
 

@@ -3,11 +3,18 @@ import { useServerFn } from "@tanstack/react-start";
 import { getPlanState } from "@/lib/plans.functions";
 import { getClientNotificationPreferences } from "@/lib/notification-prefs.functions";
 import { getClientPositions } from "@/lib/client-positions.functions";
+import { getWorkspaceSeatUsage } from "@/lib/collaborator-team.functions";
+import { getOnboardingState } from "@/lib/onboarding.functions";
+import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
+import { ONBOARDING_STEPS } from "@/lib/onboarding/onboarding-steps";
+import { deriveOnboardingState } from "@/lib/account-state";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { RadarLineView } from "@/components/client/mission/radar-line";
 import {
   notificationsRadarText,
   planRadarText,
+  setupRadarText,
+  teamRadarText,
   workspaceRadarText,
 } from "@/components/client/mission/account-radar-text";
 
@@ -74,7 +81,8 @@ export function WorkspaceRadarLine({ orgId }: { orgId: string }) {
 function WorkspaceRadarLineInner({ orgId }: { orgId: string }) {
   const fn = useServerFn(getClientPositions);
   const q = useQuery({
-    queryKey: ["client-positions", orgId, "account"],
+    // Same key as Roles and the sidebar counts (one server call, one cache).
+    queryKey: ["client-positions", orgId, "all"],
     queryFn: () => fn({ data: { orgId } }),
     placeholderData: (prev) => prev,
   });
@@ -82,6 +90,57 @@ function WorkspaceRadarLineInner({ orgId }: { orgId: string }) {
   return (
     <RadarLineView testId="workspace-radar-line">
       {workspaceRadarText(q.data as Array<{ status?: unknown; title?: unknown }>)}
+    </RadarLineView>
+  );
+}
+
+/**
+ * Account > Team: "3 of 5 seats in use · 2 free to invite your team". Same
+ * query key and server function as the Team tab's seat meter, so nothing extra
+ * is fetched. Admins only, like the meter (the seat reader is admin-only).
+ */
+export function TeamRadarLine({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
+  const v2 = useClientExperienceV2();
+  return v2 && isAdmin ? <TeamRadarLineInner orgId={orgId} /> : null;
+}
+
+function TeamRadarLineInner({ orgId }: { orgId: string }) {
+  const fn = useServerFn(getWorkspaceSeatUsage);
+  const q = useQuery({
+    queryKey: kpiCacheKeys.client.seats(orgId),
+    queryFn: () => fn({ data: { orgId } }),
+  });
+  if (!q.data) return null;
+  return <RadarLineView testId="team-radar-line">{teamRadarText(q.data)}</RadarLineView>;
+}
+
+/**
+ * Account > Setup: "3 of 10 set up · next: …". Same query key and server
+ * function as the setup checklist below it.
+ */
+export function SetupRadarLine({ orgId }: { orgId?: string }) {
+  const v2 = useClientExperienceV2();
+  return v2 ? <SetupRadarLineInner orgId={orgId} /> : null;
+}
+
+function SetupRadarLineInner({ orgId }: { orgId?: string }) {
+  const fn = useServerFn(getOnboardingState);
+  const q = useQuery({
+    queryKey: ["onboarding-state", orgId ?? null],
+    queryFn: () => fn({ data: orgId ? { organization_id: orgId } : {} }),
+    staleTime: 10_000,
+  });
+  const state = q.data;
+  if (!state?.organization_id || !state.can_configure) return null;
+  const live =
+    deriveOnboardingState({
+      storedStatus: state.workspace?.onboarding_status ?? null,
+      stepsComplete: state.complete.length,
+      stepsTotal: ONBOARDING_STEPS.length,
+    }).status === "live";
+  return (
+    <RadarLineView state={live ? "done" : "idle"} testId="setup-radar-line">
+      {setupRadarText({ complete: state.complete, live })}
     </RadarLineView>
   );
 }

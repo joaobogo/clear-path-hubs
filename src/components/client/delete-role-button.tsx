@@ -39,6 +39,12 @@ export function DeleteRoleButton({
   size = "sm",
   className,
   onDeleted,
+  trigger = "button",
+  confirmOpen: controlledOpen,
+  onConfirmOpenChange,
+  copy = "archived",
+  onCollapse,
+  collapseMs = 0,
 }: {
   orgId: string;
   positionId: string;
@@ -52,11 +58,32 @@ export function DeleteRoleButton({
   size?: "sm" | "default";
   className?: string;
   onDeleted?: () => void;
+  /**
+   * "none": render only the dialogs, opened through confirmOpen (a "…" menu
+   * item or a hover icon elsewhere opens it). Default: the button.
+   */
+  trigger?: "button" | "none";
+  confirmOpen?: boolean;
+  onConfirmOpenChange?: (open: boolean) => void;
+  /** Dialog wording: an archived role, or a draft ("Delete this draft role?"). */
+  copy?: "archived" | "draft";
+  /**
+   * Called as the delete starts, before the role leaves the list: the row
+   * plays its collapse for collapseMs, then the role is removed and the
+   * server delete runs (Roles rows, switch on). Toast then says "Deleted."
+   */
+  onCollapse?: () => void;
+  collapseMs?: number;
 }) {
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const deleteFn = useServerFn(deleteWorkspacePosition);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const confirmOpen = controlledOpen ?? ownOpen;
+  const setConfirmOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setOwnOpen(next);
+    onConfirmOpenChange?.(next);
+  };
   const [explainOpen, setExplainOpen] = useState(false);
   const verdict = roleDeleteEligibility({ status, submittedAt, approvedAt, candidateCount });
   const canDelete = verdict.kind === "delete";
@@ -72,16 +99,20 @@ export function DeleteRoleButton({
     // Optimistic (QA review 18 Dec, item 15): the eligibility rules were
     // checked above, so the role leaves the list at once and comes back with
     // the reason only if the server refuses.
-    onMutate: () => {
+    onMutate: async () => {
       if (!canDelete) return { rollback: () => {} };
       setConfirmOpen(false);
+      if (onCollapse) {
+        onCollapse();
+        if (collapseMs > 0) await new Promise((r) => setTimeout(r, collapseMs));
+      }
       const rollback = removeRoleOptimistically(queryClient, { orgId, positionId });
-      toast.loading(`Deleting “${name}”…`, { id: `role-delete-${positionId}` });
+      if (!onCollapse) toast.loading(`Deleting “${name}”…`, { id: `role-delete-${positionId}` });
       onDeleted?.();
       return { rollback };
     },
     onSuccess: () => {
-      toast.success(`“${name}” deleted.`, { id: `role-delete-${positionId}` });
+      toast.success(onCollapse ? "Deleted." : `“${name}” deleted.`, { id: `role-delete-${positionId}` });
       void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
     },
     onError: (e: unknown, _vars, ctx) => {
@@ -96,6 +127,7 @@ export function DeleteRoleButton({
 
   return (
     <>
+      {trigger === "none" ? null : (
       <Button
         type="button"
         size={size}
@@ -116,6 +148,7 @@ export function DeleteRoleButton({
       >
         {remove.isPending ? "Deleting…" : canDelete ? "Delete permanently" : "Delete"}
       </Button>
+      )}
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(next) => {
@@ -124,14 +157,19 @@ export function DeleteRoleButton({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this role permanently?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {copy === "draft" ? "Delete this draft role?" : "Delete this role permanently?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              “{name}” will be removed for good. This cannot be undone. If you might want it back
-              later, keep it archived instead.
+              {copy === "draft"
+                ? `“${name}” will be removed permanently. This cannot be undone. If you'd rather keep a record of it, archive it instead.`
+                : `“${name}” will be removed for good. This cannot be undone. If you might want it back later, keep it archived instead.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>Keep it archived</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {copy === "draft" ? "Keep the draft" : "Keep it archived"}
+            </AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
               onClick={(e) => {

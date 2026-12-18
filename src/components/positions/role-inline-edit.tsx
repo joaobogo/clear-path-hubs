@@ -1,4 +1,4 @@
-import { Check, Plus, X } from "lucide-react";
+import { Check, Minus, Plus, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   INLINE_CURRENCIES,
@@ -12,6 +12,9 @@ import {
   inlinePatch,
   inlinePillOptions,
   removeChip,
+  stepOfficeDays,
+  MAX_OFFICE_DAYS,
+  MIN_OFFICE_DAYS,
   type InlineDraft,
   type InlineRowKey,
   type InlineValues,
@@ -194,8 +197,11 @@ function InlineRow({
 
   return (
     <div className="py-2" data-row={rowKey} data-state={editing ? "editing" : "view"}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      {/* Top-aligned: a value that wraps (must-haves) keeps its label on its
+          first line, not its last (QA round 3: label bottom-aligned). The
+          label's 2px nudge lines its 12px text up with the 14px value. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-0.5">
+        <dt className="w-32 shrink-0 pt-[3px] text-xs font-medium uppercase leading-4 tracking-wide text-muted-foreground">
           {label}
         </dt>
         <dd className="min-w-0 flex-1 break-words">
@@ -217,7 +223,7 @@ function InlineRow({
         {/* One line that never wraps: the tick and "Change" keep their
             place, and "Change" stays (hidden) while the row is open so the
             line keeps its height. */}
-        <span className="ml-auto inline-flex shrink-0 items-baseline gap-3 whitespace-nowrap">
+        <span className="ml-auto inline-flex shrink-0 items-center gap-3 whitespace-nowrap pt-0.5">
           {tick ? (
             <span
               role="status"
@@ -383,6 +389,7 @@ function RowControl({
   }
   if (draft.kind === "chips")
     return <ChipsControl label={label} draft={draft} setDraft={setDraft} />;
+  if (draft.kind === "work") return <WorkControl label={label} draft={draft} setDraft={setDraft} />;
   if (draft.kind === "pills") {
     const options = inlinePillOptions(rowKey);
     return (
@@ -430,6 +437,89 @@ function RowControl({
       onChange={(e) => setDraft({ ...draft, value: e.target.value })}
       onKeyDown={enter}
     />
+  );
+}
+
+/**
+ * Work arrangement: the three pills, and for a hybrid role a small stepper
+ * for the days in the office, 1 to 5 (QA round 3, A1).
+ */
+function WorkControl({
+  label,
+  draft,
+  setDraft,
+}: {
+  label: string;
+  draft: Extract<InlineDraft, { kind: "work" }>;
+  setDraft: (d: InlineDraft) => void;
+}) {
+  const options = inlinePillOptions("work_model");
+  const days = draft.days;
+  const stepBtn =
+    "inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground disabled:opacity-40";
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+        {options.map((o) => {
+          const on = draft.value.toLowerCase() === o.value.toLowerCase();
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  value: o.value,
+                  // Never guessed: unknown days stay unknown until set.
+                  days: o.value === "hybrid" ? draft.days : "",
+                })
+              }
+              className={
+                "rounded-full border px-3 py-1 text-xs transition-colors " +
+                (on
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background hover:border-primary/50 hover:bg-primary/5")
+              }
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      {draft.value === "hybrid" ? (
+        <div className="flex items-center gap-2 text-xs" data-testid="office-days-stepper">
+          <span className="text-muted-foreground" id="office-days-label">
+            Days in the office each week
+          </span>
+          <button
+            type="button"
+            className={stepBtn}
+            aria-label="One day fewer"
+            disabled={days === "" || days <= MIN_OFFICE_DAYS}
+            onClick={() => setDraft({ ...draft, days: stepOfficeDays(days, -1) })}
+          >
+            <Minus className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          <output
+            aria-labelledby="office-days-label"
+            aria-live="polite"
+            className="w-6 text-center text-sm font-medium tabular-nums"
+          >
+            {days === "" ? "–" : days}
+          </output>
+          <button
+            type="button"
+            className={stepBtn}
+            aria-label="One day more"
+            disabled={days !== "" && days >= MAX_OFFICE_DAYS}
+            onClick={() => setDraft({ ...draft, days: stepOfficeDays(days, 1) })}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

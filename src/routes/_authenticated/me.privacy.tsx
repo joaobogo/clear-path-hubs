@@ -1,5 +1,5 @@
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -28,7 +28,8 @@ import { GlobalSignOutCard } from "@/components/account/global-sign-out-card";
 import {
   PersonalPageFrame,
   PersonalPageHeader,
-  privacyRadarText,
+  PrivacyProfileNote,
+  PrivacyRadarLine,
 } from "@/components/client/mission/personal-pages";
 
 
@@ -158,7 +159,12 @@ function SettingsPage() {
       <PersonalPageHeader
         eyebrow="Privacy"
         title="Privacy & settings"
-        line={privacyRadarText((data?.email as string | null | undefined) ?? null)}
+        line={
+          <PrivacyRadarLine
+            email={(data?.email as string | null | undefined) ?? null}
+            client={data?.seat !== "candidate"}
+          />
+        }
         actions={<SupportRequestSheet />}
         classic={
           <header className="flex flex-wrap items-start justify-between gap-3">
@@ -177,13 +183,9 @@ function SettingsPage() {
         <>
           {/* Name and sign-in email live on My profile only; this page
               repeated both (report 18 Dec). */}
-          <p className="rounded-lg border bg-card px-5 py-3 text-sm text-muted-foreground">
-            Your name and sign-in email are on{" "}
-            <Link to="/me/profile" className="font-medium text-foreground underline">
-              My profile
-            </Link>
-            .
-          </p>
+          {/* With the new look, this sits in the one Radar line instead
+              (review 18 Dec, round 3: two stacked banners). */}
+          <PrivacyProfileNote />
           <PasswordChangeCard />
           <GlobalSignOutCard />
         </>

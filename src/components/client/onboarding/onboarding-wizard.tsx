@@ -57,8 +57,6 @@ import {
 import { ensureRoleAnalysis, retryBlueprintAnalysis } from "@/lib/blueprint.functions";
 import { setRoleIntensity } from "@/lib/control-room.functions";
 import { EmptyState, ErrorState, PermissionDenied, SkeletonRows } from "@/components/client/states";
-import { RadarLine } from "@/components/client/mission/radar-line";
-import { setupRadarText } from "@/components/client/mission/account-radar-text";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate, formatDateTime } from "@/lib/format/datetime";
 
 /**
@@ -133,13 +131,7 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
     void navigate({ to: "/client" });
   };
 
-  if (stateQuery.isLoading) {
-    return (
-      <div className="space-y-4">
-        <SkeletonRows rows={6} />
-      </div>
-    );
-  }
+  if (stateQuery.isLoading) return <OnboardingWizardSkeleton />;
 
   if (stateQuery.isError) {
     return (
@@ -183,10 +175,8 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
 
   return (
     <>
-    {/* Switch on only (renders nothing with the new look off). */}
-    <RadarLine state={live ? "done" : "idle"} testId="setup-radar-line">
-      {setupRadarText({ complete: state.complete, live })}
-    </RadarLine>
+    {/* The Radar line ("3 of 10 set up") sits in the Account header
+        (SetupRadarLine), with the other tabs' lines. */}
     <div id="ob-wizard" className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start" data-setup-checklist>
         {/* The admin client record reads "Setup complete" through
@@ -1182,6 +1172,30 @@ function EntryStep({ state, onDone, back, goTo }: BodyProps) {
         <ArrowRight className="size-3" aria-hidden />
         {CONTACT_DETAILS_SENTENCE}
       </p>
+    </div>
+  );
+}
+
+/**
+ * The setup's loading shape: the same two columns as the page, with one row
+ * per step in the checklist (ten, not four), so nothing reflows on load.
+ */
+export function OnboardingWizardSkeleton() {
+  return (
+    <div
+      className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]"
+      aria-busy="true"
+      data-testid="setup-skeleton"
+    >
+      <div className="space-y-2" data-setup-skeleton-steps={ONBOARDING_STEPS.length}>
+        {ONBOARDING_STEPS.map((s) => (
+          <div key={s.id} className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <div className="h-5 w-5 shrink-0 animate-pulse rounded-full bg-muted" />
+            <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
+          </div>
+        ))}
+      </div>
+      <SkeletonRows rows={3} height="h-24" />
     </div>
   );
 }

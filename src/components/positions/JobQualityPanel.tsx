@@ -6,7 +6,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { getRequisitionQuality } from "@/lib/requisition.functions";
-import { assessJobQuality, isDraftLikeStatus } from "@/lib/requisition-schema";
+import {
+  BRIEF_COMPLETE_SUMMARY,
+  READY_TO_SUBMIT_SUMMARY,
+  assessJobQuality,
+  isDraftLikeStatus,
+} from "@/lib/requisition-schema";
 import type { QualityGap, QualityInput } from "@/lib/requisition-schema";
 import { fixActionLabel } from "@/lib/positions/fix-label";
 import { ReadinessChecklist } from "@/components/client/mission/readiness-checklist";
@@ -63,6 +68,17 @@ function GapList({
   );
 }
 
+/**
+ * The one-line summary when the editor's validate() lists a different number
+ * of blockers than the assessment (it adds "Pick one" choices and the notices).
+ */
+export function blockingSummary(n: number, draftLike: boolean): string {
+  if (n === 0) return draftLike ? READY_TO_SUBMIT_SUMMARY : BRIEF_COMPLETE_SUMMARY;
+  if (draftLike)
+    return `${n} required answer${n === 1 ? "" : "s"} still missing — you can keep editing, but you can't submit this role yet.`;
+  return `${n} answer${n === 1 ? "" : "s"} sourcing needs ${n === 1 ? "is" : "are"} still missing — add ${n === 1 ? "it" : "them"} to keep the brief complete.`;
+}
+
 export function JobQualityPanel({
   positionId,
   onJumpToStep,
@@ -73,6 +89,7 @@ export function JobQualityPanel({
   quiet,
   variant = "panel",
   onFixGap,
+  items,
 }: {
   positionId: string;
   onJumpToStep?: (step: number) => void;
@@ -103,6 +120,12 @@ export function JobQualityPanel({
   variant?: "panel" | "checklist";
   /** Checklist "Fix": the item whose field to open. Falls back to onJumpToStep. */
   onFixGap?: (gap: QualityGap) => void;
+  /**
+   * The role editor's one validate() (QA round 3, spec 3): when given, the
+   * list shown is exactly what gates Deploy, so the checklist never says
+   * "Ready to deploy" while Deploy is blocked (a one-choice "Pick one").
+   */
+  items?: readonly QualityGap[];
 }) {
   const load = useServerFn(getRequisitionQuality);
   const { data, isLoading } = useQuery({
@@ -132,12 +155,19 @@ export function JobQualityPanel({
     return <p className="text-sm text-muted-foreground">Checking job quality…</p>;
   }
 
+  const blocking = items ?? view.blocking;
+  const notReady = blocking.length > 0;
+  const summary =
+    items && items.length !== view.blocking.length
+      ? blockingSummary(items.length, isDraftLikeStatus(view.input.status))
+      : view.summary;
+
   if (variant === "checklist") {
     return (
       <ReadinessChecklist
-        blocking={view.blocking}
-        summary={view.summary}
-        quiet={quiet && view.readiness === "not_scoreable"}
+        blocking={blocking}
+        summary={summary}
+        quiet={quiet && notReady}
         live={!isDraftLikeStatus(view.input.status)}
         onFix={
           onFixGap ?? (onJumpToStep ? (g) => (g.step ? onJumpToStep(g.step) : undefined) : undefined)
@@ -149,12 +179,12 @@ export function JobQualityPanel({
   return (
     <div
       className={`rounded-md border p-3 ${
-        quiet && view.readiness === "not_scoreable" ? "border-border bg-muted/40" : TONE[view.readiness]
+        quiet && notReady
+          ? "border-border bg-muted/40"
+          : TONE[notReady ? "not_scoreable" : view.readiness]
       }`}
     >
-      <p className="text-sm font-medium">
-        {quiet && view.readiness === "not_scoreable" ? "Before you deploy" : view.summary}
-      </p>
+      <p className="text-sm font-medium">{quiet && notReady ? "Before you deploy" : summary}</p>
       {!compact && (
         <div className="mt-3 space-y-3">
           {/* Blocking only. The panel used to list all three groups, so a role
@@ -165,7 +195,7 @@ export function JobQualityPanel({
               up the role gets lost among the suggestions. */}
           <GapList
             title={isDraftLikeStatus(view.input.status) ? "Required to submit" : "Needed to keep sourcing"}
-            gaps={view.blocking}
+            gaps={[...blocking]}
             onJumpToStep={onJumpToStep}
             editTo={editTo}
           />

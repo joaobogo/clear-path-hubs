@@ -455,11 +455,13 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     // blueprint ready" rows stayed for roles deleted from the workspace).
     // Only ids already on the caller's own notifications are looked up.
     const {
+      candidateNameLookups,
       notificationConversationId,
       notificationPositionId,
       referencedPositionIds,
       roleLookupKey,
       roleLookups,
+      withCandidateNames,
       withSubjectRoles,
       withThreadReads,
       withoutDeletedRoles,
@@ -549,6 +551,41 @@ export const listMyNotifications = createServerFn({ method: "GET" })
         role_title: pid ? (roleTitleById.get(pid.toLowerCase()) ?? null) : null,
       };
     });
+
+    // Interview rows name their candidate (review 18 Dec, round 3: four
+    // "Interview scheduled" rows with nothing to tell them apart). Only ids on
+    // the caller's own client rows are read, and only candidates delivered to
+    // the client (visible) are named; on a failed read the row keeps its copy.
+    const nameLookups = candidateNameLookups(rows);
+    if (nameLookups.matchIds.length > 0 || nameLookups.interviewIds.length > 0) {
+      const matchByInterview = new Map<string, string>();
+      if (nameLookups.interviewIds.length > 0) {
+        const { data: ivs, error: ivError } = await supabaseAdmin
+          .from("interviews")
+          .select("id, candidate_match_id")
+          .in("id", nameLookups.interviewIds);
+        if (!ivError) {
+          for (const iv of (ivs ?? []) as { id: string; candidate_match_id: string | null }[]) {
+            if (iv.candidate_match_id) matchByInterview.set(iv.id.toLowerCase(), iv.candidate_match_id.toLowerCase());
+          }
+        }
+      }
+      const matchIds = [...new Set([...nameLookups.matchIds, ...matchByInterview.values()])];
+      const nameByMatch = new Map<string, string>();
+      if (matchIds.length > 0) {
+        const { data: matches, error: matchError } = await supabaseAdmin
+          .from("candidate_matches")
+          .select("id, client_visibility, candidate_profiles(full_name)")
+          .in("id", matchIds);
+        if (!matchError) {
+          for (const m of (matches ?? []) as any[]) {
+            const name = (m.candidate_profiles?.full_name as string | null | undefined)?.trim();
+            if (name && m.client_visibility === "visible") nameByMatch.set(String(m.id).toLowerCase(), name);
+          }
+        }
+      }
+      if (nameByMatch.size > 0) rows = withCandidateNames(rows, nameByMatch, matchByInterview);
+    }
 
     // Actor enrichment. Read through the caller's own client so RLS decides
     // what they may see; when an event row is not readable we simply fall back

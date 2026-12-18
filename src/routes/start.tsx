@@ -454,8 +454,11 @@ function StartPage() {
         </header>
         {/* Phone (under 640px): a 64px ball and tighter spacing, so "First name"
             is on screen without scrolling on a 390×844 phone (review 3, wave 2). */}
-        <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-5 sm:px-6 sm:py-10">
-          <div className="grid items-center gap-5 sm:gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        {/* Top-anchored, not centred: when the "Your company is already on
+            TaaSFlow" card appears the form grows downward and the hero stays
+            exactly where it was (review 18 Dec, round 3: a 48px jump). */}
+        <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-start px-4 py-5 sm:px-6 sm:py-10 md:pt-[8vh]">
+          <div className="grid items-start gap-5 sm:gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <section className="mc-start-intro flex flex-col items-center text-center md:items-start md:text-left">
               {/* The wrapper keeps the view-transition name the homepage's
                   "Run this role" ball hands over to; only one ball shows. */}
@@ -646,7 +649,7 @@ function StartPage() {
                     {signInMode ? (
                       <button
                         type="button"
-                        className="underline"
+                        className="mc-link-quiet font-medium"
                         onClick={() => setSignInMode(false)}
                       >
                         Create a new account instead
@@ -656,7 +659,7 @@ function StartPage() {
                         Already have an account?{" "}
                         <button
                           type="button"
-                          className="underline"
+                          className="mc-link-quiet font-medium"
                           onClick={() => setSignInMode(true)}
                         >
                           Sign in

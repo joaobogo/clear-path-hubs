@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { brand } from "@/config/brand";
+import { CLIENT_NAV } from "@/config/client-nav";
 import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import {
   APP_FRAME_STEPS,
@@ -74,11 +76,31 @@ export function AppFrameRadar() {
   );
 }
 
+/**
+ * The sidebar labels the frame can name before anything has loaded (round 3,
+ * spec 5: "real nav labels render immediately; only counts shimmer"). On a
+ * client page the menu is static: the entries everyone sees, by name; the
+ * Account entry (admins only) and the Candidates / Messages counts shimmer.
+ * Elsewhere the menu depends on who signs in, so it stays as quiet bars.
+ */
+export type AppFrameNavRow = { label: string | null; count: boolean };
+
+export function appFrameNavRows(pathname: string): AppFrameNavRow[] | null {
+  if (pathname !== "/client" && !pathname.startsWith("/client/")) return null;
+  return CLIENT_NAV.map((n) => ({
+    label: n.everyone ? n.label : null,
+    count: n.to === "/client/candidates" || n.to === "/client/conversations",
+  }));
+}
+
 export function AppFrameLoader(props: {
   /** Which part of the cold load this frame stands for; the line never steps back. */
   phase?: AppFramePhase;
 }) {
   const step = useFrameStep(props.phase ?? "session");
+  // Outside a router (tests) there is no path: the quiet bars.
+  const router = useRouter({ warn: false }) as { state?: { location?: { pathname?: string } } } | undefined;
+  const navRows = appFrameNavRows(router?.state?.location?.pathname ?? "");
   return (
     <div className="taas-frame" data-testid="app-frame-loader" aria-busy="true">
       <div className="taas-frame__side" aria-hidden="true">
@@ -86,11 +108,28 @@ export function AppFrameLoader(props: {
           <span className="taas-shimmer taas-frame__bar" style={{ width: "54%", height: 14 }} />
           <span className="taas-shimmer taas-frame__bar" style={{ width: "62%" }} />
         </div>
-        <div className="taas-frame__nav">
-          {[72, 54, 66, 58, 48].map((w, i) => (
-            <span key={i} className="taas-shimmer taas-frame__bar" style={{ width: `${w}%` }} />
-          ))}
-        </div>
+        {navRows ? (
+          <div className="taas-frame__nav taas-frame__nav--labels">
+            {navRows.map((r, i) =>
+              r.label ? (
+                <span key={i} className="taas-frame__navitem">
+                  <span className="taas-frame__navlabel">{r.label}</span>
+                  {r.count ? <span className="taas-shimmer taas-frame__count" /> : null}
+                </span>
+              ) : (
+                <span key={i} className="taas-frame__navitem">
+                  <span className="taas-shimmer taas-frame__bar" style={{ width: "48%" }} />
+                </span>
+              ),
+            )}
+          </div>
+        ) : (
+          <div className="taas-frame__nav">
+            {[72, 54, 66, 58, 48].map((w, i) => (
+              <span key={i} className="taas-shimmer taas-frame__bar" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        )}
       </div>
       <div className="taas-frame__main">
         <div className="taas-frame__top" aria-hidden="true">

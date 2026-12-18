@@ -10,7 +10,14 @@ import type { QualityGap } from "@/lib/requisition-schema";
 export type ReadinessLine = { id: string; label: string; why: string; fixable: boolean };
 
 export function readinessLines(blocking: readonly QualityGap[]): ReadinessLine[] {
-  return blocking.map((g) => ({ id: g.id, label: g.label, why: g.why, fixable: typeof g.step === "number" }));
+  // Fixable: the item has a step to open, or names the field itself (the
+  // editor's validate() items for the notices above Save have no step).
+  return blocking.map((g) => ({
+    id: g.id,
+    label: g.label,
+    why: g.why,
+    fixable: typeof g.step === "number" || !!(g as { field?: unknown }).field,
+  }));
 }
 
 export function readinessHeading(count: number, opts: { quiet?: boolean; live?: boolean } = {}): string {

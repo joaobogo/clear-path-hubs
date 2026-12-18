@@ -29,10 +29,22 @@ export async function loadScreeningFacts(
   if (positions.length === 0) return facts;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const s = supabaseAdmin as Any;
-  const [q, a] = await Promise.all([
+  // All four reads only need the ids, so they go out together: one round trip
+  // instead of two back to back (round 3 speed pass).
+  const [q, a, sq, sa] = await Promise.all([
     s.from("screening_questions").select("position_id").in("position_id", positions),
     applications.length > 0
       ? s.from("application_answers").select("application_id").in("application_id", applications)
+      : Promise.resolve({ data: [] as Any[], error: null }),
+    // Structured screening pilot: a job with pilot questions asks those, and an
+    // answer to them is an answer (screening/structured.ts).
+    s.from("structured_screening_questions").select("position_id").in("position_id", positions),
+    applications.length > 0
+      ? s
+          .from("structured_screening_answers")
+          .select("application_id")
+          .eq("status", "answered")
+          .in("application_id", applications)
       : Promise.resolve({ data: [] as Any[], error: null }),
   ]);
   // The label is a caution, not a gate: if the facts cannot be read, no row is
@@ -44,18 +56,6 @@ export async function loadScreeningFacts(
   for (const r of (q.data ?? []) as Any[]) facts.rolesWithQuestions.add(String(r.position_id));
   for (const r of (a.data ?? []) as Any[])
     facts.applicationsWithAnswers.add(String(r.application_id));
-  // Structured screening pilot: a job with pilot questions asks those, and an
-  // answer to them is an answer (screening/structured.ts).
-  const [sq, sa] = await Promise.all([
-    s.from("structured_screening_questions").select("position_id").in("position_id", positions),
-    applications.length > 0
-      ? s
-          .from("structured_screening_answers")
-          .select("application_id")
-          .eq("status", "answered")
-          .in("application_id", applications)
-      : Promise.resolve({ data: [] as Any[], error: null }),
-  ]);
   if (!sq.error) for (const r of (sq.data ?? []) as Any[]) facts.rolesWithQuestions.add(String(r.position_id));
   if (!sa.error)
     for (const r of (sa.data ?? []) as Any[]) facts.applicationsWithAnswers.add(String(r.application_id));

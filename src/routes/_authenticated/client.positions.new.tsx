@@ -137,8 +137,12 @@ function NewRolePage() {
     },
   });
 
-  // A title, or a description to read one from.
-  const valid = !!orgId && (title.trim().length >= 2 || jd.hasDescription) && !typedTitleProblem;
+  // A title, or a description to read one from. Text too short to read still
+  // lets the button answer (it says so under the box, QA round 3 A4).
+  const valid =
+    !!orgId &&
+    (title.trim().length >= 2 || jd.hasDescription || jd.text.trim().length > 0) &&
+    !typedTitleProblem;
   const busy = create.isPending || jd.reading;
   // Client experience switch (Phase 5 · Screen 3): same fields, same calls.
   const { v2: experienceV2, loading: experienceLoading } = useClientExperienceV2State();
@@ -163,8 +167,11 @@ function NewRolePage() {
       setFormError("Add a role title, or paste the job description so we can read one.");
       return;
     }
+    // Empty or too short to read ("Designer"): never create silently. The
+    // line under the box says so and offers "Continue without it" (QA round
+    // 3, A4).
     if (!jd.hasDescription) {
-      create.mutate({ orgId: orgId!, title: title.trim() });
+      jd.setShortNotice(true);
       return;
     }
     const read = await jd.read(title.trim());
@@ -183,6 +190,36 @@ function NewRolePage() {
       return;
     }
     create.mutate({ orgId: orgId!, title: finalTitle.slice(0, 200), prefill: read.prefill, partial: read.partial });
+  };
+  // "Continue without it": the role from its title alone, as asked.
+  const continueWithout = () => {
+    if (busy) return;
+    setFormError(null);
+    setTitleError(null);
+    if (!orgId) {
+      setFormError("Still opening your workspace. Try again in a moment.");
+      return;
+    }
+    if (typedTitleProblem) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (title.trim().length < 2) {
+      setTitleError("Add a role title to continue without a description.");
+      titleRef.current?.focus();
+      return;
+    }
+    jd.setShortNotice(false);
+    create.mutate({ orgId, title: title.trim() });
+  };
+  // Cancel while reading stops the read and gives the form back (QA round 3,
+  // A2); otherwise it leaves the page. Only a create in flight disables it.
+  const cancel = () => {
+    if (jd.reading) {
+      jd.cancel();
+      return;
+    }
+    void router.navigate({ to: "/client/positions" });
   };
   const submitLabel = jd.reading
     ? "Reading your job description…"
@@ -258,7 +295,7 @@ function NewRolePage() {
               <TitleError message={shownTitleError} />
             </div>
             <div className="mt-5">
-              <JdQuickStartFields jd={jd} disabled={busy} />
+              <JdQuickStartFields jd={jd} disabled={busy} onContinueWithout={continueWithout} />
             </div>
             <p className="mt-3 text-xs" style={{ color: "var(--mc-muted)" }}>
               With a job description we fill the role for you: {ESSENTIALS.slice(0, 5).join(", ").toLowerCase()}. You check it, then deploy.
@@ -270,8 +307,9 @@ function NewRolePage() {
             <div className="mt-6" data-testid="new-role-actions">
               <div className="flex flex-nowrap items-center justify-end gap-2">
                 <SecondaryButton
-                  onClick={() => void router.navigate({ to: "/client/positions" })}
-                  disabled={busy}
+                  onClick={cancel}
+                  disabled={create.isPending}
+                  data-qa-action="client-new-role-cancel"
                   className="w-24 shrink-0 justify-center text-center"
                 >
                   Cancel
@@ -333,7 +371,7 @@ function NewRolePage() {
               />
               <TitleError message={shownTitleError} />
             </div>
-            <JdQuickStartFields jd={jd} disabled={busy} />
+            <JdQuickStartFields jd={jd} disabled={busy} onContinueWithout={continueWithout} />
           </div>
 
           <div className="space-y-3 rounded-lg border bg-muted/40 p-4">
@@ -356,8 +394,9 @@ function NewRolePage() {
             <div className="flex flex-nowrap items-center justify-end gap-2">
               <Button
                 variant="ghost"
-                onClick={() => void router.navigate({ to: "/client/positions" })}
-                disabled={busy}
+                onClick={cancel}
+                disabled={create.isPending}
+                data-qa-action="client-new-role-cancel"
                 className="w-24 shrink-0"
               >
                 Cancel

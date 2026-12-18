@@ -25,6 +25,11 @@ import {
 } from "@/lib/blueprint-trigger";
 import { screenBlueprintCriteria } from "@/lib/positions/protected-criteria-fields";
 import { hasProtectedCriteria } from "@/lib/scoring/protected-attributes";
+import {
+  planScreeningMerge,
+  type BlueprintScreeningEntry,
+  type StoredScreeningQuestion,
+} from "@/lib/positions/screening-merge";
 
 
 type Stage =
@@ -119,7 +124,10 @@ export async function runBlueprintPipeline(input: BlueprintRunInput): Promise<{ 
     // 4 — Apply to the position so every downstream system (scoring, job board,
     //     sourcing) sees real values, not an empty shell.
     await applyBlueprintToPosition(admin, input.positionId, bp, jd.text);
-    await applyScreeningQuestions(admin, input.positionId, bp);
+    // The stored blueprint lists the role's real questions (the client's own
+    // first, tagged), not only the drafted ones (round 3, #3).
+    const screening = await applyScreeningQuestions(admin, input.positionId, bp);
+    const storedBlueprint = screening ? { ...bp, screening_questions: screening } : bp;
     await enrichOrganization(admin, input.organizationId, bp);
 
     // An edit to the job description or must-haves made while this run was
@@ -138,7 +146,7 @@ export async function runBlueprintPipeline(input: BlueprintRunInput): Promise<{ 
     await admin
       .from("positions")
       .update({
-        blueprint: bp as unknown as Record<string, unknown>,
+        blueprint: storedBlueprint as unknown as Record<string, unknown>,
         blueprint_status: rerunRequested ? "queued" : "ready",
         blueprint_error: null,
         blueprint_model: bp.model,
@@ -304,25 +312,32 @@ async function applyBlueprintToPosition(
   await admin.from("positions").update(patch).eq("id", positionId);
 }
 
-async function applyScreeningQuestions(admin: Admin, positionId: string, bp: RoleBlueprint) {
-  if (bp.screening_questions.length === 0) return;
-  const { count } = await admin
-    .from("screening_questions")
-    .select("id", { count: "exact", head: true })
-    .eq("position_id", positionId);
-  if ((count ?? 0) > 0) return; // never overwrite questions a human already set
+/**
+ * Merges the generated screening questions into the role's own (QA 18 Dec
+ * round 3, #3 data loss). The client's questions are never removed or
+ * changed; generated ones only fill the free places up to five, each with the
+ * must-have it tests and why it is asked (the publish gate's rules). Returns
+ * the role's questions as the blueprint should list them, each tagged with its
+ * origin, or null when they could not be read (the blueprint then keeps the
+ * generated list, as before).
+ */
+async function applyScreeningQuestions(
+  admin: Admin,
+  positionId: string,
+  bp: RoleBlueprint,
+): Promise<BlueprintScreeningEntry[] | null> {
+  const [{ data: existing, error }, { data: prior }] = await Promise.all([
+    admin
+      .from("screening_questions")
+      .select("id,question,answer_type,required,dealbreaker,must_have,why_asked,options,display_order")
+      .eq("position_id", positionId)
+      .order("display_order", { ascending: true }),
+    admin.from("positions").select("blueprint").eq("id", positionId).maybeSingle(),
+  ]);
+  // Never write on a failed read: an empty list here would add five questions
+  // beside ones we could not see.
+  if (error) return null;
 
-  // A question can only be published when it names the must-have it tests and
-  // the reason it is asked. Store both now: a question saved without them
-  // blocks activation later with nothing on screen explaining why.
-  const mustHaves = bp.must_have_skills ?? [];
-  const pickMustHave = (q: { question: string; must_have?: string }) => {
-    const stated = (q.must_have ?? "").trim();
-    if (stated) return stated;
-    const words = q.question.toLowerCase();
-    const matched = mustHaves.find((m) => m && words.includes(m.toLowerCase().slice(0, 18)));
-    return (matched ?? mustHaves[0] ?? "").trim();
-  };
   // A pay question drafted as free text can state a range the role does not
   // have: the screening dealbreaker asked about "R$3,500–R$4,500" while the
   // job page and the client brief both advertised "R$3,500 – R$5,000", so a
@@ -344,23 +359,34 @@ async function applyScreeningQuestions(admin: Admin, positionId: string, bp: Rol
     );
   };
 
-  // A generated question that asks for a protected attribute is not saved
-  // (screenBlueprintCriteria records it, with its rewrite, on the role).
-  const allowed = bp.screening_questions.filter((q) => !hasProtectedCriteria(q.question));
-  if (allowed.length === 0) return;
-  const rows = allowed.map((q, i) => ({
-    position_id: positionId,
-    question: q.dealbreaker ? compQuestion(q.question) : q.question,
-    answer_type: q.answer_type,
-    required: q.required,
-    dealbreaker: q.dealbreaker,
-    display_order: i,
-    must_have: pickMustHave(q) || null,
-    why_asked:
-      (q.rationale ?? "").trim() ||
-      (pickMustHave(q) ? `We ask this to check ${pickMustHave(q)} before the interview.` : null),
-  }));
-  await admin.from("screening_questions").insert(rows);
+  const priorList = (prior?.blueprint as { screening_questions?: unknown } | null)?.screening_questions;
+  const previouslyGenerated = Array.isArray(priorList)
+    ? priorList
+        .filter((e) => e && typeof e === "object" && (e as { origin?: unknown }).origin !== "client")
+        .map((e) => String((e as { question?: unknown }).question ?? ""))
+    : [];
+
+  const plan = planScreeningMerge({
+    existing: (existing ?? []) as StoredScreeningQuestion[],
+    generated: bp.screening_questions ?? [],
+    mustHaves: bp.must_have_skills ?? [],
+    rewrite: (q) => (q.dealbreaker ? compQuestion(q.question) : q.question),
+    // A generated question that asks for a protected attribute is not saved
+    // (screenBlueprintCriteria records it, with its rewrite, on the role).
+    exclude: (q) => hasProtectedCriteria(q.question),
+    previouslyGenerated,
+  });
+  if (plan.insert.length > 0) {
+    const { error: insErr } = await admin
+      .from("screening_questions")
+      .insert(plan.insert.map((r) => ({ ...r, position_id: positionId })));
+    if (insErr) {
+      console.error("[blueprint] screening questions insert failed", insErr.message);
+      // Nothing was added: the blueprint lists only what the role has.
+      return plan.final.slice(0, (existing ?? []).length);
+    }
+  }
+  return plan.final;
 }
 
 async function enrichOrganization(admin: Admin, organizationId: string, bp: RoleBlueprint) {

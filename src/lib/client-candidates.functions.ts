@@ -103,44 +103,51 @@ export const getClientCandidates = createServerFn({ method: "GET" })
         .parse(input),
   )
   .handler(async ({ context, data }) => {
-    await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
-    // One select shared with the detail view: a slimmer list select silently
-    // dropped positions.requirements, which emptied requirement coverage on
-    // every card.
-    let q = excludeTestRecords(
-      context.supabase
-        .from("candidate_matches")
-        .select(CLIENT_CANDIDATE_SELECT)
-        .eq("organization_id", data.orgId)
-        .eq("client_visibility", "visible"),
-    );
+    // The access check and the list read go out together (round 3 speed pass:
+    // they were two round trips back to back). The read runs on the caller's
+    // own RLS-scoped client, and nothing is returned unless the check passes.
+    const readRows = async () => {
+      // One select shared with the detail view: a slimmer list select silently
+      // dropped positions.requirements, which emptied requirement coverage on
+      // every card.
+      let q = excludeTestRecords(
+        context.supabase
+          .from("candidate_matches")
+          .select(CLIENT_CANDIDATE_SELECT)
+          .eq("organization_id", data.orgId)
+          .eq("client_visibility", "visible"),
+      );
 
-    if (data.positionId) q = q.eq("position_id", data.positionId);
-    if (data.q && data.q.trim()) {
-      // Names, titles and headlines, not a tsvector: candidate_profiles has no
-      // search column, so the old text search matched nothing at all. Profile
-      // rows are resolved privileged (client RLS hides them until release) and
-      // used only to intersect matches this caller can already see.
-      const { orIlike } = await import("@/lib/search/postgrest-filter");
-      const filter = orIlike(["full_name", "email", "headline", "summary"], data.q);
-      if (filter) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: profiles } = await supabaseAdmin
-          .from("candidate_profiles")
-          .select("id")
-          .or(filter)
-          .limit(500);
-        const ids = ((profiles as AnyRow[]) ?? []).map((p) => p.id as string);
-        // No name/title match: filter to an impossible id so the caller gets a
-        // genuine empty list rather than the unfiltered one.
-        q = q.in(
-          "candidate_profile_id",
-          ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"],
-        );
+      if (data.positionId) q = q.eq("position_id", data.positionId);
+      if (data.q && data.q.trim()) {
+        // Names, titles and headlines, not a tsvector: candidate_profiles has no
+        // search column, so the old text search matched nothing at all. Profile
+        // rows are resolved privileged (client RLS hides them until release) and
+        // used only to intersect matches this caller can already see.
+        const { orIlike } = await import("@/lib/search/postgrest-filter");
+        const filter = orIlike(["full_name", "email", "headline", "summary"], data.q);
+        if (filter) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: profiles } = await supabaseAdmin
+            .from("candidate_profiles")
+            .select("id")
+            .or(filter)
+            .limit(500);
+          const ids = ((profiles as AnyRow[]) ?? []).map((p) => p.id as string);
+          // No name/title match: filter to an impossible id so the caller gets a
+          // genuine empty list rather than the unfiltered one.
+          q = q.in(
+            "candidate_profile_id",
+            ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"],
+          );
+        }
       }
-    }
-
-    const { data: rawRows, error } = await q.order("delivered_at", { ascending: false });
+      return q.order("delivered_at", { ascending: false });
+    };
+    const [, { data: rawRows, error }] = await Promise.all([
+      assertWorkspaceAccess(context.supabase, context.userId, data.orgId),
+      readRows(),
+    ]);
     if (error) throw new Error(error.message);
     // Verified, shareable evidence for the shortlist cards, what the client
     // has already answered, and which candidates hold a confirmed offer
@@ -149,25 +156,37 @@ export const getClientCandidates = createServerFn({ method: "GET" })
     // column beneath it or from Overview, Roles and Insights. The reads only
     // need the match ids, so they run together (audit 14 Dec, H3: 4-8 s).
     const matchIds = ((rawRows as AnyRow[]) ?? []).map((r) => r.id as string);
-    const [{ loadAnsweredMatchIds }, { indexConfirmedHires, loadConfirmedHires }] =
-      await Promise.all([
-        import("@/lib/client/waiting-on-you.server"),
-        import("@/lib/hires/confirmed.server"),
-      ]);
-    const [rows, evidenceByMatch, answeredIds, hireRecords] = await Promise.all([
-      hydrateClientCandidateProfiles(rawRows as AnyRow[]),
+    // Screening facts (which scores rest on the CV alone, scoring/cv-only.ts)
+    // only need position and application ids, so they join the same batch.
+    const [
+      { loadAnsweredMatchIds },
+      { indexConfirmedHires, loadConfirmedHires },
+      { loadScreeningFacts, screeningFactsFor },
+    ] = await Promise.all([
+      import("@/lib/client/waiting-on-you.server"),
+      import("@/lib/hires/confirmed.server"),
+      import("@/lib/scoring/cv-only.server"),
+    ]);
+    const listRows = ((rawRows as AnyRow[]) ?? []) as AnyRow[];
+    const [rows, evidenceByMatch, answeredIds, hireRecords, screeningFacts] = await Promise.all([
+      hydrateClientCandidateProfiles(listRows),
       loadClientEvidenceItems(context.supabase, matchIds),
       matchIds.length > 0
         ? loadAnsweredMatchIds(context.supabase, matchIds)
         : Promise.resolve(new Set<string>()),
       loadConfirmedHires(context.supabase, data.orgId),
+      loadScreeningFacts(
+        listRows.map((r) => r.position_id),
+        listRows.map((r) => r.application_id),
+      ),
     ]);
     const decidedMatches = new Set<string>(answeredIds);
     const confirmedHires = indexConfirmedHires(hireRecords);
 
-    // Which of these scores rest on the CV alone (scoring/cv-only.ts).
-    const { withScreeningFacts } = await import("@/lib/scoring/cv-only.server");
-    const rowsWithFacts = await withScreeningFacts(((rows as AnyRow[]) ?? []) as AnyRow[]);
+    const rowsWithFacts = ((rows as AnyRow[]) ?? []).map((r) => ({
+      ...r,
+      screening_facts: screeningFactsFor(screeningFacts, r),
+    }));
 
     // Map to sanitized client-safe DTOs first — filters below operate on those.
     let dtos = (rowsWithFacts as AnyRow[]).map((r) =>
@@ -223,28 +242,58 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    const access = await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
     // Staff previewing a candidate before publish must see the exact sanitized
     // DTO the client will get. Clients themselves never escape the visibility
     // filter — that gate is what keeps unpublished work internal.
-    const staffPreview = data.preview === true && access.isStaff;
-    let query = context.supabase
-      .from("candidate_matches")
-      .select(CLIENT_CANDIDATE_SELECT)
+    const readMatch = (withoutVisibilityGate: boolean) => {
+      let query = context.supabase
+        .from("candidate_matches")
+        .select(CLIENT_CANDIDATE_SELECT)
 
-      .eq("organization_id", data.orgId)
-      .eq("id", data.matchId);
-    if (!staffPreview) query = query.eq("client_visibility", "visible");
-    const { data: match, error } = await query.maybeSingle();
+        .eq("organization_id", data.orgId)
+        .eq("id", data.matchId);
+      if (!withoutVisibilityGate) query = query.eq("client_visibility", "visible");
+      return query.maybeSingle();
+    };
+    // Round 3 speed pass: an ordinary open (no preview) reads the match with
+    // the visibility gate in place, so it can go out together with the access
+    // check instead of after it. Only a preview waits for the check, because
+    // whether the gate may be dropped depends on the caller being staff.
+    let matchRes: { data: unknown; error: { message: string } | null };
+    if (data.preview === true) {
+      const access = await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
+      matchRes = await readMatch(access.isStaff);
+    } else {
+      [, matchRes] = await Promise.all([
+        assertWorkspaceAccess(context.supabase, context.userId, data.orgId),
+        readMatch(false),
+      ]);
+    }
+    const { data: match, error } = matchRes;
     if (error) throw new Error(error.message);
     if (!match) return null;
-
-    const [hydratedMatch] = await hydrateClientCandidateProfiles([match as AnyRow]);
 
     const applicationId = (match as AnyRow).application_id;
     const candidateProfileId = (match as AnyRow).candidate_profile_id;
     const auditIds = [data.matchId, applicationId, candidateProfileId].filter(Boolean) as string[];
-    const [{ data: decisions }, answersRes, auditRes] = await Promise.all([
+    const [{ indexConfirmedHires: indexHires, loadConfirmedHires: loadHires }, cvOnly] =
+      await Promise.all([
+        import("@/lib/hires/confirmed.server"),
+        import("@/lib/scoring/cv-only.server"),
+      ]);
+    // Every read below needs only ids from the match row, so they all go out
+    // in one batch (they used to run as five round trips back to back).
+    const [
+      [hydratedMatch],
+      { data: decisions },
+      answersRes,
+      auditRes,
+      evidenceByMatch,
+      { data: snapshot },
+      hireRecords,
+      screeningFacts,
+    ] = await Promise.all([
+      hydrateClientCandidateProfiles([match as AnyRow]),
       context.supabase
         .from("client_decisions")
         .select("id, decision, feedback, reason_code, details, created_at")
@@ -277,6 +326,29 @@ export const getClientCandidate = createServerFn({ method: "GET" })
             .order("created_at", { ascending: false })
             .limit(30)
         : Promise.resolve({ data: [] as AnyRow[] }),
+      loadClientEvidenceItems(context.supabase, [data.matchId]),
+      // Parsed CV facts, as a FALLBACK for profile fields nobody has filled.
+      //
+      // Enrichment backfills languages and skills onto the profile, but only
+      // from the run that follows the backfill shipping — so a candidate
+      // enriched before it showed "Languages — Not provided" on their client
+      // page while the admin Enrichment tab, reading the snapshot directly,
+      // listed "English: Fluent / Portuguese: Native" for the same person
+      // (audit #7, 2.8). The client should not depend on when a backfill ran.
+      context.supabase
+        .from("candidate_evidence")
+        .select("extracted")
+        .eq("candidate_match_id", data.matchId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      // The same confirmed-hire read as the list, so the stage badge on this
+      // page and the list row can never disagree about who is hired (F1).
+      loadHires(context.supabase, data.orgId),
+      cvOnly.loadScreeningFacts(
+        [(match as AnyRow).position_id],
+        [applicationId],
+      ),
     ]);
 
     const answers = ((answersRes as AnyRow).data as AnyRow[]) ?? [];
@@ -284,34 +356,13 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       (a, b) =>
         (a.screening_questions?.display_order ?? 0) - (b.screening_questions?.display_order ?? 0),
     );
-    const evidenceItems =
-      (await loadClientEvidenceItems(context.supabase, [data.matchId])).get(data.matchId) ?? [];
-
-    // Parsed CV facts, as a FALLBACK for profile fields nobody has filled.
-    //
-    // Enrichment backfills languages and skills onto the profile, but only
-    // from the run that follows the backfill shipping — so a candidate
-    // enriched before it showed "Languages — Not provided" on their client
-    // page while the admin Enrichment tab, reading the snapshot directly,
-    // listed "English: Fluent / Portuguese: Native" for the same person
-    // (audit #7, 2.8). The client should not depend on when a backfill ran.
-    const { data: snapshot } = await context.supabase
-      .from("candidate_evidence")
-      .select("extracted")
-      .eq("candidate_match_id", data.matchId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const evidenceItems = evidenceByMatch.get(data.matchId) ?? [];
     const parsedFacts = ((snapshot as AnyRow)?.extracted ?? null) as AnyRow | null;
 
     const profile = (hydratedMatch as AnyRow).candidate_profiles as AnyRow | null;
     const hasList = (v: unknown) => Array.isArray(v) && v.length > 0;
 
-    // The same confirmed-hire read as the list, so the stage badge on this
-    // page and the list row can never disagree about who is hired (F1).
-    const { indexConfirmedHires: indexHires, loadConfirmedHires: loadHires } =
-      await import("@/lib/hires/confirmed.server");
-    const detailHires = indexHires(await loadHires(context.supabase, data.orgId));
+    const detailHires = indexHires(hireRecords);
     const detailRow = hydratedMatch as AnyRow;
     const detailHireConfirmed =
       detailHires.matchIds.has(String(detailRow.id)) ||
@@ -336,8 +387,10 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       audit_events: ((auditRes as AnyRow).data as AnyRow[]) ?? [],
     };
 
-    const { withScreeningFacts: detailFacts } = await import("@/lib/scoring/cv-only.server");
-    const [matchWithFacts] = await detailFacts([matchWithAnswers as AnyRow]);
+    const matchWithFacts = {
+      ...matchWithAnswers,
+      screening_facts: cvOnly.screeningFactsFor(screeningFacts, matchWithAnswers),
+    };
 
     return {
       candidate: toClientCandidateDTO(matchWithFacts),

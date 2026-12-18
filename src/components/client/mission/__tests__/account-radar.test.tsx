@@ -80,7 +80,7 @@ describe("the Radar line is switch-only", () => {
         <RadarLine>3 of 10 set up</RadarLine>
       </ClientExperienceContext.Provider>,
     );
-    expect(html).toContain('data-size="S"');
+    expect(html).toContain('data-size="48"');
     expect(html).toContain("3 of 10 set up");
   });
 });

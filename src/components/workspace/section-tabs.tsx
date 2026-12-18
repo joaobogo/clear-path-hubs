@@ -93,9 +93,15 @@ export function findSectionGroup(
 export function SectionTabs({
   groups,
   linkSearch,
+  omitGroupIds,
 }: {
   groups: SectionGroup[];
   linkSearch?: Record<string, string | undefined>;
+  /**
+   * Groups whose page draws this tab row itself, under its own header (the
+   * Account area with the new look on: round 3, "one header everywhere").
+   */
+  omitGroupIds?: readonly string[];
 }) {
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const currentSearch = useRouterState({ select: (st) => st.location.search }) as
@@ -103,6 +109,7 @@ export function SectionTabs({
     | undefined;
   const group = findSectionGroup(pathname, groups);
   if (!group || group.tabs.length < 2) return null;
+  if (omitGroupIds?.includes(group.id)) return null;
   const base = linkSearch && Object.keys(linkSearch).length > 0 ? linkSearch : undefined;
   const current = activeTab(pathname, group.tabs, currentSearch);
 

@@ -547,6 +547,8 @@ export type NotificationRecord = {
   position_id?: string | null;
   /** That role's title, when known. */
   role_title?: string | null;
+  /** The candidate an interview row is about, when known (resolved on the server). */
+  candidate_name?: string | null;
 };
 
 export type NotificationGroup = {
@@ -688,6 +690,36 @@ export function contextInitials(label: string | null | undefined): string {
 /** Critical items are never clearable from the inbox — only resolvable. */
 export function canDismiss(tier: NotificationTier): boolean {
   return tier !== "critical";
+}
+
+/** The one candidate every item of a group is about, by name; null otherwise. */
+export function groupCandidateName(group: Pick<NotificationGroup, "items">): string | null {
+  const names = new Set(
+    group.items.map((n) => n.candidate_name?.trim() || null).filter((t): t is string => !!t),
+  );
+  return names.size === 1 && group.items.every((n) => n.candidate_name?.trim()) ? [...names][0]! : null;
+}
+
+/**
+ * Short relative time for the Radar bell rows (round 3: "26 Aug 2026" on every
+ * row read like a log). Always relative: "just now", "5 min ago", "3 h ago",
+ * "2 d ago", "3 wk ago", "4 mo ago", "1 y ago". The full date goes in the
+ * element's title.
+ */
+export function compactRelativeTime(iso: string, now = Date.now()): string {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "";
+  const ms = Math.max(0, now - t);
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 14) return `${d} d ago`;
+  if (d < 60) return `${Math.floor(d / 7)} wk ago`;
+  if (d < 365) return `${Math.floor(d / 30)} mo ago`;
+  return `${Math.floor(d / 365)} y ago`;
 }
 
 /** Relative time, stable and readable, with an absolute value in the title. */

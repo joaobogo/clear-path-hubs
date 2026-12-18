@@ -11,7 +11,9 @@ import { setToastSkin, type ToastSkin } from "@/components/ui/toast-skin";
  * dot, not red: red is kept for destructive actions.
  *
  * The toaster lives in the root layout, outside .tf-mc, so the look comes in
- * through the toast skin while MissionControlScope is mounted.
+ * through the toast skin while MissionControlScope is mounted. Where it sits
+ * (24px up, or 16px above any button or sticky bar in its way) is measured by
+ * the toaster itself (components/ui/toast-policy.ts), for every workspace.
  */
 function Dot(props: { tone: "success" | "info" | "warning" | "error" | "loading" }) {
   return <span className="mc-toast-orb" data-tone={props.tone} aria-hidden="true" />;
@@ -23,7 +25,10 @@ export const RADAR_TOAST_SKIN: ToastSkin = {
   richColors: false,
   closeButton: false,
   expand: false,
-  visibleToasts: 3,
+  // Spec 2 (round 3): one toast at a time; a new one replaces it (crossfade
+  // in mission-control.css). 4 s, 6 s with an action (toast-policy.ts).
+  visibleToasts: 1,
+  duration: 4000,
   gap: 8,
   offset: { bottom: 24 },
   mobileOffset: { bottom: 92, left: 16, right: 16 },

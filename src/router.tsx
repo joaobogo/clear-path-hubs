@@ -5,6 +5,7 @@ import { routeTree } from "./routeTree.gen";
 import { GlobalRouteError } from "./components/global-error";
 import { PublicNotFound } from "./components/marketing/site-shell";
 import { RoutePendingSkeleton } from "./components/workspace/route-pending";
+import { installWarmQueries } from "./lib/client/warm-queries";
 
 export const getRouter = () => {
   const queryClient = new QueryClient({
@@ -18,6 +19,11 @@ export const getRouter = () => {
         },
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
         staleTime: 30_000,
+        // Round 3 speed pass: an answer a screen read stays in memory for half
+        // an hour without a reader (was 5 minutes), so going back to a screen
+        // later in the session shows it at once and refreshes it in place
+        // instead of starting from a skeleton.
+        gcTime: 30 * 60_000,
         // Clicking back into the workspace must never refetch every mounted
         // query at once: the resulting render swapped the element under the
         // cursor between mousedown and mouseup, so the first click was lost.
@@ -30,6 +36,10 @@ export const getRouter = () => {
       },
     },
   });
+
+  // Full page loads show the workspace's last Overview, Roles and Account
+  // answers at once and refresh them in place (warm-queries.ts). Browser only.
+  if (typeof window !== "undefined") installWarmQueries(queryClient);
 
   const router = createRouter({
     routeTree,

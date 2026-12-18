@@ -42,14 +42,48 @@ const render = (m: ReturnType<typeof model>, extra: Record<string, unknown> = {}
   renderToStaticMarkup(createElement(LaunchSequence, { model: m, ...extra }));
 
 describe("Screen 4+ · launch sequence view", () => {
-  it("one node and one beam per channel in the launch state, coloured by state", () => {
+  it("spec 1: one chip per channel on the orbit, coloured by state, each name once", () => {
     const html = render(model());
-    expect(html.match(/class="mc-launch-beam"/g)?.length).toBe(3);
-    expect(html).toContain('data-beam="green"');
-    expect(html).toContain('data-beam="blue"');
-    expect(html.match(/data-beam="none"/g)?.length).toBe(1);
-    // Radar nodes + the screen-reader legend.
-    expect(html.match(/class="mc-launch-node"/g)?.length).toBe(6);
+    expect(html.match(/class="mc-orbit__chip"/g)?.length).toBe(3);
+    expect(html).toContain('data-tone="active"');
+    expect(html.match(/data-tone="planned"/g)?.length).toBe(2);
+    // The 160px orb, and only one orb.
+    expect(html.match(/class="mc-orb"/g)?.length).toBe(1);
+    expect(html).toContain('data-size="160"');
+    // One chip per name, no second list of the same channels (the old
+    // legend), and the planned ones are counted in the log, not listed.
+    const chipNames = [...html.matchAll(/class="mc-orbit__name">([^<]+)</g)].map((x) => x[1]);
+    expect(new Set(chipNames).size).toBe(chipNames.length);
+    expect(html).not.toContain("mc-launch-legend");
+    expect(html.split("Referral network").length - 1).toBe(1);
+    expect(html).toContain("1 channel added to the plan");
+  });
+
+  it("an active chip shows its real count; others their state", () => {
+    const m = model();
+    m.nodes[0].countLine = "15 matched";
+    const html = render(m);
+    expect(html).toContain("15 matched");
+    expect(html).toContain("Planned");
+  });
+
+  it("spec 1 header: eyebrow, 'Well received.' and the one sentence", () => {
+    const m = launchSequenceModel({
+      position: { id: "p1", title: "Ops lead", status: "submitted", created_at: T0, blueprint_status: "analyzing_jd" },
+      launch: null,
+      summary: null,
+    });
+    const html = render(m);
+    expect(html).toContain("DEEP SEARCH RADAR · RECEIVED");
+    expect(html).toMatch(/<h1[^>]*>Well received\.<\/h1>/);
+    expect(html).toContain("Your role is being reviewed — you&#x27;ll hear from us as soon as it&#x27;s done.");
+    expect(html.match(/<h1/g)?.length).toBe(1);
+  });
+
+  it("mission log and the aside sit side by side, log first", () => {
+    const html = render(model(), { aside: createElement("p", null, "Refinement — about 12 hours.") });
+    expect(html.indexOf("Mission log")).toBeLessThan(html.indexOf("Refinement"));
+    expect(html).toContain("mc-launch2__grid");
   });
 
   it("every log line on screen is a line of the model", () => {

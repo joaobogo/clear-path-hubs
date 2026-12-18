@@ -1,23 +1,33 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { KanbanSquare, Users } from "lucide-react";
+import { KanbanSquare, MoreHorizontal, Trash2, Users } from "lucide-react";
 import type { Row } from "@/components/client/position-list/position-cards";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { DeleteRoleButton } from "@/components/client/delete-role-button";
 import { UnicornMarker } from "@/components/unicorn-marker";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { clientRoleStatusLabel } from "@/lib/client-role-status";
-import { ROLE_PROGRESS_LABELS, ROLE_PROGRESS_STAGES } from "@/lib/client-role-progress";
 import { archivedRoleCaption, isRoleArchived, roleDeleteEligibility } from "@/lib/positions/role-archive";
-import { rowDotTone, rowNextAction } from "./roles-list-model";
+import { ROW_COLLAPSE_MS, rowDotTone, rowHoverKind, rowNextAction, rowStage } from "./roles-list-model";
 
 /**
- * Round 3 · Roles list, switch on (report 18 Dec: "Linear-style rows"). One
- * dense row per role: status dot, title, a slim stage bar, ONE next action and
- * hover actions. The figures are the row's own (getClientPositions); the
- * workspace totals live in the Radar line above, not in boxes.
+ * Round 3/4 · Roles list, switch on ("Linear-style rows", spec 4). One dense
+ * row per role: status dot, title, a slim stage bar, then a FIXED action slot
+ * at the right (primary action + "…"). Hover icons sit to the LEFT of the
+ * slot in their own reserved column, so nothing ever appears over a button
+ * (round 3 #1: "Delete permanently" rendered over Restore and caught its click).
  *
- * An archived role shows one action, Restore. "Delete permanently" appears
- * only on a role that may actually be deleted, as a quiet hover action; the
- * explain-only "Delete" of a role that can't be is left to the role page.
+ * Archived: Restore + "…" › Delete permanently (only when the role may be
+ * deleted). Draft: a muted trash icon on hover opens the "Delete this draft
+ * role?" dialog. After a delete the row collapses (180ms), then leaves the
+ * list and the toast says "Deleted." On a phone the "…" is always there.
  */
 export function MissionRolesList({
   rows,
@@ -36,24 +46,26 @@ export function MissionRolesList({
 }
 
 function MiniStageBar({ r }: { r: Row }) {
-  const p = r.progress;
-  if (!p || p.steps.length === 0) return <span className="mc-role-row__bar" aria-hidden="true" />;
-  const stages = ROLE_PROGRESS_STAGES.slice(0, p.steps.length);
-  const current = Math.max(0, Math.min(p.currentIndex, stages.length - 1));
-  const label = `Stage ${current + 1} of ${stages.length}: ${p.currentLabel ?? ROLE_PROGRESS_LABELS[stages[current]]}`;
+  const stage = rowStage(r);
+  if (!stage) return <span className="mc-role-row__bar" aria-hidden="true" />;
+  const label =
+    stage.lit > 0 ? `Stage ${stage.lit} of ${stage.total}: ${stage.label}` : stage.label;
   return (
     <span className="mc-role-row__bar" role="img" aria-label={label} title={label}>
-      <span className="mc-role-row__segs" data-inactive={p.inactive ? "true" : "false"}>
-        {stages.map((s, i) => (
-          <span key={s} className="mc-role-row__seg" data-on={i <= current ? "true" : "false"} aria-hidden="true" />
+      <span className="mc-role-row__segs" data-inactive={stage.inactive ? "true" : "false"}>
+        {Array.from({ length: stage.total }, (_, i) => (
+          <span key={i} className="mc-role-row__seg" data-on={i < stage.lit ? "true" : "false"} aria-hidden="true" />
         ))}
       </span>
-      <span className="mc-role-row__stage">{p.currentLabel ?? ROLE_PROGRESS_LABELS[stages[current]]}</span>
+      <span className="mc-role-row__stage">{stage.label}</span>
     </span>
   );
 }
 
 function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
+  const hydrated = useHydrated();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [collapsing, setCollapsing] = useState(false);
   const next = rowNextAction(r);
   const archived = isRoleArchived(r.status);
   const meta = [
@@ -64,8 +76,7 @@ function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const canDelete =
-    archived &&
+  const deletable =
     !!restoreOrgId &&
     roleDeleteEligibility({
       status: r.status,
@@ -73,8 +84,15 @@ function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
       approvedAt: r.approved_at ?? null,
       candidateCount: r.kpis.delivered,
     }).kind === "delete";
+  const hover = rowHoverKind(r, deletable);
+  const isDraft = r.status === "draft";
   return (
-    <li className="mc-role-row" data-role-row="true" data-archived={archived ? "true" : undefined}>
+    <li
+      className="mc-role-row"
+      data-role-row="true"
+      data-archived={archived ? "true" : undefined}
+      data-collapsing={collapsing ? "true" : undefined}
+    >
       <span className="mc-role-row__dot" data-tone={rowDotTone(r)} aria-hidden="true" />
       <div className="mc-role-row__main">
         <Link
@@ -97,42 +115,25 @@ function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
         </span>
       </div>
       <MiniStageBar r={r} />
-      <div className="mc-role-row__next">
-        {next.kind === "restore" ? (
-          restoreOrgId ? (
-            <RestoreRoleButton orgId={restoreOrgId} positionId={r.id} title={r.title} />
-          ) : (
-            <span className="text-xs" style={{ color: "var(--mc-muted)" }}>
-              Archived
-            </span>
-          )
-        ) : (
-          <Link
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            to={next.to as any}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            params={next.params as any}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            search={next.search as any}
-            className={next.needsYou ? "mc-btn mc-btn--primary mc-btn--sm" : "mc-btn mc-btn--secondary mc-btn--sm"}
-            title={next.hint ?? undefined}
-          >
-            {next.label}
-          </Link>
-        )}
-      </div>
+      {/* Hover icons: their own reserved column, left of the action slot. */}
       <div className="mc-role-row__hover" data-role-card-actions="true">
-        {canDelete && restoreOrgId ? (
-          <DeleteRoleButton
-            orgId={restoreOrgId}
-            positionId={r.id}
-            title={r.title}
-            status={r.status}
-            submittedAt={r.submitted_at ?? null}
-            approvedAt={r.approved_at ?? null}
-            candidateCount={r.kpis.delivered}
-          />
-        ) : !archived ? (
+        {hover === "trash" ? (
+          <button
+            type="button"
+            className="mc-icon-btn mc-icon-btn--danger"
+            aria-label={`Delete ${r.title}`}
+            title="Delete draft"
+            data-qa-action="role-delete-draft"
+            disabled={!hydrated}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDeleteOpen(true);
+            }}
+          >
+            <Trash2 className="h-5 w-5" aria-hidden="true" />
+          </button>
+        ) : hover === "pipeline" ? (
           <>
             <Link
               to="/client/candidates"
@@ -155,6 +156,102 @@ function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
           </>
         ) : null}
       </div>
+      {/* The fixed action slot: primary action + "…". Nothing else ever
+          renders inside it. */}
+      <div className="mc-role-row__slot" data-role-row-slot="true">
+        {next.kind === "restore" ? (
+          restoreOrgId ? (
+            <RestoreRoleButton orgId={restoreOrgId} positionId={r.id} title={r.title} />
+          ) : (
+            <span className="text-xs" style={{ color: "var(--mc-muted)" }}>
+              Archived
+            </span>
+          )
+        ) : (
+          <Link
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            to={next.to as any}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            params={next.params as any}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            search={next.search as any}
+            className={next.needsYou ? "mc-btn mc-btn--primary mc-btn--sm" : "mc-btn mc-btn--secondary mc-btn--sm"}
+            title={next.hint ?? undefined}
+          >
+            {next.label}
+          </Link>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="mc-icon-btn"
+              aria-label={`More for ${r.title}`}
+              data-role-row-more="true"
+              disabled={!hydrated}
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-[200px]">
+            <DropdownMenuItem asChild>
+              <Link to="/client/positions/$id" params={{ id: r.id }}>
+                Open role
+              </Link>
+            </DropdownMenuItem>
+            {!archived && !isDraft ? (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link to="/client/candidates" search={{ position: r.id } as never}>
+                    Candidates
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/client/candidates" search={{ position: r.id, view: "board" } as never}>
+                    Board
+                  </Link>
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            {isDraft && restoreOrgId ? (
+              <DropdownMenuItem asChild>
+                <Link to="/client/positions/$id/edit" params={{ id: r.id }}>
+                  Finish role
+                </Link>
+              </DropdownMenuItem>
+            ) : null}
+            {deletable ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  data-qa-action="role-delete"
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  {isDraft ? "Delete draft" : "Delete permanently"}
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {deletable && restoreOrgId ? (
+        <DeleteRoleButton
+          trigger="none"
+          copy={isDraft ? "draft" : "archived"}
+          confirmOpen={deleteOpen}
+          onConfirmOpenChange={setDeleteOpen}
+          onCollapse={() => setCollapsing(true)}
+          collapseMs={ROW_COLLAPSE_MS}
+          orgId={restoreOrgId}
+          positionId={r.id}
+          title={r.title}
+          status={r.status}
+          submittedAt={r.submitted_at ?? null}
+          approvedAt={r.approved_at ?? null}
+          candidateCount={r.kpis.delivered}
+        />
+      ) : null}
     </li>
   );
 }

@@ -57,8 +57,27 @@ export function writeWarm<T>(key: string, userId: string | null | undefined, dat
   }
 }
 
+type ClearListener = (keepUserId: string | null) => void;
+const clearListeners = new Set<ClearListener>();
+
+/**
+ * Told whenever clearWarm runs (sign-out, or another user's session found),
+ * so other remembered data (warm-queries.ts) is dropped by the same rule.
+ */
+export function onWarmCleared(fn: ClearListener): () => void {
+  clearListeners.add(fn);
+  return () => clearListeners.delete(fn);
+}
+
 /** Remove every entry, or every entry not belonging to `keepUserId`. */
 export function clearWarm(keepUserId?: string | null): number {
+  for (const fn of clearListeners) {
+    try {
+      fn(keepUserId ?? null);
+    } catch {
+      /* a listener's failure never stops the clear */
+    }
+  }
   const s = storage();
   if (!s) return 0;
   let removed = 0;

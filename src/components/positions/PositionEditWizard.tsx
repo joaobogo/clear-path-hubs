@@ -36,7 +36,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import {
   savePositionEdit,
   type PositionEditInitial,
@@ -72,7 +72,7 @@ import {
   findProtectedCriteriaInFields,
   type CriteriaFieldFinding,
 } from "@/lib/scoring/protected-attributes";
-import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDateTime } from "@/lib/format/datetime";
+import { formatOnThisDevice } from "@/lib/positions/device-time";
 import { useDetailCrumb } from "@/lib/workspace/crumb-label";
 import type { QualityInput } from "@/lib/requisition-schema";
 import {
@@ -124,6 +124,19 @@ import { gapFocusField, screeningMustHaveField, screeningWhyField } from "@/lib/
 import { answerTypeChoices, choicesIssue, cleanChoices, unmappedQuestionsLine } from "@/lib/positions/screening-editor";
 import { DayMonthYearInput } from "@/components/positions/day-month-year-input";
 import { EditorStatusBadge } from "@/components/client/mission/editor-status-badge";
+import { EditorDeployBar } from "@/components/client/mission/editor-deploy-bar";
+import { MustHaveCombobox } from "@/components/positions/must-have-combobox";
+import { assessJobQuality } from "@/lib/requisition-schema";
+import {
+  BUNDLED_NOTICE_FIELD,
+  PROTECTED_NOTICE_FIELD,
+  deployBarLine,
+  saveBlockers,
+  screeningChoicesField,
+  validateRole,
+  type DeployItem,
+} from "@/lib/positions/deploy-readiness";
+import { fixField } from "@/lib/positions/fix-scroll";
 
 /**
  * The intake's own sections, in its own order and words: the edit screen is
@@ -482,10 +495,14 @@ export function PositionEditWizard({
   // "Change" on a value that opens the full form: go to its step, then scroll
   // to and focus that exact control (before, the step changed far below and
   // nothing visible happened).
-  const [focusRequest, setFocusRequest] = useState<{ field: string; n: number } | null>(null);
-  const openInForm = (n: number, field: string) => {
-    setStep(n);
-    setFocusRequest((cur) => ({ field, n: (cur?.n ?? 0) + 1 }));
+  const [focusRequest, setFocusRequest] = useState<{ field: string; n: number; fix?: boolean } | null>(
+    null,
+  );
+  // fix: the checklist's or the footer bar's "Fix" (QA round 3, spec 3):
+  // the field is scrolled to 96px from the top and ringed for a second.
+  const openInForm = (n: number | undefined, field: string, fix = false) => {
+    if (n) setStep(n);
+    setFocusRequest((cur) => ({ field, n: (cur?.n ?? 0) + 1, fix }));
   };
   // The cursor goes into the field without a page jump: it is focused with
   // preventScroll, and the page only moves (by the least amount) when the
@@ -506,9 +523,11 @@ export function PositionEditWizard({
         if (tries++ < 10) t = window.setTimeout(attempt, 50);
         return;
       }
-      revealField(target);
+      if (focusRequest.fix) fixField(target);
+      else revealField(target);
     };
-    t = window.setTimeout(attempt, 60);
+    // A Fix may open a folded section first: measure once it has opened.
+    t = window.setTimeout(attempt, focusRequest.fix ? 200 : 60);
     return () => window.clearTimeout(t);
   }, [focusRequest]);
   // Folded sections a "Fix" or "Change" opens: the screening questions.
@@ -645,7 +664,9 @@ export function PositionEditWizard({
         void Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
         return;
       }
-      toast.success(
+      // Saved on the way to Deploy: the submit says it in one toast (round 3,
+      // spec 2: two stacked toasts on Launch → one).
+      if (!savingForSubmitRef.current) toast.success(
         (res?.analysis === "queued" ? "Role saved. Analysing your changes now." : "Role saved") +
           (queued > 0
             ? ` ${queued} candidate${queued === 1 ? "" : "s"} will be rescored against the new criteria.`
@@ -739,12 +760,69 @@ export function PositionEditWizard({
     }),
     [state],
   );
-  // Reported by the checklist so "Submit for review" is gated on exactly the
-  // items it marks "Required to submit" — never on ranking suggestions.
-  const [blockingGaps, setBlockingGaps] = useState<{ label: string; step?: number }[]>([]);
+  // ONE validate() (QA round 3, spec 3): the checklist, the footer bar and
+  // Deploy's disabled state all read deployItems, so "Ready to deploy" shows
+  // only when Deploy will pass. The checklist's own blockers come from the
+  // same assessment the panel runs; they only read the form.
+  const deployItems: DeployItem[] = useMemo(() => {
+    const qualityBlocking = assessJobQuality({
+      locations: [],
+      travel_expectation: "",
+      primary_timezone: "",
+      timezone_overlap_hours: null,
+      owner_user_id: null,
+      reference_code: "",
+      compensation_collected: false,
+      ...qualityDraft,
+      status: String(initial.status),
+    } as QualityInput).blocking;
+    return validateRole({
+      qualityBlocking,
+      formErrors: allErrors(state),
+      questions: state.screening_questions,
+      protectedCount: protectedFindings.length,
+      bundledCount: blockingBundled.length,
+    });
+  }, [qualityDraft, state, protectedFindings, blockingBundled, initial.status]);
   const creating = mode === "create";
+  // What a blocked Save said, inline beside it (never a toast).
+  const [blockNote, setBlockNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (blockNote && saveBlockers(deployItems).length === 0) setBlockNote(null);
+  }, [blockNote, deployItems]);
+  /** "Fix": open the item's step and section, then scroll to and ring its field. */
+  const fixItem = (item: DeployItem) => {
+    setErrors(allErrors(state));
+    const field = item.field ?? gapFocusField(item.id, state.screening_questions);
+    if (field) openInForm(item.step, field, quickEdit);
+    else if (item.step) setStep(item.step);
+  };
+  const saveRole = () => {
+    const blockers = saveBlockers(deployItems);
+    if (blockers.length > 0) {
+      setBlockNote(
+        blockers.length === 1
+          ? `Fix this before saving: ${blockers[0]!.label}.`
+          : `Fix ${blockers.length} things before saving. The first is open.`,
+      );
+      fixItem(blockers[0]!);
+      return;
+    }
+    setBlockNote(null);
+    stepSaveMutation.mutate();
+  };
+  const deployRole = () => {
+    setAsked(true);
+    if (deployItems.length > 0) {
+      fixItem(deployItems[0]!);
+      return;
+    }
+    submitMutation.mutate();
+  };
   const canSubmit =
     audience === "client" && ["draft", "needs_clarification"].includes(String(initial.status));
+  // The bar counts what stops Deploy; on a role past Deploy, what stops Save.
+  const barItems = canSubmit ? deployItems : saveBlockers(deployItems);
 
   const lifecycleFn = useServerFn(setPositionLifecycle);
   // What Deploy is doing right now, so the button never sits on a bare
@@ -770,7 +848,7 @@ export function PositionEditWizard({
     },
     onSuccess: async () => {
       trackRoleDeployed({ positionId: state.id, source: audience });
-      toast.success("Role submitted for review. We'll come back with questions or a shortlist.");
+      toast.success("Role submitted for review.");
       // Saved and submitted: nothing is unsaved, so leaving must not ask.
       leavingSavedRef.current = true;
       // ...and nothing is left to offer back as an unsaved draft.
@@ -800,17 +878,46 @@ export function PositionEditWizard({
       // look for cards, fields and buttons, scoped in mission-control.css.
       data-mc-surface={radarGuide ? "wizard" : undefined}
     >
-      {/* Phone: the title takes the full width (and wraps) with the actions on
-          their own row under it; the buttons used to squeeze it to "O…". */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+      {/* The actions sit at the right of the eyebrow row, so Cancel and "…"
+          keep one place whatever the title's length (QA round 3, spec 3:
+          they moved from beside to under the H1 with a long title). The
+          title below takes the full width and wraps on a phone. */}
+      <header className="space-y-1" data-testid="role-editor-header">
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-xs uppercase tracking-wide text-muted-foreground">
             {audience === "admin"
               ? "Admin · Edit role"
               : creating
                 ? "New role"
                 : "Edit role"}
           </p>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-testid="role-editor-actions">
+            <Button variant="ghost" onClick={() => navigate({ to: returnTo })}>
+              Cancel
+            </Button>
+            {audience === "client" && (
+              <RoleEditorLifecycleActions
+                orgId={initial.organization_id}
+                positionId={initial.id}
+                title={state.title || initial.title}
+                status={String(initial.status)}
+                submittedAt={initial.submitted_at ?? null}
+                approvedAt={initial.approved_at ?? null}
+                disabled={saveInFlight}
+                // An archive or delete leaves the editor on purpose: it must not
+                // ask "Leave without saving?" on the way out (QA). Unsaved edits
+                // stay in this browser's copy and are offered back.
+                onLeaving={() => {
+                  leavingSavedRef.current = true;
+                }}
+                // Client experience switch: Archive and Delete sit in a "…"
+                // menu, not ahead of everything else (test report 18 Dec).
+                menu={quickEdit}
+              />
+            )}
+          </div>
+        </div>
+        <div className="min-w-0">
           <h1
             className={
               radarGuide
@@ -835,32 +942,6 @@ export function PositionEditWizard({
                 : initial.status}
             </p>
           )}
-
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={() => navigate({ to: returnTo })}>
-            Cancel
-          </Button>
-          {audience === "client" && (
-            <RoleEditorLifecycleActions
-              orgId={initial.organization_id}
-              positionId={initial.id}
-              title={state.title || initial.title}
-              status={String(initial.status)}
-              submittedAt={initial.submitted_at ?? null}
-              approvedAt={initial.approved_at ?? null}
-              disabled={saveInFlight}
-              // An archive or delete leaves the editor on purpose: it must not
-              // ask "Leave without saving?" on the way out (QA). Unsaved edits
-              // stay in this browser's copy and are offered back.
-              onLeaving={() => {
-                leavingSavedRef.current = true;
-              }}
-              // Client experience switch: Archive and Delete sit in a "…"
-              // menu, not ahead of everything else (test report 18 Dec).
-              menu={quickEdit}
-            />
-          )}
         </div>
       </header>
 
@@ -868,7 +949,7 @@ export function PositionEditWizard({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/50 p-3">
           <p className="text-sm">
             An unsaved draft of this job was found
-            {savedAt ? ` from ${formatDateTime(savedAt)}` : ""}.
+            {savedAt ? ` from ${formatOnThisDevice(savedAt)}` : ""}.
           </p>
           <div className="flex gap-2">
             <Button
@@ -1103,7 +1184,7 @@ export function PositionEditWizard({
                     placeholder="e.g. Our internal tooling"
                     dataField="trainable_skills"
                   />
-                  <AdvancedSection label="More about the ideal candidate">
+                  <AdvancedSection label="More about the ideal candidate" flat={quickEdit}>
                   <ChipInput
                     label={fieldLabel("certifications_list")}
                     values={state.certifications_list}
@@ -1148,7 +1229,7 @@ export function PositionEditWizard({
                       placeholder="Own X. Lead Y. Deliver Z."
                     />
                   </Field>
-                  <AdvancedSection label="Sourcing rules">
+                  <AdvancedSection label="Sourcing rules" flat={quickEdit}>
                   <Field
                     label={fieldLabel("additional_requirements")}
                     hint="Anything else the candidate must have."
@@ -1231,11 +1312,12 @@ export function PositionEditWizard({
 
                   </AdvancedSection>
 
-                  <AdvancedSection label="Screening questions" openSignal={screeningOpenSignal}>
-                  <SectionHeader
-                    title="Screening Questions"
-                    subtitle={`Ask only what changes the outcome: up to ${SCREENING_MAX_QUESTIONS} questions, max ${SCREENING_MAX_REQUIRED} mandatory. Each one must map to a must-have and carry a one-line reason the candidate reads.`}
-                  />
+                  <AdvancedSection label="Screening questions" openSignal={screeningOpenSignal} flat={quickEdit}>
+                  {/* One heading: the section's own (QA round 3: "Screening
+                      questions" then "Screening Questions" again). */}
+                  <p className="text-xs text-muted-foreground">
+                    {`Ask only what changes the outcome: up to ${SCREENING_MAX_QUESTIONS} questions, max ${SCREENING_MAX_REQUIRED} mandatory. Each one must map to a must-have and carry a one-line reason the candidate reads.`}
+                  </p>
                   {(() => {
                     const qs = state.screening_questions;
                     const requiredCount = countRequired(qs);
@@ -1325,13 +1407,19 @@ export function PositionEditWizard({
                           <p className="text-xs text-destructive">{qTopicError}</p>
                         )}
                         {qs.length > 0 && (
-                          <ul className="mt-1 space-y-2">
+                          // Radar look: question rows split by dividers, not a
+                          // third card inside the section inside the page card.
+                          <ul className={quickEdit ? "mt-1 divide-y border-y" : "mt-1 space-y-2"}>
                             {qs.map((q, i) => {
                               const lockRequired = !q.required && requiredCount >= SCREENING_MAX_REQUIRED;
                               return (
                                 <li
                                   key={q.id ?? `new-${i}`}
-                                  className="space-y-2 rounded-md border p-3 text-sm"
+                                  className={
+                                    quickEdit
+                                      ? "space-y-3 py-4 text-sm"
+                                      : "space-y-2 rounded-md border p-3 text-sm"
+                                  }
                                 >
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <span className="flex-1 min-w-[12rem]">{q.question}</span>
@@ -1343,23 +1431,43 @@ export function PositionEditWizard({
                                       />
                                       <span>{q.required ? "Mandatory" : "Optional"}</span>
                                     </label>
-                                    <button
-                                      type="button"
-                                      className="text-xs text-muted-foreground underline"
-                                      aria-label={`Remove ${q.question}`}
-                                      onClick={() =>
-                                        set(
-                                          "screening_questions",
-                                          qs.filter((_, idx) => idx !== i),
-                                        )
-                                      }
-                                    >
-                                      Remove
-                                    </button>
+                                    {quickEdit ? (
+                                      <button
+                                        type="button"
+                                        className="-mr-1 -mt-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                        aria-label={`Remove question: ${q.question}`}
+                                        title="Remove question"
+                                        onClick={() =>
+                                          set(
+                                            "screening_questions",
+                                            qs.filter((_, idx) => idx !== i),
+                                          )
+                                        }
+                                      >
+                                        <Trash2 className="h-4 w-4" aria-hidden />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="text-xs text-muted-foreground underline"
+                                        aria-label={`Remove ${q.question}`}
+                                        onClick={() =>
+                                          set(
+                                            "screening_questions",
+                                            qs.filter((_, idx) => idx !== i),
+                                          )
+                                        }
+                                      >
+                                        Remove
+                                      </button>
+                                    )}
                                   </div>
-                                  <div className="grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
-                                    <label className="text-xs">
-                                      <span className="text-muted-foreground">Answer</span>
+                                  {/* Labels are one line and the fields sit on
+                                      one baseline (QA round 3: a wrapping label
+                                      pushed its field 16px down). */}
+                                  <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                                    <label className="min-w-0 text-xs">
+                                      <span className="block truncate text-muted-foreground">Answer</span>
                                       <Select
                                         value={q.answer_type}
                                         onValueChange={(v) =>
@@ -1392,33 +1500,29 @@ export function PositionEditWizard({
                                         values={q.options ?? []}
                                         onChange={(options) => setQ(i, { options })}
                                         issue={choicesIssue({ answer_type: q.answer_type, options: q.options ?? [] })}
+                                        dataField={screeningChoicesField(i)}
                                       />
                                     ) : (
                                       <span aria-hidden className="hidden sm:block" />
                                     )}
                                   </div>
-                                  <div className="grid gap-2 md:grid-cols-2">
-                                    <label className="text-xs">
-                                      <span className="text-muted-foreground">
+                                  <div className="grid items-end gap-3 md:grid-cols-2">
+                                    <div className="min-w-0 text-xs">
+                                      <span className="block truncate text-muted-foreground" id={`must-have-label-${i}`}>
                                         Must-have it tests
                                       </span>
-                                      <Input
+                                      <MustHaveCombobox
                                         className="mt-1"
-                                        data-field={screeningMustHaveField(i)}
-                                        list={`must-haves-${i}`}
+                                        dataField={screeningMustHaveField(i)}
+                                        ariaLabel={`Must-have tested by: ${q.question}`}
                                         value={q.must_have}
-                                        onChange={(e) => setQ(i, { must_have: e.target.value })}
-                                        placeholder="e.g. Postgres"
+                                        mustHaves={state.must_have_skills}
+                                        onChange={(v) => setQ(i, { must_have: v })}
                                       />
-                                      <datalist id={`must-haves-${i}`}>
-                                        {state.must_have_skills.map((m) => (
-                                          <option key={m} value={m} />
-                                        ))}
-                                      </datalist>
-                                    </label>
-                                    <label className="text-xs">
-                                      <span className="text-muted-foreground">
-                                        Why we ask (shown to candidates)
+                                    </div>
+                                    <label className="min-w-0 text-xs">
+                                      <span className="block truncate text-muted-foreground">
+                                        Why we ask (candidates see it)
                                       </span>
                                       <Input
                                         className="mt-1"
@@ -1775,11 +1879,16 @@ export function PositionEditWizard({
 
                   {/* Auto-rejection is opt-in: nobody is filtered out by a rule the
                       client did not deliberately open and choose. */}
-                  <Collapsible className="rounded-xl border bg-card/50">
+                  {/* Radar look: a disclosure row between dividers and a flat
+                      checkbox list, not a grid in a card in a card (QA round 3). */}
+                  <Collapsible className={quickEdit ? "border-y" : "rounded-xl border bg-card/50"}>
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className={
+                          "group flex w-full items-center justify-between gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+                          (quickEdit ? "px-0" : "px-4")
+                        }
                       >
                         <span className="text-sm font-medium">Add automatic disqualifiers</span>
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -1788,8 +1897,13 @@ export function PositionEditWizard({
                         </span>
                       </button>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="border-t px-4 pb-4 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-                      <p className="mb-3 mt-3 text-xs text-muted-foreground">
+                    <CollapsibleContent
+                      className={
+                        "data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down " +
+                        (quickEdit ? "pb-4" : "border-t px-4 pb-4")
+                      }
+                    >
+                      <p className={quickEdit ? "mb-3 text-xs text-muted-foreground" : "mb-3 mt-3 text-xs text-muted-foreground"}>
                         Anything you tick here rejects candidates automatically — that
                         decision, and its consequences, stay yours.
                       </p>
@@ -2004,7 +2118,7 @@ export function PositionEditWizard({
                       budgetPeriod={state.budget_period}
                     />
                   ) : (
-                    <AdvancedSection label="Several locations, travel and scoring priorities">
+                    <AdvancedSection label="Several locations, travel and scoring priorities" flat={quickEdit}>
                       <RequisitionEditor
                         positionId={state.id}
                         onDirtyChange={setReqDirty}
@@ -2025,18 +2139,22 @@ export function PositionEditWizard({
             </CardContent>
           </Card>
 
-          <ProtectedCriteriaNotice findings={protectedFindings} onApply={applyProtectedRewrite} />
-          <CompoundDealbreakerNotice
-            findings={bundledDealbreakers}
-            canApply={(f) => splitDealbreaker(f) !== null}
-            onApply={(f) => {
-              const next = splitDealbreaker(f);
-              if (next) set("screening_questions", next);
-            }}
-            onKeepOptional={(f) =>
-              set("screening_questions", keepAsOptionalQuestion(state.screening_questions, f))
-            }
-          />
+          <div data-field-anchor={PROTECTED_NOTICE_FIELD}>
+            <ProtectedCriteriaNotice findings={protectedFindings} onApply={applyProtectedRewrite} />
+          </div>
+          <div data-field-anchor={BUNDLED_NOTICE_FIELD}>
+            <CompoundDealbreakerNotice
+              findings={bundledDealbreakers}
+              canApply={(f) => splitDealbreaker(f) !== null}
+              onApply={(f) => {
+                const next = splitDealbreaker(f);
+                if (next) set("screening_questions", next);
+              }}
+              onKeepOptional={(f) =>
+                set("screening_questions", keepAsOptionalQuestion(state.screening_questions, f))
+              }
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
@@ -2049,30 +2167,34 @@ export function PositionEditWizard({
             </Button>
             {/* Save is offered on every step: the edit screen is the saved
                 intake, and a client fixing one answer should not have to walk
-                to the last step to keep it. */}
+                to the last step to keep it. With the Radar look, Save and
+                Deploy live in the footer bar below; Continue stays here. */}
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant={step < LAST_STEP || canSubmit ? "outline" : "default"}
-                onClick={() => stepSaveMutation.mutate()}
-                disabled={saveInFlight || !dirty}
-                data-testid="save-role"
-              >
-                {stepSaveMutation.isPending || saveMutation.isPending ? "Saving…" : "Save this role"}
-              </Button>
+              {!quickEdit && (
+                <Button
+                  type="button"
+                  variant={step < LAST_STEP || canSubmit ? "outline" : "default"}
+                  onClick={saveRole}
+                  disabled={saveInFlight || !dirty}
+                  data-testid="save-role"
+                >
+                  {stepSaveMutation.isPending || saveMutation.isPending ? "Saving…" : "Save this role"}
+                </Button>
+              )}
               {step < LAST_STEP ? (
-                <Button type="button" onClick={next}>
+                <Button type="button" variant={quickEdit ? "outline" : "default"} onClick={next}>
                   Continue
                 </Button>
               ) : (
+                !quickEdit &&
                 canSubmit && (
                   <Button
                     type="button"
-                    onClick={() => submitMutation.mutate()}
-                    disabled={saveInFlight || blockingGaps.length > 0}
+                    onClick={deployRole}
+                    disabled={saveInFlight || deployItems.length > 0}
                     title={
-                      blockingGaps.length > 0
-                        ? `Still required: ${blockingGaps.map((g) => g.label).join(", ")}`
+                      deployItems.length > 0
+                        ? `Still required: ${deployItems.map((g) => g.label).join(", ")}`
                         : undefined
                     }
                   >
@@ -2088,17 +2210,45 @@ export function PositionEditWizard({
               )}
             </div>
           </div>
+          {!quickEdit && blockNote ? (
+            <p className="text-sm text-destructive" role="alert" data-testid="save-blocked-note">
+              {blockNote}
+            </p>
+          ) : null}
           {briefHints.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="brief-incomplete-hint">
               {/* One readiness state with the checklist (QA 18 Dec, 1a). */}
-              {briefHintLine(briefHints, { blockingCount: blockingGaps.length })}
+              {briefHintLine(briefHints, { blockingCount: deployItems.length })}
             </p>
           )}
-          {step === LAST_STEP && canSubmit && blockingGaps.length > 0 && (
+          {!quickEdit && step === LAST_STEP && canSubmit && deployItems.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              Before you can submit, answer: {blockingGaps.map((g) => g.label).join(", ")}. Everything
+              Before you can submit, answer: {deployItems.map((g) => g.label).join(", ")}. Everything
               else on the checklist only improves ranking.
             </p>
+          )}
+          {quickEdit && (
+            // Spec 3: one bar, pinned to the bottom of this column, that says
+            // what still stands before Deploy and holds Save and Deploy.
+            <EditorDeployBar
+              line={blockNote ?? deployBarLine(barItems.length, { live: !canSubmit })}
+              blocked={barItems.length > 0}
+              onFixFirst={barItems[0] ? () => fixItem(barItems[0]!) : undefined}
+              save={{
+                label: stepSaveMutation.isPending || saveMutation.isPending ? "Saving…" : "Save",
+                onClick: saveRole,
+                disabled: saveInFlight || !dirty,
+              }}
+              deploy={
+                canSubmit
+                  ? {
+                      label: submitMutation.isPending ? DEPLOY_PROGRESS[deployStep] : DEPLOY_LABEL,
+                      onClick: deployRole,
+                      disabled: saveInFlight || deployItems.length > 0,
+                    }
+                  : undefined
+              }
+            />
           )}
         </div>
 
@@ -2109,25 +2259,16 @@ export function PositionEditWizard({
             // Client experience switch: a calm checklist whose "Fix" puts the
             // cursor in the field itself, instead of the tinted panel.
             variant={quickEdit ? "checklist" : "panel"}
-            onFixGap={
-              quickEdit
-                ? (g) => {
-                    const field = gapFocusField(g.id, state.screening_questions);
-                    if (field) openInForm(g.step ?? step, field);
-                    else if (g.step) setStep(g.step);
-                  }
-                : undefined
-            }
+            onFixGap={quickEdit ? (g) => fixItem(g as DeployItem) : undefined}
             draft={qualityDraft}
             quiet={creating && !asked}
-            onReadiness={({ blocking }) =>
-              setBlockingGaps(blocking.map((g) => ({ label: g.label, step: g.step })))
-            }
+            // The one validate(): the same list as the footer bar and Deploy.
+            items={deployItems}
           />
 
           <div className="rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">
-              {savedAt ? `Changes kept on this device · ${formatDateTime(savedAt)}` : statusLine}
+              {savedAt ? `Changes kept on this device · ${formatOnThisDevice(savedAt)}` : statusLine}
             </p>
             <p className="mt-1">
               {creating
@@ -2171,7 +2312,7 @@ function Field({
       {label && (
         <Label id={labelId} className="mb-1 block text-sm">
           {label}
-          {required && <span className="ml-0.5 text-destructive">*</span>}
+          {required && <span className="mc-required ml-0.5 text-destructive">*</span>}
         </Label>
       )}
       {labelled}
@@ -2202,22 +2343,35 @@ function AdvancedSection({
   label,
   children,
   openSignal = 0,
+  flat = false,
 }: {
   label: string;
   children: React.ReactNode;
   /** Opens the section each time it changes to a new non-zero value (a "Fix"). */
   openSignal?: number;
+  /**
+   * Radar look: a disclosure row between dividers, not a card inside the page
+   * card (QA round 3: no card-in-card).
+   */
+  flat?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (openSignal) setOpen(true);
   }, [openSignal]);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border bg-card/50">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className={flat ? "border-t" : "rounded-xl border bg-card/50"}
+    >
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={
+            "group flex w-full items-center justify-between gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+            (flat ? "px-0" : "px-4")
+          }
         >
           <span className="text-sm font-medium">{label}</span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -2226,7 +2380,12 @@ function AdvancedSection({
           </span>
         </button>
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-6 border-t px-4 pb-4 pt-4 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+      <CollapsibleContent
+        className={
+          "space-y-6 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down " +
+          (flat ? "pb-4 pt-1" : "border-t px-4 pb-4 pt-4")
+        }
+      >
         {children}
       </CollapsibleContent>
     </Collapsible>
@@ -2242,11 +2401,14 @@ function ChoiceList({
   values,
   onChange,
   issue,
+  dataField,
 }: {
   question: string;
   values: string[];
   onChange: (v: string[]) => void;
   issue: string | null;
+  /** The "Add a choice" box's data-field, for the checklist's Fix. */
+  dataField?: string;
 }) {
   const [typed, setTyped] = useState("");
   const add = () => {
@@ -2256,13 +2418,15 @@ function ChoiceList({
     setTyped("");
   };
   return (
-    <div className="text-xs">
-      <span className="text-muted-foreground">Choices</span>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+    <div className="min-w-0 text-xs">
+      <span className="block truncate text-muted-foreground">Choices</span>
+      {/* Wraps inside its column: the box grows to the free width and never
+          past the card (QA round 3: it overflowed by ~16px). */}
+      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
         {values.map((v, i) => (
           <span
             key={`${v}-${i}`}
-            className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pl-2.5 pr-1.5"
+            className="inline-flex max-w-full items-center gap-1 break-all rounded-full bg-secondary py-1 pl-2.5 pr-1.5"
           >
             {v}
             <button
@@ -2276,7 +2440,8 @@ function ChoiceList({
           </span>
         ))}
         <Input
-          className="h-8 w-40"
+          className="h-8 min-w-[7rem] max-w-full flex-1 basis-28"
+          data-field={dataField}
           aria-label={`Add a choice for ${question}`}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}

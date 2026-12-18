@@ -78,7 +78,9 @@ export function MissionLaunchPanel(props: {
   return (
     <section id="search-channels" className="scroll-mt-24 space-y-4" aria-labelledby="launch-headline">
       <div>
-        <p className="mc-eyebrow">ROLE SETUP · SEARCH CHANNELS</p>
+        {/* The channels card below has its own "Search channels" heading, so
+            the eyebrow does not say it again (review 18 Dec, round 3). */}
+        <p className="mc-eyebrow">{hasChannels ? "ROLE SETUP" : "ROLE SETUP · SEARCH CHANNELS"}</p>
         {props.underRadar ? (
           <h2 id="launch-headline" className="sr-only">
             Search channels

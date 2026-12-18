@@ -20,6 +20,7 @@ import { formatShortDayMonth, formatTime, formatWeekday, getWorkspaceTimezone } 
 import type { BlueprintSummary } from "@/lib/blueprint-summary";
 import { REVIEW_SENTENCE } from "@/config/cta";
 import { roleWorkArrangementLabel } from "@/lib/client/role-work-arrangement";
+import { extraPlanChannels } from "@/lib/client/launch-orbit";
 
 export const LAUNCH_STEPS = [
   "Role received",
@@ -53,15 +54,18 @@ export function launchStepShortLabel(label: string): string {
 export const LAUNCH_EYEBROW = "DEEP SEARCH RADAR · LAUNCHING YOUR SEARCH";
 export const LIVE_EYEBROW = "DEEP SEARCH RADAR · LIVE";
 /**
- * A role under review: the headline says it, so the eyebrow does not repeat
- * "under review" (QA 18 Dec round 2, item 13: four messages at the top).
+ * A role under review (QA 18 Dec round 3, spec 1, John's copy): the page
+ * says it was received, in one calm header. The headline says it, so the
+ * eyebrow does not repeat "under review".
  */
-export const REVIEW_EYEBROW = "DEEP SEARCH RADAR";
+export const REVIEW_EYEBROW = "DEEP SEARCH RADAR · RECEIVED";
 /**
  * The one headline of a submitted role, whatever the blueprint is doing: it is
- * waiting for our review, not running (QA 18 Dec round 2, item 13).
+ * waiting for our review, not running (round 2, item 13; round 3, spec 1).
  */
-export const UNDER_REVIEW_HEADLINE = "Role received. We review it within 1 business day.";
+export const UNDER_REVIEW_HEADLINE = "Well received.";
+/** The one line under it. */
+export const UNDER_REVIEW_SUB = "Your role is being reviewed — you'll hear from us as soon as it's done.";
 /** positions.status values that mean the role is waiting for TaaSFlow's review. */
 export const REVIEW_STATUSES: ReadonlySet<string> = new Set(["submitted", "under_review", "needs_clarification"]);
 export const LOG_MAX_VISIBLE = 11;
@@ -121,6 +125,8 @@ export type LaunchSequenceModel = {
   eyebrow: string;
   headline: string;
   roleLine: string;
+  /** One sentence under the headline (a role under review); null otherwise. */
+  sub: string | null;
   /**
    * When the agents start, for a role waiting for our review (REVIEW_SENTENCE).
    * Null when the headline already says it (UNDER_REVIEW_HEADLINE) or the role
@@ -161,6 +167,12 @@ export type LaunchSequenceInput = {
   companyName?: string | null;
   /** blueprint_status values this page saw land, with the time it saw each. */
   observed?: Partial<Record<string, string>>;
+  /**
+   * The channels the role's sourcing plan names (blueprint.sourcing_plan.
+   * channels). Each one not already a launch channel becomes a Planned node,
+   * so every channel in the plan orbits the orb (spec 1), never twice.
+   */
+  planChannels?: readonly string[];
 };
 
 const WORK_MODEL: Record<string, string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", on_site: "On-site" };
@@ -179,11 +191,6 @@ export function formatElapsed(fromIso: string | null | undefined, toIso: string 
 
 function stage(launch: LaunchSequenceInput["launch"], key: string): LaunchStage | undefined {
   return launch?.stages?.find((s) => s.key === key);
-}
-
-function listWords(items: string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 function toneFor(state: ChannelState): LogTone {
@@ -236,6 +243,18 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
     beam: c.state === "active" ? "green" : c.state === "preparing" ? "blue" : null,
     countLine: channelCountLine(c),
   }));
+  // Channels the plan names that have no record yet: Planned, no number.
+  for (const label of extraPlanChannels(channels.map((c) => c.label), input.planChannels ?? [])) {
+    nodes.push({
+      key: `plan:${label.toLowerCase()}`,
+      label,
+      state: "planned",
+      stateLabel: CHANNEL_STATE_LABEL.planned,
+      evidence: "In your sourcing plan.",
+      beam: null,
+      countLine: null,
+    });
+  }
   const anyMoving = nodes.some((n) => n.beam !== null);
 
   // ── Mission log ──────────────────────────────────────────────────────────
@@ -298,9 +317,17 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
       if (c.state === "planned") continue;
       raw.push({ key: `channel:${c.key}`, at: c.at, text: `${c.label}: ${c.evidence}`, tone: toneFor(c.state), step: 4, channelKey: c.key });
     }
-    const planned = channels.filter((c) => c.state === "planned").map((c) => c.label);
-    if (planned.length > 0) {
-      raw.push({ key: "planned", at: null, text: `${listWords(planned)} added to the plan`, tone: "grey", step: 4 });
+    // The chips already name every channel: the log counts them, so no
+    // channel name appears twice on the page (spec 1).
+    const planned = nodes.filter((n) => n.state === "planned").length;
+    if (planned > 0) {
+      raw.push({
+        key: "planned",
+        at: null,
+        text: `${planned} ${planned === 1 ? "channel" : "channels"} added to the plan`,
+        tone: "grey",
+        step: 4,
+      });
     }
     if (qualityDone) {
       raw.push({ key: "quality", at: qualityStage?.at ?? null, text: "Quality check passed.", tone: "green", step: 5 });
@@ -385,6 +412,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
     eyebrow: isLive || isClosed ? LIVE_EYEBROW : underReview ? REVIEW_EYEBROW : LAUNCH_EYEBROW,
     headline,
     roleLine,
+    sub: underReview && !failed ? UNDER_REVIEW_SUB : null,
     reviewNote: underReview && !failed && headline !== UNDER_REVIEW_HEADLINE ? REVIEW_SENTENCE : null,
     orb: failed ? "attention" : qualityDone ? "done" : "working",
     steps,

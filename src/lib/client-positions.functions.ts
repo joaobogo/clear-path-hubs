@@ -105,7 +105,12 @@ export const getClientPositions = createServerFn({ method: "GET" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
+    // Round 3 speed pass: the access check goes out with the reads below and
+    // is awaited with the roles read, instead of holding all of them up. The
+    // reads use the caller's own RLS client and nothing is returned before
+    // the check passes.
+    const accessCheck = assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
+    accessCheck.catch(() => undefined);
     // "Archived" keeps closed roles readable: filled, closed and archived.
     const ALL_STATUSES = [
       "draft",
@@ -131,15 +136,18 @@ export const getClientPositions = createServerFn({ method: "GET" })
     // the roles read is still in flight; Promise.all below still rethrows it.
     rowsPromise.catch(() => undefined);
     feedbackPromise.catch(() => undefined);
-    const { data: positions, error } = await context.supabase
-      .from("positions")
-      .select(
-        "id, title, status, location, work_model, employment_type, seniority, updated_at, created_at, published_at, approved_at, submitted_at",
-      )
-      .eq("organization_id", data.orgId)
-      .eq("is_test_record" as any, false)
-      .in("status", statusFilter as never)
-      .order("updated_at", { ascending: false });
+    const [, { data: positions, error }] = await Promise.all([
+      accessCheck,
+      context.supabase
+        .from("positions")
+        .select(
+          "id, title, status, location, work_model, employment_type, seniority, updated_at, created_at, published_at, approved_at, submitted_at",
+        )
+        .eq("organization_id", data.orgId)
+        .eq("is_test_record" as any, false)
+        .in("status", statusFilter as never)
+        .order("updated_at", { ascending: false }),
+    ]);
     if (error) throw new Error(error.message);
     // Legacy fixtures predate the flag; their titles still carry the QA marker.
     const visiblePositions = ((positions as AnyRow[]) ?? []).filter(
@@ -229,8 +237,11 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
     } catch {
       /* no response to annotate (e.g. called in a test) */
     }
-    await assertWorkspaceAccess(context.supabase, context.userId, data.orgId);
-    const { data: position, error } = await context.supabase
+    // Round 3 speed pass: the access check and the role read go out together
+    // (the read is RLS-scoped; nothing is returned unless the check passes).
+    const [, { data: position, error }] = await Promise.all([
+      assertWorkspaceAccess(context.supabase, context.userId, data.orgId),
+      context.supabase
       .from("positions")
       .select(
         `id, title, status, visibility, location, work_model, employment_type, seniority, department,
@@ -244,7 +255,8 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
 
       .eq("organization_id", data.orgId)
       .eq("id", data.positionId)
-      .maybeSingle();
+      .maybeSingle(),
+    ]);
     if (error) throw new Error(error.message);
     if (!position) return null;
     // Only the failure CODE crosses to the workspace. The full value can carry

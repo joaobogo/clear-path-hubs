@@ -43,6 +43,7 @@ import { missionLaunchModel } from "@/lib/client/mission-launch";
 import { blueprintSummary } from "@/lib/blueprint-summary";
 import { ConfirmBlueprintCard, awaitingBlueprintConfirm } from "@/components/client/mission/confirm-blueprint-card";
 import { ArchivedRoleCard, DraftRoleCard, LiveRoleRadarHeader } from "@/components/client/mission/role-radar-header";
+import { RoleMustHaves } from "@/components/client/mission/role-must-haves";
 import { ButtonLink } from "@/components/client/mission/buttons";
 import { SetupStepsDisclosure } from "@/components/client/mission/launch-panel";
 import { RadarLoading, RoleNotFoundCard } from "@/components/client/mission/radar-loading";
@@ -329,6 +330,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         clientStatus={data?.summary?.client_status}
         candidateCount={summary.delivered}
         hideRestore={archivedV2}
+        // One page header (round 3): the eyebrow above the H1, new look only.
+        eyebrow={experienceV2 ? <p className="mc-eyebrow mb-1">Deep Search Radar · Role</p> : undefined}
         // Nothing to share on a draft or a role under review with no
         // candidates yet (QA 18 Dec round 3): no "Share shortlist" at all.
         hideShare={
@@ -382,6 +385,10 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           }
         />
       ) : null}
+
+      {/* Live role, new look: what candidates are scored against, visible on
+          the overview instead of only inside the collapsed Details (round 3). */}
+      {liveRadar ? <RoleMustHaves position={position} /> : null}
 
       {experienceV2 && radarScanShown ? (
           <RadarScan

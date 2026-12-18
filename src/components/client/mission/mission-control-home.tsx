@@ -45,6 +45,7 @@ import { RadarBriefingCard } from "./radar-briefing-card";
 import { MissionRoleCard, MissionRoleCardSkeleton } from "./role-card";
 import { StatTile } from "./stat-tile";
 import { WaitingStrip, WaitingStripSkeleton } from "./waiting-strip";
+import { RadarPageHeaderView } from "./radar-page-header";
 import { buildInProps, useFirstBuild, useStagedReveal } from "./build-in";
 import {
   BUILD_EXTRA_WAIT_MS,
@@ -58,6 +59,7 @@ import {
 import {
   activityLookup,
   describeActivity,
+  oneReviewPerScreen,
   roleGridClass,
   waitingStripModel,
   type ActivityLookup,
@@ -198,6 +200,11 @@ export function MissionControlHome() {
   const searchLive = visibleRoles.length > 0 || (!selectedRole && (kpis?.active_positions ?? 0) > 0);
   const statusWord = briefingStatusWord(briefing.rule, searchLive);
   const showStrip = !showOnboarding && strip.count > 0;
+  // One review button (the strip's) and no sentence the briefing already says.
+  const shownCards = useMemo(
+    () => oneReviewPerScreen(cards, { stripShown: showStrip, briefingText: [briefing.headline, briefing.support] }),
+    [cards, showStrip, briefing.headline, briefing.support],
+  );
 
   // The latest five things that happened, newest first: the same events the
   // Overview's "Since your last visit / Recent activity" panel shows.
@@ -295,22 +302,26 @@ export function MissionControlHome() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" data-mission-home="true">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Overview</h1>
-        <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={o.refreshAll}
-          disabled={o.refreshingAll}
-          aria-label="Refresh overview"
-          className="mc-btn mc-btn--secondary"
-        >
-          <RefreshCw className={`h-4 w-4 ${o.refreshingAll ? "animate-spin" : ""}`} aria-hidden="true" />
-        </button>
-        {/* The hero carries the one main action (spec: one main button);
-            the header keeps only refresh. */}
-        </div>
-      </header>
+      {/* One page header (round 3): eyebrow + H1. The Radar line of this page
+          is the briefing card right below (its orb is the screen's one orb). */}
+      <RadarPageHeaderView
+        eyebrow="Overview"
+        title="Overview"
+        testId="overview-header"
+        actions={
+          // The hero carries the one main action (spec: one main button);
+          // the header keeps only refresh.
+          <button
+            type="button"
+            onClick={o.refreshAll}
+            disabled={o.refreshingAll}
+            aria-label="Refresh overview"
+            className="mc-btn mc-btn--secondary"
+          >
+            <RefreshCw className={`h-4 w-4 ${o.refreshingAll ? "animate-spin" : ""}`} aria-hidden="true" />
+          </button>
+        }
+      />
 
       {/* Existing banners first, unchanged in behaviour (spec section 5, 2). */}
       <DegradedPanelsBanner retrying={readiness.retrying} panels={readiness.signals} />
@@ -461,7 +472,7 @@ export function MissionControlHome() {
             </div>
           ) : (
             <ul className={roleGridClass(cards.length)} data-mc-role-count={cards.length}>
-              {cards.map((m, i) => (
+              {shownCards.map((m, i) => (
                 <li key={m.positionId} {...buildInProps(animate, i)}>
                   <MissionRoleCard model={m} />
                 </li>

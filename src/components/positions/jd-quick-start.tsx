@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, X } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { JD_INTERACTIVE_TIMEOUT_MS, requestJdParse } from "@/lib/jd-parse-client";
 import { JD_ACCEPT_ATTR } from "@/lib/express-intake-schema";
 import { prefillFromRead, withTypedBasics, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { jdShortMessage, jdTextState } from "@/lib/positions/jd-length";
 
 /**
  * The New role page's "paste it and we fill it" block: the role basics, the
@@ -53,8 +54,27 @@ export function useJdQuickStart() {
   const [workModel, setWorkModel] = useState("");
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "That's too short to read…" under the box, with "Continue without it"
+  // (QA round 3, A4). Shown when the page is asked to start with too little.
+  const [shortNotice, setShortNotice] = useState(false);
+  // The read in flight, so Cancel can stop it (QA round 3, A2).
+  const inFlight = useRef<AbortController | null>(null);
 
-  const hasDescription = text.trim().length >= 40 || file !== null;
+  // Leaving the page stops the read too.
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  const textState = jdTextState(text, file !== null);
+  /** Enough to read: a file, or at least JD_MIN_WORDS words. */
+  const hasDescription = textState === "file" || textState === "enough";
+  const shortMessage = shortNotice ? jdShortMessage(textState) : null;
+
+  /** Stops the read in flight; the form is editable again, with no message. */
+  function cancel() {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    setReading(false);
+    setError(null);
+  }
 
   /**
    * Read the description. Resolves the prefill, or null with `error` set:
@@ -63,6 +83,10 @@ export function useJdQuickStart() {
    */
   async function read(title: string): Promise<JdReadResult | null> {
     setError(null);
+    setShortNotice(false);
+    inFlight.current?.abort();
+    const ctl = new AbortController();
+    inFlight.current = ctl;
     setReading(true);
     try {
       const typed: Partial<JdPrefill> = {
@@ -77,6 +101,7 @@ export function useJdQuickStart() {
           return null;
         }
         payload = { filename: file.name, mime: file.type, base64: await fileToBase64(file) };
+        if (ctl.signal.aborted) return null;
       }
       const outcome = await requestJdParse(
         {
@@ -84,8 +109,10 @@ export function useJdQuickStart() {
           jobDescriptionText: payload ? undefined : text.trim(),
           file: payload,
         },
-        { timeoutMs: JD_QUICK_START_TIMEOUT_MS },
+        { timeoutMs: JD_QUICK_START_TIMEOUT_MS, signal: ctl.signal },
       );
+      // Cancelled: back to the form as it was, no message.
+      if (outcome.kind === "aborted" || ctl.signal.aborted) return null;
       if (outcome.kind === "ok") {
         const source = outcome.data.text ?? text;
         return {
@@ -117,10 +144,14 @@ export function useJdQuickStart() {
       );
       return null;
     } catch {
+      if (ctl.signal.aborted) return null;
       setError("We couldn't read the description. Try again, or paste it as text.");
       return null;
     } finally {
-      setReading(false);
+      if (inFlight.current === ctl) {
+        inFlight.current = null;
+        setReading(false);
+      }
     }
   }
 
@@ -137,11 +168,24 @@ export function useJdQuickStart() {
     error,
     setError,
     hasDescription,
+    textState,
+    shortMessage,
+    setShortNotice,
     read,
+    cancel,
   };
 }
 
-export function JdQuickStartFields({ jd, disabled }: { jd: JdQuickStart; disabled?: boolean }) {
+export function JdQuickStartFields({
+  jd,
+  disabled,
+  onContinueWithout,
+}: {
+  jd: JdQuickStart;
+  disabled?: boolean;
+  /** "Continue without it": start the role from the title alone. */
+  onContinueWithout?: () => void;
+}) {
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-4">
@@ -202,12 +246,37 @@ export function JdQuickStartFields({ jd, disabled }: { jd: JdQuickStart; disable
             id="new-role-jd"
             rows={8}
             value={jd.text}
-            onChange={(e) => jd.setText(e.target.value)}
+            onChange={(e) => {
+              jd.setText(e.target.value);
+              jd.setShortNotice(false);
+            }}
             placeholder="Paste the full job description. We'll read the seniority, salary, must-haves and the rest, and fill the role for you."
             disabled={disabled}
             data-qa-action="client-new-role-jd"
+            aria-describedby={jd.shortMessage ? "new-role-jd-short" : undefined}
           />
         )}
+        {jd.shortMessage ? (
+          <div
+            id="new-role-jd-short"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+            role="status"
+            data-testid="jd-too-short"
+          >
+            <p className="min-w-0 flex-1 text-muted-foreground">{jd.shortMessage}</p>
+            {onContinueWithout ? (
+              <button
+                type="button"
+                onClick={onContinueWithout}
+                disabled={disabled}
+                className="shrink-0 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
+                data-qa-action="client-new-role-continue-without-jd"
+              >
+                Continue without it
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>Or</span>
           <button
@@ -228,6 +297,7 @@ export function JdQuickStartFields({ jd, disabled }: { jd: JdQuickStart; disable
               const f = e.target.files?.[0] ?? null;
               jd.setFile(f);
               jd.setError(null);
+              jd.setShortNotice(false);
               e.target.value = "";
             }}
           />

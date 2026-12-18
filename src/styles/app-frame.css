@@ -193,3 +193,10 @@
   .taas-radar__blip { opacity: 0.5; }
   .taas-frame__step { transform: none; transition: none; }
 }
+
+/* round 4 · rows: on a client page the frame names the static menu (spec 5);
+   only the counts shimmer. Same 36px rows and 15px labels as the sidebar. */
+.taas-frame__nav--labels { gap: 4px; padding: 8px; }
+.taas-frame__navitem { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px 0 40px; }
+.taas-frame__navlabel { font-size: 15px; font-weight: 500; color: #5b6b8c; white-space: nowrap; }
+.taas-frame__count { display: block; width: 24px; height: 16px; margin-left: auto; border-radius: 999px; }

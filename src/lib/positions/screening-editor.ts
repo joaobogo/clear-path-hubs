@@ -57,3 +57,20 @@ export function choicesIssue(q: { answer_type: string; options?: readonly unknow
     ? "Add at least two choices to each “Pick one” question."
     : null;
 }
+
+/**
+ * The must-haves a screening question can be linked to: the role's own list,
+ * de-duplicated, plus the question's current link when it is no longer on it
+ * (kept, never dropped on open). Pure.
+ */
+export function mustHaveChoices(mustHaves: readonly string[], current?: string | null): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...mustHaves, String(current ?? "")]) {
+    const t = String(raw ?? "").trim();
+    if (!t || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out;
+}

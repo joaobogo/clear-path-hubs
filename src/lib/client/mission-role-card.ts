@@ -80,7 +80,9 @@ export function roleCardModel(
           index: role.stage_index,
           count: role.stage_count,
           inactive: !!role.stage_inactive,
-          tone: atRisk ? "amber" : waiting > 0 ? "green" : "cyan",
+          // One status palette (round 3, item 14): progress is blue on every
+          // surface, Roles rows included; "waiting on you" lives in the pill.
+          tone: atRisk ? "amber" : "cyan",
         }
       : null;
 

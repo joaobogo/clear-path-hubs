@@ -29,8 +29,11 @@ export function VisibilityNote({
   variant?: "line" | "card";
 }) {
   const trigger = (
+    // data-visibility-trigger: with the new look, link colour and no
+    // underline (mission-control.css, round 3); unchanged with it off.
     <button
       type="button"
+      data-visibility-trigger
       className="whitespace-nowrap underline underline-offset-2 decoration-dotted hover:text-foreground transition-colors"
     >
       What you can see
