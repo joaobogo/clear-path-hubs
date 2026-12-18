@@ -1875,3 +1875,52 @@
   .tf-mc.mc-bell-panel .mc-bell-row__time,
   .tf-mc.mc-bell-panel .mc-bell-row__link { transition: none; }
 }
+
+/* round 3 · loader (agent loader): the Overview builds itself ───────────── */
+/* First build of a session only (first-build.ts): each piece fades and rises
+   8px into its final place, staggered by --mc-build-delay. Skeletons hold the
+   final sizes, so nothing below moves. Reduced motion: the block above turns
+   every animation off, so everything simply appears. */
+@keyframes tf-mc-build-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tf-mc-build-wait {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.tf-mc .mc-build-in {
+  animation: tf-mc-build-in 400ms var(--mc-ease) both;
+  animation-delay: var(--mc-build-delay, 0ms);
+}
+/* Two lines in one slot (build checklist ⇄ Radar line): a crossfade, no jump. */
+.tf-mc .mc-build-swap { display: grid; }
+.tf-mc .mc-build-swap > * {
+  grid-area: 1 / 1;
+  opacity: 1;
+  transition: opacity 400ms var(--mc-ease);
+}
+.tf-mc .mc-build-swap > [aria-hidden="true"] { opacity: 0; }
+.tf-mc .mc-build-checklist { white-space: nowrap; }
+.tf-mc .mc-build-tick[data-state="done"] .mc-build-tick__mark { color: var(--mc-green-ink); }
+.tf-mc .mc-build-tick[data-state="failed"] .mc-build-tick__mark { color: var(--mc-faint); }
+.tf-mc .mc-build-tick[data-state="loading"] .mc-build-tick__mark {
+  display: inline-block;
+  animation: tf-mc-build-wait 1.2s var(--mc-ease) infinite;
+}
+/* Skeleton text: a bar inside the real element, so the line box (and the
+   card) is exactly the size the words will take. */
+.tf-mc .mc-skel-text {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.72em;
+  vertical-align: middle;
+  border-radius: 8px;
+}
+/* A button's place: full width on a phone (as the real buttons are), one
+   button's width from sm up. */
+.tf-mc .mc-skel-btn { width: 100%; border: 0; box-shadow: none; }
+@media (min-width: 640px) {
+  .tf-mc .mc-briefing .mc-skel-btn { width: 11rem; }
+}
+.tf-mc .mc-skel-block { display: block; border-radius: var(--mc-r-control, 6px); }

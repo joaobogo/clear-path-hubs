@@ -130,7 +130,7 @@ describe("round 3 · Overview hero and role cards", () => {
   });
   it("the briefing card hides the live dot and can drop its primary", () => {
     const src = readFileSync("src/components/client/mission/radar-briefing-card.tsx", "utf8");
-    expect(src).toContain("{live ? <span aria-hidden=\"true\" className=\"mc-live-dot\" /> : null}");
+    expect(src).toContain("{live && !loading ? <span aria-hidden=\"true\" className=\"mc-live-dot\" /> : null}");
     expect(src).toContain("hidden md:contents");
     const home = readFileSync("src/components/client/mission/mission-control-home.tsx", "utf8");
     expect(home).toMatch(/<RadarBriefingCard[\s\S]{0,200}statusWord=\{statusWord\}/);

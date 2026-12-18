@@ -294,7 +294,7 @@ function ClientLayout() {
     // cold load reads frame → workspace with no grey blocks and no second
     // look in between.
     if (ctxIsFetching && data === undefined) {
-      return <AppFrameLoader />;
+      return <AppFrameLoader phase="workspace" />;
     }
 
     // M7: the staff / unlinked-account shell keeps the app header and navigation,
@@ -469,7 +469,7 @@ function ClientLayout() {
 function ExperienceLoadingSkeleton() {
   return (
     <div data-testid="client-experience-loading">
-      <AppFrameLoader />
+      <AppFrameLoader phase="look" />
     </div>
   );
 }

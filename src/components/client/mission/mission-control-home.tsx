@@ -14,7 +14,7 @@ import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { InfoRequestsPanel } from "@/components/client/info-requests";
 import { WeeklyUpdateCard } from "@/components/client/weekly-update-card";
@@ -42,9 +42,19 @@ import { PAYMENTS_ENABLED } from "@/config/commerce";
 import { formatDateTime } from "@/lib/format/datetime";
 import { ActivityFeed, type ActivityItem } from "./activity-feed";
 import { RadarBriefingCard } from "./radar-briefing-card";
-import { MissionRoleCard } from "./role-card";
+import { MissionRoleCard, MissionRoleCardSkeleton } from "./role-card";
 import { StatTile } from "./stat-tile";
-import { WaitingStrip } from "./waiting-strip";
+import { WaitingStrip, WaitingStripSkeleton } from "./waiting-strip";
+import { buildInProps, useFirstBuild, useStagedReveal } from "./build-in";
+import {
+  BUILD_EXTRA_WAIT_MS,
+  DEFAULT_OVERVIEW_SHAPE,
+  combineParts,
+  overviewShapeKey,
+  parseOverviewShape,
+  queryPart,
+  type ChecklistItem,
+} from "./first-build";
 import {
   activityLookup,
   describeActivity,
@@ -206,6 +216,83 @@ export function MissionControlHome() {
 
   const loadingFirst = overviewPanel.loading && !data;
 
+  // ── Round 3 · the Overview builds itself (John, 18 Dec) ──────────────────
+  // First load of a session: the page is already here at its final shape
+  // (skeletons sized like the real pieces), and the sections arrive in order,
+  // hero → waiting strip → roles → activity, each when its own data is in.
+  // Cached data or a second visit this session: everything shows at once.
+  const overviewIn = data !== undefined;
+  const { mode, markBuilt } = useFirstBuild(overviewIn);
+  const animate = mode === "animate";
+  // How the Overview looked last time on this device, so the skeleton
+  // reserves the right rows.
+  const shape = useMemo(() => {
+    if (!orgId) return DEFAULT_OVERVIEW_SHAPE;
+    try {
+      return parseOverviewShape(window.localStorage.getItem(overviewShapeKey(orgId)));
+    } catch {
+      return DEFAULT_OVERVIEW_SHAPE;
+    }
+  }, [orgId]);
+  // The checklist in the hero: each mark is the real state of the queries
+  // that part of the page needs (role cards: overview, role details, reply
+  // numbers; activity lines: overview plus candidate names).
+  const overviewPart = overviewPanel.isError && !data ? "failed" : queryPart(o.overviewQuery);
+  const candidatesPart = queryPart(o.candidatesQuery);
+  const spinePart = queryPart(spineQuery);
+  const checklist: ChecklistItem[] = [
+    { label: "Roles", state: combineParts(overviewPart, queryPart(o.incompleteQuery), spinePart) },
+    { label: "Candidates", state: candidatesPart },
+    { label: "Activity", state: combineParts(overviewPart, candidatesPart) },
+  ];
+  // A slow extra (names, reply numbers) never holds a section back for long.
+  const [extrasWaitOver, setExtrasWaitOver] = useState(false);
+  useEffect(() => {
+    if (!overviewIn || extrasWaitOver) return;
+    const id = setTimeout(() => setExtrasWaitOver(true), BUILD_EXTRA_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [overviewIn, extrasWaitOver]);
+  // Only the first build waits for them; otherwise sections show as before
+  // and fill in their extras in place.
+  const candidatesSettled = !animate || candidatesPart !== "loading" || extrasWaitOver;
+  const spineSettled = !animate || spinePart !== "loading" || extrasWaitOver;
+  const heroLoading =
+    loadingFirst ||
+    (!showOnboarding && !kpis && !overviewPanel.isError) ||
+    // "Let's start your first search" must not flash for a client whose
+    // role is waiting on details or payment: wait for that evidence, as
+    // today's Overview does (audit #4, M15).
+    (!o.submittedRoleEvidenceIn &&
+      visibleRoles.length === 0 &&
+      rolesInSetup.length === 0 &&
+      queue.length === 0 &&
+      !overviewPanel.isError);
+  const [heroShown, stripShown, rolesShown, activityShown] = useStagedReveal(
+    [
+      !heroLoading,
+      !heroLoading && !loadingFirst && (!showStrip || candidatesSettled),
+      !loadingFirst && spineSettled,
+      !loadingFirst && candidatesSettled,
+    ],
+    mode,
+  );
+  const allShown = heroShown && stripShown && rolesShown && activityShown;
+  const expectStrip = overviewIn ? showStrip : shape.strip;
+  const expectRoles = overviewIn ? Math.min(cards.length, 6) : shape.roles;
+  const expectActivity = Math.max(1, overviewIn ? feed.length : shape.activity);
+  useEffect(() => {
+    if (!allShown || !overviewIn || !orgId) return;
+    markBuilt();
+    try {
+      window.localStorage.setItem(
+        overviewShapeKey(orgId),
+        JSON.stringify({ strip: showStrip, roles: Math.min(cards.length, 6), activity: feed.length }),
+      );
+    } catch {
+      /* storage full or blocked: the default shape is fine */
+    }
+  }, [allShown, overviewIn, orgId, showStrip, cards.length, feed.length, markBuilt]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" data-mission-home="true">
       <header className="flex items-center justify-between gap-3">
@@ -298,29 +385,28 @@ export function MissionControlHome() {
         </div>
       )}
 
-      {/* Deep Search Radar briefing. Nothing is claimed before the data is in. */}
-      {loadingFirst ||
-      (!showOnboarding && !kpis && !overviewPanel.isError) ||
-      // "Let's start your first search" must not flash for a client whose
-      // role is waiting on details or payment: wait for that evidence, as
-      // today's Overview does (audit #4, M15).
-      (!o.submittedRoleEvidenceIn &&
-        visibleRoles.length === 0 &&
-        rolesInSetup.length === 0 &&
-        queue.length === 0 &&
-        !overviewPanel.isError) ? (
-        <div className="mc-card h-48 animate-pulse" aria-busy="true" aria-label="Loading your overview" />
-      ) : overviewPanel.isError && !data ? null : (
+      {/* Deep Search Radar briefing. Nothing is claimed before the data is in:
+          until then the card holds its shape and shows the build checklist. */}
+      {heroShown && overviewPanel.isError && !data ? null : (
         <RadarBriefingCard
           briefing={briefing}
           canCreateRoles={canSubmit}
           statusWord={statusWord}
           // The strip below carries the one "Review N" button.
           hidePrimary={showStrip && (briefing.rule === 1 || briefing.rule === 2)}
+          loading={!heroShown}
+          checklist={checklist}
+          animate={animate}
         />
       )}
 
-      {showStrip && !loadingFirst ? <WaitingStrip model={strip} positionId={selectedRole || null} /> : null}
+      {stripShown ? (
+        showStrip && !loadingFirst ? (
+          <WaitingStrip model={strip} positionId={selectedRole || null} animate={animate} />
+        ) : null
+      ) : expectStrip && !showOnboarding ? (
+        <WaitingStripSkeleton chips={overviewIn ? Math.max(1, strip.people.length || 3) : 3} />
+      ) : null}
 
       {/* Optional polish sits under the hero as one slim row, so the hero and
           the shortlist stay on the first screen (report 18 Dec). */}
@@ -349,14 +435,14 @@ export function MissionControlHome() {
       ) : null}
 
       {/* Your roles */}
-      {!showOnboarding && (loadingFirst || cards.length > 0) && (
+      {!showOnboarding && (rolesShown ? cards.length > 0 : expectRoles > 0) && (
         <section aria-labelledby="mission-roles-heading" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="mission-roles-heading" className="text-lg font-semibold">
               Your roles
             </h2>
             <span className="flex items-baseline gap-3 text-sm" style={{ color: "var(--mc-muted)" }}>
-              {!loadingFirst
+              {rolesShown
                 ? rolesSummary(liveCards.length, selectedRole ? null : (kpis?.active_positions ?? null), {
                     underReview: underReviewCount,
                     drafts: draftCount,
@@ -367,16 +453,16 @@ export function MissionControlHome() {
               </Link>
             </span>
           </div>
-          {loadingFirst ? (
-            <div className={roleGridClass(3)}>
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="mc-card h-56 animate-pulse" aria-hidden="true" />
+          {!rolesShown ? (
+            <div className={roleGridClass(expectRoles)} aria-busy="true" aria-label="Loading your roles">
+              {Array.from({ length: expectRoles }, (_, i) => (
+                <MissionRoleCardSkeleton key={i} />
               ))}
             </div>
           ) : (
             <ul className={roleGridClass(cards.length)} data-mc-role-count={cards.length}>
-              {cards.map((m) => (
-                <li key={m.positionId}>
+              {cards.map((m, i) => (
+                <li key={m.positionId} {...buildInProps(animate, i)}>
                   <MissionRoleCard model={m} />
                 </li>
               ))}
@@ -385,13 +471,19 @@ export function MissionControlHome() {
         </section>
       )}
 
-      {!showOnboarding && !loadingFirst && (
-        <ActivityFeed
-          items={feed}
-          dated={feedIsEarlier}
-          title={feedIsEarlier ? "Latest from Deep Search Radar" : "What Deep Search Radar is doing right now"}
-        />
-      )}
+      {!showOnboarding &&
+        (activityShown ? (
+          !loadingFirst && (
+            <ActivityFeed
+              items={feed}
+              dated={feedIsEarlier}
+              title={feedIsEarlier ? "Latest from Deep Search Radar" : "What Deep Search Radar is doing right now"}
+              animate={animate}
+            />
+          )
+        ) : (
+          <ActivityFeed items={[]} loadingRows={expectActivity} />
+        ))}
 
       {/* Everything else today's Overview offers, restyled, nothing removed. */}
       <Collapsible className="space-y-6">

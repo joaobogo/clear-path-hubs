@@ -1,7 +1,8 @@
 /* App-frame loader and the calm shimmer (QA 18 Dec round 3, items 12c / 3).
  *
  * The first paint of a signed-in page is the app's frame (sidebar, top bar,
- * a small orb and "Opening your workspace…"), never bare grey blocks. It is
+ * the wordmark over a radar warming up and one status line), never bare
+ * grey blocks. It is
  * painted before anyone knows whether the workspace's new look is on, so it
  * uses neutral colours both looks share. Plain classes, no scope: this is
  * what the server sends for the client-only subtree.
@@ -13,10 +14,6 @@
 @keyframes taas-shimmer {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
-}
-@keyframes taas-frame-breathe {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
-  50% { transform: scale(1.18); opacity: 0.2; }
 }
 
 .taas-shimmer {
@@ -84,27 +81,115 @@
   padding: 40px 16px 15vh;
   text-align: center;
 }
-/* A small orb in the shared primary blue, with a slow breathing halo. */
-.taas-frame__orb {
+/* The wordmark over a radar warming up (QA 18 Dec round 3, "loader"):
+ * three hairline rings, a soft conic sweep (one turn every 2.4s), a calm
+ * pulse off the outer ring and two faint returns lit as the beam passes.
+ * Transform and opacity only, so it stays on the compositor. */
+.taas-frame__body { gap: 20px; }
+.taas-frame__mark { display: block; height: 22px; width: auto; max-width: none; opacity: 0.92; }
+.taas-radar {
   position: relative;
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 120px;
+  height: 120px;
+  flex: none;
   border-radius: 999px;
-  background: radial-gradient(circle at 34% 30%, #f2f8ff 0%, #9fcbff 16%, #3f86f5 46%, #1d57cf 78%, #163f9e 100%);
-  box-shadow: 0 8px 24px rgba(20, 40, 90, 0.12);
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, rgba(255, 255, 255, 0.6) 55%, rgba(234, 241, 252, 0.7) 100%);
+  isolation: isolate;
 }
-.taas-frame__orb::after {
+.taas-radar__rings { position: absolute; inset: 0; overflow: visible; }
+.taas-radar__rings circle { fill: none; stroke: #d3dff2; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.taas-radar__rings circle:first-child { stroke: #c5d5ee; }
+.taas-radar__cross { stroke: #e2eaf7; stroke-width: 1; stroke-dasharray: 2 4; }
+.taas-radar__sweep {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: conic-gradient(from 0deg, rgba(47, 123, 255, 0) 0deg, rgba(47, 123, 255, 0) 250deg, rgba(47, 123, 255, 0.07) 300deg, rgba(47, 123, 255, 0.34) 358deg, rgba(47, 123, 255, 0) 360deg);
+  animation: taas-radar-turn 2.4s linear infinite;
+  will-change: transform;
+}
+/* The beam's leading edge: a hairline from the centre to the rim. */
+.taas-radar__sweep::after {
   content: "";
   position: absolute;
-  inset: -10px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(47, 123, 255, 0.28), rgba(47, 123, 255, 0) 70%);
-  animation: taas-frame-breathe 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  left: calc(50% - 0.5px);
+  top: 0;
+  width: 1px;
+  height: 50%;
+  background: linear-gradient(to top, rgba(47, 123, 255, 0.05), rgba(47, 123, 255, 0.7));
 }
-.taas-frame__line { margin: 0; font-size: 14px; font-weight: 500; color: #5b6b8c; }
+.taas-radar__pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(47, 123, 255, 0.35);
+  animation: taas-radar-pulse 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.taas-radar__blip {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 999px;
+  background: #2f7bff;
+  box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.14);
+  opacity: 0;
+  animation: taas-radar-blip 2.4s ease-out infinite;
+}
+.taas-radar__core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 999px;
+  background: #2f7bff;
+  box-shadow: 0 0 0 4px rgba(47, 123, 255, 0.12);
+}
+@keyframes taas-radar-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes taas-radar-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  70%, 100% { transform: scale(1.16); opacity: 0; }
+}
+@keyframes taas-radar-blip {
+  0% { opacity: 0.95; transform: scale(1); }
+  12% { opacity: 0.85; }
+  60%, 100% { opacity: 0; transform: scale(0.6); }
+}
+
+/* One status line; the steps sit in one grid cell and crossfade, so the
+ * line never moves or changes height. */
+.taas-frame__line {
+  display: grid;
+  margin: 0;
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: #5b6b8c;
+}
+.taas-frame__step {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.taas-frame__step[data-active="true"] { opacity: 1; transform: none; transition-delay: 120ms; }
 
 @media (prefers-reduced-motion: reduce) {
   .taas-shimmer,
-  .taas-frame__orb::after { animation: none; }
+  .taas-radar__sweep,
+  .taas-radar__pulse,
+  .taas-radar__blip { animation: none; }
+  /* Still rings, no sweep; the line still changes, without motion. */
+  .taas-radar__pulse,
+  .taas-radar__sweep { opacity: 0; }
+  .taas-radar__blip { opacity: 0.5; }
+  .taas-frame__step { transform: none; transition: none; }
 }

@@ -37,13 +37,14 @@ function withRouter(node: ReactNode) {
 }
 
 describe("first paint of a signed-in page (12c)", () => {
-  it("is the app frame with the orb and one line, not grey blocks", () => {
+  it("is the app frame with the radar and one line, not grey blocks", () => {
     const html = renderToStaticMarkup(<AppFrameLoader />);
     expect(html).toContain(APP_FRAME_LINE);
     expect(APP_FRAME_LINE).toBe("Opening your workspace…");
     expect(html).toContain("taas-frame__side");
     expect(html).toContain("taas-frame__top");
-    expect(html).toContain("taas-frame__orb");
+    expect(html).toContain("taas-radar__sweep");
+    expect(html).not.toContain("taas-frame__orb");
     expect(html).not.toMatch(/bg-muted|animate-pulse/);
     // Neutral: nothing that only one of the two looks defines.
     expect(html).not.toMatch(/tf-mc|--mc-/);
@@ -58,8 +59,8 @@ describe("first paint of a signed-in page (12c)", () => {
 
   it("the client layout's own loading states use the same frame", () => {
     const layout = src("src/routes/_authenticated/client.tsx");
-    expect(layout).toContain("return <AppFrameLoader />;");
-    expect(layout).toMatch(/function ExperienceLoadingSkeleton\(\)[\s\S]*?<AppFrameLoader \/>/);
+    expect(layout).toContain('return <AppFrameLoader phase="workspace" />;');
+    expect(layout).toMatch(/function ExperienceLoadingSkeleton\(\)[\s\S]*?<AppFrameLoader phase="look" \/>/);
     expect(layout).not.toContain("h-40 w-full animate-pulse rounded bg-muted");
   });
 
