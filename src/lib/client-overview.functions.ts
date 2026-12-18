@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 const QUEUE_DISPLAY_LIMIT = 10;
 import { POSITION_STATUSES_HIRING } from "@/lib/vocabulary";
 import { excludeTestRecords } from "@/lib/client/test-record-filter";
+import { ROLE_SETUP_STATUSES, toSetupRoles } from "@/lib/client/roles-in-setup";
 import { hiresYearToDate } from "@/lib/hires/confirmed";
 import { waitingCountsByRole, waitingOnYou } from "@/lib/client/waiting-on-you";
 import { CLIENT_RELEVANT_ACTIONS } from "@/lib/client-activity-actions";
@@ -133,6 +134,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       confirmedHires,
       latestMatchesRes,
       recentMessagesRes,
+      setupRolesRes,
     ] = await Promise.all([
       getInterviewsAwaitingFeedback(context.supabase, data.orgId),
       // 1. Unified open items and blocked roles.
@@ -233,6 +235,19 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         .eq("thread_id", data.orgId)
         .order("created_at", { ascending: false })
         .limit(3),
+      // Roles on the workspace that are not live yet: drafts and briefs sent
+      // for review. whats_next holds live roles only, so without these a
+      // client whose one role was under review read "Let's start your first
+      // search." (QA 18 Dec, finding 1). Counted nowhere: shown only.
+      excludeTestRecords(
+        context.supabase
+          .from("positions")
+          .select("id, title, status, updated_at")
+          .eq("organization_id", data.orgId)
+          .in("status", [...ROLE_SETUP_STATUSES]),
+      )
+        .order("updated_at", { ascending: false })
+        .limit(12),
     ]);
 
     // Second and last round: reads that need a result from the first one.
@@ -770,6 +785,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       blocked_summary,
       new_this_week,
       whats_next,
+      // A failed read leaves this empty: the Overview then behaves as before.
+      roles_in_setup: toSetupRoles(((setupRolesRes as AnyRow)?.data as AnyRow[] | null) ?? []),
       decision_queue,
       decision_queue_meta,
       next_milestones,

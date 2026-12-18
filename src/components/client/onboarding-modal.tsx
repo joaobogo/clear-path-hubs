@@ -3,7 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { dismissClientOnboarding } from "@/lib/client-context.functions";
-import { updateClientTimezone, updateClientNotificationPreferences } from "@/lib/client-settings.functions";
+import {
+  updateClientTimezone,
+  updateClientNotificationPreferences,
+} from "@/lib/client-settings.functions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,9 +54,7 @@ export function ClientOnboardingModal({
   const [step, setStep] = useState(0);
   const [tz, setTz] = useState<string>(
     initialTimezone ??
-      (typeof Intl !== "undefined"
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : "UTC"),
+      (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC"),
   );
   const [emailOptIn, setEmailOptIn] = useState(true);
 
@@ -126,9 +127,9 @@ export function ClientOnboardingModal({
       body: (
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>
-            You are inside the <strong>{orgName}</strong> workspace. Everything you see is
-            scoped to this organization. If you belong to more organizations, use the
-            switcher above the navigation to move between them.
+            You are inside the <strong>{orgName}</strong> workspace. Everything you see is scoped to
+            this organization. If you belong to more organizations, use the switcher above the
+            navigation to move between them.
           </p>
         </div>
       ),
@@ -179,12 +180,12 @@ export function ClientOnboardingModal({
           <li>TaaSFlow sources and vets candidates against your role brief.</li>
           <li>Only candidates cleared by our review appear in your workspace.</li>
           <li>
-            Each delivered candidate ships with a role-specific score, evidence, and a
-            CV — you never see raw resumes without context.
+            Each delivered candidate ships with a role-specific score, evidence, and a CV — you
+            never see raw resumes without context.
           </li>
           <li>
-            Move candidates through Shortlist → Interview → Offer → Hire. TaaSFlow sees
-            every action and follows up.
+            Move candidates through Shortlist → Interview → Offer → Hire. TaaSFlow sees every action
+            and follows up.
           </li>
         </ol>
       ),
@@ -193,9 +194,7 @@ export function ClientOnboardingModal({
       title: "Set your timezone",
       body: (
         <div className="space-y-3 text-sm">
-          <p className="text-muted-foreground">
-            We use this to show times in your local zone.
-          </p>
+          <p className="text-muted-foreground">We use this to show times in your local zone.</p>
           <input
             className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             value={tz}
@@ -239,8 +238,8 @@ export function ClientOnboardingModal({
                 <Link to="/client/conversations" className="underline">
                   Messages
                 </Link>{" "}
-                — your TaaSFlow team replies in the same workspace. You can reopen this
-                tour any time from{" "}
+                — your TaaSFlow team replies in the same workspace. You can change your timezone and
+                notifications any time in{" "}
                 <Link to="/client/account" search={{ tab: "workspace" }} className="underline">
                   Settings
                 </Link>
@@ -249,8 +248,8 @@ export function ClientOnboardingModal({
             </div>
           </div>
           <div className="flex items-center gap-2 text-sm text-success">
-            <CheckCircle2 className="h-4 w-4" /> Timezone, notifications, and workspace
-            preferences saved.
+            <CheckCircle2 className="h-4 w-4" /> Timezone, notifications, and workspace preferences
+            saved.
           </div>
         </div>
       ),
@@ -282,12 +281,7 @@ export function ClientOnboardingModal({
         <div className="py-2">{steps[step].body}</div>
         <Progress value={progress} className="h-1" />
         <DialogFooter className="mt-2 flex items-center justify-between gap-2 sm:justify-between">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={closeAndDismiss}
-            disabled={finish.isPending}
-          >
+          <Button variant="ghost" size="sm" onClick={closeAndDismiss} disabled={finish.isPending}>
             Skip tour
           </Button>
           <div className="flex items-center gap-2">
@@ -317,15 +311,7 @@ export function ClientOnboardingModal({
   );
 }
 
-function NavItem({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
+function NavItem({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
     <li className="rounded-lg border bg-card px-3 py-2">
       <div className="flex items-center gap-2 text-sm font-medium">

@@ -18,6 +18,7 @@ import type { ChannelState, LaunchChannel, LaunchStage, RoleLaunchState } from "
 import { CHANNEL_STATE_LABEL } from "@/lib/role-launch";
 import { formatShortDayMonth, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
 import type { BlueprintSummary } from "@/lib/blueprint-summary";
+import { REVIEW_SENTENCE } from "@/config/cta";
 
 export const LAUNCH_STEPS = [
   "Role received",
@@ -85,6 +86,13 @@ export type LaunchSequenceModel = {
   eyebrow: string;
   headline: string;
   roleLine: string;
+  /**
+   * When the agents start, for a role waiting for our review (REVIEW_SENTENCE).
+   * Null when the headline already says it (UNDER_REVIEW_HEADLINE) or the role
+   * is not under review. Before this, a submitted role read "Reading your job
+   * description…" and never said when the review happens (QA 18 Dec, finding 3).
+   */
+  reviewNote: string | null;
   orb: "working" | "attention" | "done";
   steps: Array<{ label: string; state: StepState }>;
   /** Every line, oldest first. The view shows the newest LOG_MAX_VISIBLE. */
@@ -332,6 +340,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
     eyebrow: isLive || isClosed ? LIVE_EYEBROW : underReview ? REVIEW_EYEBROW : LAUNCH_EYEBROW,
     headline,
     roleLine,
+    reviewNote: underReview && !failed && headline !== UNDER_REVIEW_HEADLINE ? REVIEW_SENTENCE : null,
     orb: failed ? "attention" : qualityDone ? "done" : "working",
     steps,
     log,

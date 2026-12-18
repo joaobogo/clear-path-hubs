@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { setClientRoleState } from "@/lib/client/role-lifecycle.functions";
+import { ARCHIVE_UNDO_TOAST_MS } from "@/lib/positions/role-archive";
 
 type State = "active" | "paused" | "archived";
 
@@ -78,6 +79,8 @@ export function RoleLifecycleMenu({
       }
       const previous = (result as { previousStatus?: string }).previousStatus;
       toast.success(COPY[v.state as Exclude<State, "active">].done, {
+        // Long enough to read and reach Undo (it used to vanish in ~4 s).
+        duration: ARCHIVE_UNDO_TOAST_MS,
         action:
           previous && previous !== v.state
             ? {

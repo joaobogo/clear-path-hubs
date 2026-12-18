@@ -8,6 +8,7 @@ import {
   REVIEW_EYEBROW,
   type LaunchSequenceInput,
 } from "../launch-sequence";
+import { REVIEW_SENTENCE } from "@/config/cta";
 import type { LaunchChannel, LaunchStage } from "@/lib/role-launch";
 
 const T0 = "2026-12-17T10:00:00.000Z";
@@ -225,3 +226,45 @@ describe("launch sequence: a submitted role is under review, not launching (F-30
   });
 });
 
+describe("launch sequence: a role under review says when the agents start (QA 18 Dec, finding 3)", () => {
+  it.each(["queued", "analyzing_jd", "researching_company", "drafting_blueprint"])(
+    "submitted, blueprint %s: the review sentence sits under the headline",
+    (bs) => {
+      const base = input(bs);
+      base.position.status = "submitted";
+      expect(launchSequenceModel(base).reviewNote).toBe(REVIEW_SENTENCE);
+    },
+  );
+
+  it("needs_clarification and under_review are under review too", () => {
+    for (const status of ["under_review", "needs_clarification"]) {
+      const base = input("analyzing_jd");
+      base.position.status = status;
+      expect(launchSequenceModel(base).reviewNote).toBe(REVIEW_SENTENCE);
+    }
+  });
+
+  it("not repeated when the headline already says it", () => {
+    const base = input("ready");
+    base.launch!.stages = stages({ brief: { state: "done", at: at(60) } });
+    base.position.status = "submitted";
+    const m = launchSequenceModel(base);
+    expect(m.headline).toMatch(/within 1 business day/);
+    expect(m.reviewNote).toBeNull();
+  });
+
+  it("no review sentence for a live, approved, draft or failed role", () => {
+    for (const status of ["approved", "active", "draft"]) {
+      const base = input("analyzing_jd");
+      base.position.status = status;
+      expect(launchSequenceModel(base).reviewNote).toBeNull();
+    }
+    const failed = input("failed");
+    failed.position.status = "submitted";
+    expect(launchSequenceModel(failed).reviewNote).toBeNull();
+    const live = input("ready");
+    live.position.status = "submitted";
+    live.launch!.stages = stages({ live: { state: "done", label: "Role live", at: at(100) } });
+    expect(launchSequenceModel(live).reviewNote).toBeNull();
+  });
+});

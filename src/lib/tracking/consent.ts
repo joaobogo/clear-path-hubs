@@ -36,6 +36,11 @@ export type ConsentDecision = {
 export const CONSENT_VERSION = 1;
 
 const STORAGE_KEY = "taasflow_consent_v1";
+/**
+ * Exported for the GA head snippet in ./pixels, which is a string of inline
+ * JavaScript and has to read the stored decision before gtag.js can load.
+ */
+export const CONSENT_STORAGE_KEY = STORAGE_KEY;
 const EVENT = "taasflow:consent-change";
 const POLICY_EVENT = "taasflow:tracking-policy";
 const POLICY_CACHE_KEY = "taasflow_tracking_policy_v1";
@@ -176,8 +181,6 @@ export function isTrackerAllowed(key: string, category: ConsentCategory): boolea
   return isAllowed(category);
 }
 
-
-
 /**
  * Regions where prior opt-in is legally required: EU/EEA, UK and Switzerland.
  * Detected from the browser time zone, which needs no network call and no IP
@@ -204,10 +207,8 @@ export function requiresPriorOptIn(): boolean {
   }
 }
 
-
 /** Back-compat alias used by the banner. */
 export const isOptInRegion = requiresPriorOptIn;
-
 
 export function readConsent(): ConsentDecision | null {
   if (typeof window === "undefined") return null;
@@ -280,6 +281,22 @@ export function isAllowed(category: ConsentCategory): boolean {
 }
 
 /**
+ * True when the visitor has explicitly turned analytics off ("Decline all", or
+ * a saved choice with analytics unticked).
+ *
+ * This is stricter than `isAllowed("analytics") === false`, which is also
+ * false for an undecided visitor in an opt-in region. For that visitor GA4
+ * runs in Consent Mode with storage denied (cookieless). An explicit decline
+ * is different: GA4 does not load at all, and if it is already resident its
+ * kill switch is set so neither our events nor its own automatic ones are
+ * sent. It overrides the admin's essential list too: "Decline all" means off.
+ */
+export function hasDeclinedAnalytics(): boolean {
+  const decision = readConsent();
+  return decision !== null && decision.analytics === false;
+}
+
+/**
  * Trackers treated as strictly necessary. Configured by platform staff at
  * /admin/tracking and stored in `public.tracking_policy`; nothing is essential
  * by default.
@@ -287,8 +304,6 @@ export function isAllowed(category: ConsentCategory): boolean {
 export function essentialTrackers(): string[] {
   return getTrackingPolicy().essentialTrackers;
 }
-
-
 
 export function onConsentChange(handler: (d: ConsentDecision | null) => void): () => void {
   const listener = (e: Event) => handler((e as CustomEvent<ConsentDecision | null>).detail);

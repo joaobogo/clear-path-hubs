@@ -26,6 +26,7 @@ import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { applyOverdueAndRiskSignals } from "@/lib/client-hiring-health";
 import type { QueueRow } from "@/lib/client-decision-queue";
 import { PAYMENTS_ENABLED } from "@/config/commerce";
+import { sentForReview, type SetupRole } from "@/lib/client/roles-in-setup";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -199,8 +200,24 @@ export function useOverviewData() {
   // a client who had already submitted a role and was waiting on payment. The
   // one banner that explains that wait lives in the other branch, so it was
   // hidden exactly when it was needed (audit #4, M15).
+  // Drafts and roles under review are not in whats_next (live roles only), so
+  // a client whose one role was sent for review was also greeted as a brand
+  // new workspace (QA 18 Dec, finding 1). A role sent to us counts as
+  // submitted here; a draft does not, so today's Overview keeps its welcome
+  // for a workspace that has only an unsent draft.
+  const allRolesInSetup: SetupRole[] = useMemo(
+    () => ((data as Any)?.roles_in_setup ?? []) as SetupRole[],
+    [data],
+  );
+  const rolesInSetup = useMemo(
+    () => (selectedRole ? allRolesInSetup.filter((r) => r.position_id === selectedRole) : allRolesInSetup),
+    [allRolesInSetup, selectedRole],
+  );
   const hasSubmittedRole =
-    pendingRoles.length > 0 || rolesNeedingDetails.length > 0 || visibleRoles.length > 0;
+    pendingRoles.length > 0 ||
+    rolesNeedingDetails.length > 0 ||
+    visibleRoles.length > 0 ||
+    sentForReview(allRolesInSetup).length > 0;
   // Both signals that disprove "brand new workspace" arrive from their own
   // queries, and an unsettled query looks exactly like an empty one. So the
   // fix above held once the data landed but not before it: a client with a
@@ -263,6 +280,8 @@ export function useOverviewData() {
     queue,
     lastSeen,
     sinceLastVisit,
+    allRolesInSetup,
+    rolesInSetup,
     hasSubmittedRole,
     submittedRoleEvidenceIn,
     showOnboarding,

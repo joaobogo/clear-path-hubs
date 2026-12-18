@@ -4,6 +4,7 @@ import { StatusPill } from "./status-pill";
 import { StageBar } from "./stage-bar";
 import { ButtonLink } from "./buttons";
 import { UnicornMarker } from "@/components/unicorn-marker";
+import type { ReactNode } from "react";
 import type { RoleCardModel } from "@/lib/client/mission-role-card";
 
 /**
@@ -11,7 +12,14 @@ import type { RoleCardModel } from "@/lib/client/mission-role-card";
  * which reads whats_next and (when loaded) getOutreachSpine. Nothing here
  * counts or decides anything.
  */
-export function MissionRoleCard({ model }: { model: RoleCardModel }) {
+export function MissionRoleCard({
+  model,
+  extraAction,
+}: {
+  model: RoleCardModel;
+  /** A second control under the main button (Restore on an archived role). */
+  extraAction?: ReactNode;
+}) {
   return (
     <Card
       emphasis={model.emphasis}
@@ -76,6 +84,7 @@ export function MissionRoleCard({ model }: { model: RoleCardModel }) {
         >
           {model.button.label}
         </ButtonLink>
+        {extraAction ? <div className="mt-2">{extraAction}</div> : null}
       </div>
     </Card>
   );

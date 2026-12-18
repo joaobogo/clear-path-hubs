@@ -20,6 +20,14 @@ describe("computeClientRoleStatus", () => {
     expect(label({ status: "filled", hires: 1 })).toBe("Closed");
   });
 
+  it("names an archived role Archived, like the tab it sits in", () => {
+    expect(computeClientRoleStatus({ status: "archived" })).toEqual({
+      key: "closed",
+      label: "Archived",
+    });
+    expect(label({ status: "closed" })).toBe("Closed");
+  });
+
   it("uses Active for every live-search pipeline milestone", () => {
     expect(label({ status: "active", offers: 1, interviewing: 4 })).toBe("Active");
     expect(label({ status: "active", interviewing: 1, shortlisted: 4 })).toBe("Active");

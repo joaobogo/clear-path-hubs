@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { PREFILL_LABELS, PREFILL_STEP, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { ROLE_VALUE_WORDS, salaryRangeLabel } from "@/lib/positions/role-value-labels";
 
 /**
  * "Here is what we read from your job description": every field the reader
@@ -24,23 +25,15 @@ const ORDER: (keyof JdPrefill)[] = [
   "description",
 ];
 
-const WORDS: Record<string, string> = {
-  full_time: "Full-time",
-  part_time: "Part-time",
-  contract: "Contract",
-  temporary: "Temporary",
-  internship: "Internship",
-  remote: "Remote",
-  hybrid: "Hybrid",
-  onsite: "On-site",
-};
-
 function show(key: keyof JdPrefill, values: Values): string {
   const v = values[key];
   if (key === "budget_min") {
-    const cur = String(values.currency ?? "");
     const per = String(values.budget_period ?? "year");
-    return `${cur} ${values.budget_min ?? ""}–${values.budget_max ?? ""} per ${per}`.trim();
+    // "EUR 65,000–80,000 per year", the same words as the role brief.
+    return (
+      salaryRangeLabel(values.currency, values.budget_min, values.budget_max, `per ${per}`) ||
+      `${String(values.currency ?? "")} ${values.budget_min ?? ""}–${values.budget_max ?? ""} per ${per}`.trim()
+    );
   }
   if (key === "description") {
     const chars = String(v ?? "").replace(/<[^>]*>/g, "").trim().length;
@@ -48,7 +41,7 @@ function show(key: keyof JdPrefill, values: Values): string {
   }
   if (Array.isArray(v)) return v.join(" · ");
   const s = String(v ?? "");
-  return WORDS[s] ?? s;
+  return ROLE_VALUE_WORDS[s] ?? s;
 }
 
 export function JdReadSummary({
@@ -56,16 +49,25 @@ export function JdReadSummary({
   values,
   onChange,
   onDismiss,
+  titleOffer = null,
+  onUseTitle,
 }: {
   filled: readonly (keyof JdPrefill)[];
   values: Values;
   onChange: (step: number) => void;
   onDismiss: () => void;
+  /**
+   * The title the description is for, when it clearly differs from the role's
+   * title (jdTitleMismatch). Offered with a button; never applied on its own.
+   */
+  titleOffer?: string | null;
+  onUseTitle?: (title: string) => void;
 }) {
   const set = new Set(filled);
   // Salary shows as one row; its parts never show on their own.
   const rows = ORDER.filter((k) => set.has(k));
-  if (rows.length === 0) return null;
+  const offer = titleOffer && onUseTitle ? titleOffer : null;
+  if (rows.length === 0 && !offer) return null;
   return (
     <section
       className="rounded-xl border border-primary/30 bg-primary/5 p-4"
@@ -78,10 +80,12 @@ export function JdReadSummary({
             <Sparkles className="h-4 w-4 text-primary" aria-hidden />
             Read from your job description
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            We filled {rows.length} {rows.length === 1 ? "part" : "parts"} of the role. Check them, change
-            anything that's off, then deploy.
-          </p>
+          {rows.length > 0 ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              We filled {rows.length} {rows.length === 1 ? "part" : "parts"} of the role. Check them, change
+              anything that's off, then deploy.
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
@@ -91,23 +95,43 @@ export function JdReadSummary({
           Hide
         </button>
       </div>
-      <dl className="mt-3 divide-y divide-border/60 text-sm">
-        {rows.map((k) => (
-          <div key={k} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
-            <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {k === "budget_min" ? "Salary" : PREFILL_LABELS[k]}
-            </dt>
-            <dd className="min-w-0 flex-1 break-words">{show(k, values)}</dd>
-            <button
-              type="button"
-              onClick={() => onChange(PREFILL_STEP[k])}
-              className="text-xs text-primary hover:underline"
-            >
-              Change
-            </button>
-          </div>
-        ))}
-      </dl>
+      {offer ? (
+        <div
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/30 bg-background px-3 py-2 text-sm"
+          role="status"
+          data-testid="jd-title-offer"
+        >
+          <p className="min-w-0 flex-1">
+            {`Your job description is for "${offer}". Use that as the role title?`}
+          </p>
+          <button
+            type="button"
+            onClick={() => onUseTitle?.(offer)}
+            className="rounded-md border border-primary/40 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+          >
+            Use this title
+          </button>
+        </div>
+      ) : null}
+      {rows.length > 0 ? (
+        <dl className="mt-3 divide-y divide-border/60 text-sm">
+          {rows.map((k) => (
+            <div key={k} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
+              <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {k === "budget_min" ? "Salary" : PREFILL_LABELS[k]}
+              </dt>
+              <dd className="min-w-0 flex-1 break-words">{show(k, values)}</dd>
+              <button
+                type="button"
+                onClick={() => onChange(PREFILL_STEP[k])}
+                className="text-xs text-primary hover:underline"
+              >
+                Change
+              </button>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </section>
   );
 }

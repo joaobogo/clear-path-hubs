@@ -11,7 +11,7 @@ import { looksTechnical } from "@/lib/error-taxonomy";
 
 export function lifecycleFailureMessage(
   error: unknown,
-  action: "archive" | "delete",
+  action: "archive" | "delete" | "restore",
   reference: string,
 ): string {
   const raw = error instanceof Error ? error.message.replace(/^Error:\s*/, "").trim() : "";

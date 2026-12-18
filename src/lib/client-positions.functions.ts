@@ -8,7 +8,7 @@ import { isQaFixtureTitle } from "@/lib/client/test-record-filter";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { assertNoQaContamination } from "@/lib/qa-guard";
+import { decideTestTitle, isQaSafeOrg, loadOrgQaFlags, qaGuardValues } from "@/lib/qa-guard";
 import { compoundDealbreakerSignOffMessage } from "@/lib/positions/compound-dealbreaker";
 import {
   publishedScore,
@@ -132,7 +132,7 @@ export const getClientPositions = createServerFn({ method: "GET" })
     const { data: positions, error } = await context.supabase
       .from("positions")
       .select(
-        "id, title, status, location, work_model, employment_type, seniority, updated_at, created_at, published_at, approved_at",
+        "id, title, status, location, work_model, employment_type, seniority, updated_at, created_at, published_at, approved_at, submitted_at",
       )
       .eq("organization_id", data.orgId)
       .eq("is_test_record" as any, false)
@@ -700,8 +700,26 @@ export const createWorkspacePosition = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await assertEditor(context.supabase, context.userId, data.orgId);
-    const qa = await assertNoQaContamination(context.supabase, data.orgId, [data.title]);
-    if (!qa.ok) throw new Error(qa.reason ?? "Invalid input");
+    // QA guard: a test-marked title ("TEST - …") is refused in a live
+    // workspace, except for a confirmed internal tester, whose role is created
+    // flagged is_test_record so the board, client lists and rollups skip it.
+    const flags = await loadOrgQaFlags(context.supabase, data.orgId);
+    if (!flags.ok) throw new Error(flags.reason);
+    const orgIsQaSafe = isQaSafeOrg(flags.org);
+    const guard = orgIsQaSafe ? { ok: true, reason: null } : qaGuardValues([data.title]);
+    let tester: { email: string | null; verified: boolean } | null = null;
+    if (!guard.ok) {
+      // Read from the auth record (email_confirmed_at), never the JWT: /start
+      // signs accounts in before they confirm their address.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      tester = {
+        email: authUser?.user?.email ?? null,
+        verified: Boolean(authUser?.user?.email_confirmed_at),
+      };
+    }
+    const decision = decideTestTitle({ orgIsQaSafe, guard, tester });
+    if (decision.action === "refuse") throw new Error(decision.reason);
     const trace_id = crypto.randomUUID();
     const { data: created, error } = await context.supabase
       .from("positions")
@@ -711,8 +729,9 @@ export const createWorkspacePosition = createServerFn({ method: "POST" })
         status: "draft",
         visibility: "private",
         created_by: context.userId,
+        ...(decision.isTestRecord ? { is_test_record: true } : {}),
       } as never)
-      .select("id, title, status")
+      .select("id, title, status, is_test_record")
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!created) throw new Error("Could not create the role");

@@ -141,7 +141,14 @@ export async function getPositionForEditHandler({ data, context }: {
     ]);
     const p = posRes.data as AnyRow;
     if (!p) throw new Error("position_not_found");
-    return positionToEditForm(p, (screeningRes.data ?? []) as AnyRow[]);
+    return {
+      ...positionToEditForm(p, (screeningRes.data ?? []) as AnyRow[]),
+      // Not form fields: the editor reads them to decide whether a copy of
+      // unsaved edits kept in the browser is older than the last save, and
+      // where "Restore" puts an archived role.
+      updated_at: (p.updated_at as string | null) ?? null,
+      submitted_at: (p.submitted_at as string | null) ?? null,
+    };
   }
 
 export const getPositionForEdit = createServerFn({ method: "GET" })

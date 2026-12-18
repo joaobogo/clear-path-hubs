@@ -25,7 +25,10 @@ export const GENERIC_EMAIL_DOMAINS = new Set([
 export function emailDomainOf(email: string): string | null {
   const at = email.trim().lastIndexOf("@");
   if (at === -1) return null;
-  const d = email.trim().slice(at + 1).toLowerCase();
+  const d = email
+    .trim()
+    .slice(at + 1)
+    .toLowerCase();
   return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) ? d : null;
 }
 
@@ -35,23 +38,46 @@ export function corporateDomainOf(email: string): string | null {
   return d && !GENERIC_EMAIL_DOMAINS.has(d) ? d : null;
 }
 
+/** A company name guessed from a work email, and whether to ask for a check. */
+export type CompanyGuess = {
+  /** Title-cased guess; "" for free mail or an unreadable address. */
+  name: string;
+  /**
+   * True when the guess is one long run of letters ("flowgroupventures" →
+   * "Flowgroupventures"): the words are probably joined, so the page
+   * highlights the field and asks the person to check it.
+   */
+  needsCheck: boolean;
+};
+
+/** Labels longer than this with no separator are probably joined words. */
+export const JOINED_LABEL_MIN_LENGTH = 13;
+
 /**
- * "jane@northwind-health.co.uk" → "Northwind Health". A suggestion only: the
- * page shows it in an editable field. Free mail gives "".
+ * "jane@northwind-health.co.uk" → "Northwind Health"; "jane@acme-corp.com" →
+ * "Acme Corp"; "jane@mail.acme.com" → "Acme" (subdomains are dropped). A
+ * suggestion only: the page shows it in an editable field.
  */
-export function companyFromEmail(email: string): string {
+export function companyGuessFromEmail(email: string): CompanyGuess {
   const d = corporateDomainOf(email);
-  if (!d) return "";
-  const parts = d.split(".");
+  if (!d) return { name: "", needsCheck: false };
+  const parts = d.split(".").filter(Boolean);
   // Drop the public suffix: one label, or two for e.g. co.uk / com.br.
   const two = parts.length >= 3 && parts[parts.length - 2].length <= 3;
   const core = parts.slice(0, parts.length - (two ? 2 : 1));
-  const name = (core[core.length - 1] ?? "").replace(/[-_]+/g, " ").trim();
-  return name
-    .split(/\s+/)
+  const label = core[core.length - 1] ?? "";
+  const name = label
+    .split(/[-_]+/)
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
+  const needsCheck = /^[a-z0-9]+$/.test(label) && label.length >= JOINED_LABEL_MIN_LENGTH;
+  return { name, needsCheck };
+}
+
+/** The guessed company name alone ("" for free mail). */
+export function companyFromEmail(email: string): string {
+  return companyGuessFromEmail(email).name;
 }
 
 /** Company website guessed from a corporate email; null for free mail. */
@@ -67,7 +93,10 @@ export function carriedRoleTitle(raw: unknown): string {
 }
 
 /** Where the role step lives, with the carried title. */
-export function newRolePath(title: string): { to: "/client/positions/new"; search: { title?: string } } {
+export function newRolePath(title: string): {
+  to: "/client/positions/new";
+  search: { title?: string };
+} {
   const t = carriedRoleTitle(title);
   return { to: "/client/positions/new", search: t ? { title: t } : {} };
 }
@@ -83,4 +112,5 @@ export function intakeGoesToStart(search: Record<string, unknown>): boolean {
 }
 
 export const START_TERMS_LINE = "I accept the Terms and Privacy policy.";
-export const START_REVIEW_LINE = "We review every new role within 1 business day, then the agents start.";
+export const START_REVIEW_LINE =
+  "We review every new role within 1 business day, then the agents start.";

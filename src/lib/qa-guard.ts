@@ -69,7 +69,10 @@ export async function loadOrgQaFlags(
   orgId: string,
 ): Promise<{ ok: false; reason: string } | { ok: true; org: QaSafeOrg }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const res: any = await db.from("organizations").select("id,is_demo,is_test_record,is_qa").eq("id", orgId);
+  const res: any = await db
+    .from("organizations")
+    .select("id,is_demo,is_test_record,is_qa")
+    .eq("id", orgId);
   if (res.error) return { ok: false, reason: res.error.message };
   const org = (res.data ?? [])[0] as QaSafeOrg | undefined;
   if (!org) return { ok: false, reason: "Organization not found" };
@@ -88,4 +91,47 @@ export async function assertNoQaContamination(
   if (!flags.ok) return { ok: false, reason: flags.reason };
   if (isQaSafeOrg(flags.org)) return { ok: true, reason: null };
   return qaGuardValues(fields);
+}
+
+/**
+ * Internal testers may create test-marked roles ("TEST - …") in a live
+ * workspace, flagged `is_test_record = true` instead of refused. The flag keeps
+ * the role off the public job board, the sitemap, the client roles list and
+ * staff rollups (each of those filters on it).
+ *
+ * Only a CONFIRMED address on the company domain counts: the email has to
+ * come from the auth record's `email_confirmed_at`, never from the JWT or
+ * `user_metadata`, because /start signs new accounts in before they confirm.
+ */
+export const INTERNAL_TESTER_EMAIL_DOMAIN = "flowgroupventures.com" as const;
+
+export function isInternalTester(identity: {
+  email: string | null | undefined;
+  verified: boolean;
+}): boolean {
+  if (!identity.verified) return false;
+  const email = (identity.email ?? "").trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  if (at <= 0) return false;
+  return email.slice(at + 1) === INTERNAL_TESTER_EMAIL_DOMAIN;
+}
+
+export type TestTitleDecision =
+  | { action: "create"; isTestRecord: false }
+  | { action: "create"; isTestRecord: true }
+  | { action: "refuse"; reason: string };
+
+/**
+ * What to do with a new role once the org flags and the title guard are known.
+ * `tester` is only consulted when the title trips the guard, so callers can
+ * pass a lazy reader and skip the auth lookup on every ordinary title.
+ */
+export function decideTestTitle(args: {
+  orgIsQaSafe: boolean;
+  guard: { ok: boolean; reason: string | null };
+  tester: { email: string | null | undefined; verified: boolean } | null;
+}): TestTitleDecision {
+  if (args.orgIsQaSafe || args.guard.ok) return { action: "create", isTestRecord: false };
+  if (args.tester && isInternalTester(args.tester)) return { action: "create", isTestRecord: true };
+  return { action: "refuse", reason: args.guard.reason ?? "Invalid input" };
 }

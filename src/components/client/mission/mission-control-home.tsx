@@ -36,7 +36,8 @@ import { useOverviewData } from "@/components/client/overview/use-overview-data"
 import { getOutreachSpine } from "@/lib/outreach.functions";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
 import { buildRadarBriefing } from "@/lib/client/radar-briefing";
-import { roleCardModel, rolesSummary } from "@/lib/client/mission-role-card";
+import { roleCardModel, rolesSummary, setupRoleCardModel } from "@/lib/client/mission-role-card";
+import { sentForReview } from "@/lib/client/roles-in-setup";
 import { PAYMENTS_ENABLED } from "@/config/commerce";
 import { formatDateTime } from "@/lib/format/datetime";
 import { ActivityFeed, type ActivityItem } from "./activity-feed";
@@ -77,7 +78,14 @@ export function MissionControlHome() {
     isError,
     refetch,
     bestByRole,
+    rolesInSetup,
+    allRolesInSetup,
   } = o;
+
+  // A workspace whose only roles are drafts or under review is not a new
+  // workspace: it gets its roles and its briefing, never the welcome
+  // (QA 18 Dec, finding 1). Today's Overview keeps o.showOnboarding.
+  const showOnboarding = o.showOnboarding && allRolesInSetup.length === 0;
 
   const spineFn = useServerFn(getOutreachSpine);
   const spineQuery = useQuery({
@@ -104,9 +112,15 @@ export function MissionControlHome() {
         rolesNeedingDetails: o.rolesNeedingDetails,
         pendingPaymentRoles: o.pendingRoles,
         paymentsEnabled: PAYMENTS_ENABLED,
-        workspaceHasRoles: !o.showOnboarding && (o.hasSubmittedRole || (kpis?.active_positions ?? 0) > 0 || (kpis?.delivered ?? 0) > 0),
+        workspaceHasRoles:
+          !showOnboarding &&
+          (o.hasSubmittedRole ||
+            allRolesInSetup.length > 0 ||
+            (kpis?.active_positions ?? 0) > 0 ||
+            (kpis?.delivered ?? 0) > 0),
+        rolesInSetup,
       }),
-    [visibleRoles, queue, kpis, selectedRole, data, o.rolesNeedingDetails, o.pendingRoles, o.showOnboarding, o.hasSubmittedRole],
+    [visibleRoles, queue, kpis, selectedRole, data, o.rolesNeedingDetails, o.pendingRoles, showOnboarding, o.hasSubmittedRole, allRolesInSetup, rolesInSetup],
   );
 
   // Same rule as the reveal page: delivered since the last visit, published,
@@ -124,7 +138,7 @@ export function MissionControlHome() {
     return newSinceLastVisit(rows, o.lastSeen ?? null, seen ?? new Set()).length;
   }, [o.candidatesQuery.data, o.lastSeen, userId, orgId]);
 
-  const cards = useMemo(
+  const liveCards = useMemo(
     () =>
       visibleRoles
         .slice(0, 6)
@@ -133,6 +147,13 @@ export function MissionControlHome() {
         ),
     [visibleRoles, outreachByRole, bestByRole],
   );
+  // Live roles first; drafts and roles under review fill the rest of the six.
+  const cards = useMemo(
+    () => [...liveCards, ...rolesInSetup.slice(0, Math.max(0, 6 - liveCards.length)).map(setupRoleCardModel)],
+    [liveCards, rolesInSetup],
+  );
+  const underReviewCount = sentForReview(rolesInSetup).length;
+  const draftCount = rolesInSetup.length - underReviewCount;
 
   // The latest five things that happened, newest first: the same events the
   // Overview's "Since your last visit / Recent activity" panel shows.
@@ -173,7 +194,7 @@ export function MissionControlHome() {
       {/* Existing banners first, unchanged in behaviour (spec section 5, 2). */}
       <DegradedPanelsBanner retrying={readiness.retrying} panels={readiness.signals} />
 
-      {selectedRole && !o.showOnboarding && (
+      {selectedRole && !showOnboarding && (
         <div className="mc-card flex flex-wrap items-center gap-2 px-3 py-2 text-sm" role="status">
           {o.filterIsStale ? (
             <>
@@ -247,11 +268,15 @@ export function MissionControlHome() {
 
       {/* Deep Search Radar briefing. Nothing is claimed before the data is in. */}
       {loadingFirst ||
-      (!o.showOnboarding && !kpis && !overviewPanel.isError) ||
+      (!showOnboarding && !kpis && !overviewPanel.isError) ||
       // "Let's start your first search" must not flash for a client whose
       // role is waiting on details or payment: wait for that evidence, as
       // today's Overview does (audit #4, M15).
-      (!o.submittedRoleEvidenceIn && visibleRoles.length === 0 && queue.length === 0 && !overviewPanel.isError) ? (
+      (!o.submittedRoleEvidenceIn &&
+        visibleRoles.length === 0 &&
+        rolesInSetup.length === 0 &&
+        queue.length === 0 &&
+        !overviewPanel.isError) ? (
         <div className="mc-card h-48 animate-pulse" aria-busy="true" aria-label="Loading your overview" />
       ) : overviewPanel.isError && !data ? null : (
         <RadarBriefingCard briefing={briefing} canCreateRoles={canSubmit} />
@@ -276,14 +301,19 @@ export function MissionControlHome() {
       ) : null}
 
       {/* Your roles */}
-      {!o.showOnboarding && (loadingFirst || cards.length > 0) && (
+      {!showOnboarding && (loadingFirst || cards.length > 0) && (
         <section aria-labelledby="mission-roles-heading" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="mission-roles-heading" className="text-lg font-semibold">
               Your roles
             </h2>
             <span className="flex items-baseline gap-3 text-sm" style={{ color: "var(--mc-muted)" }}>
-              {!loadingFirst ? rolesSummary(cards.length, selectedRole ? null : (kpis?.active_positions ?? null)) : null}
+              {!loadingFirst
+                ? rolesSummary(liveCards.length, selectedRole ? null : (kpis?.active_positions ?? null), {
+                    underReview: underReviewCount,
+                    drafts: draftCount,
+                  })
+                : null}
               <Link to="/client/positions" className="font-medium" style={{ color: "var(--mc-link)" }}>
                 See all roles
               </Link>
@@ -307,7 +337,7 @@ export function MissionControlHome() {
         </section>
       )}
 
-      {!o.showOnboarding && !loadingFirst && (
+      {!showOnboarding && !loadingFirst && (
         <ActivityFeed
           items={feed}
           dated={feedIsEarlier}
@@ -330,9 +360,9 @@ export function MissionControlHome() {
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-6">
-          {o.showOnboarding ? <EmptyWelcome canSubmit={canSubmit} /> : null}
+          {showOnboarding ? <EmptyWelcome canSubmit={canSubmit} /> : null}
 
-          {!o.showOnboarding && (
+          {!showOnboarding && (
             <>
               {/* Today's three workspace numbers, same sources. Org-wide, so
                   they step aside while a role filter narrows the page. */}

@@ -1,6 +1,8 @@
 import { MissionRoleCard } from "./role-card";
 import { roleCardModel } from "@/lib/client/mission-role-card";
 import type { Row } from "@/components/client/position-list/position-cards";
+import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { isRoleArchived } from "@/lib/positions/role-archive";
 
 /**
  * Roles list, mission control look (client experience switch on): the same
@@ -25,7 +27,14 @@ export function rowToCardRole(r: Row) {
   };
 }
 
-export function MissionRolesGrid({ rows }: { rows: Row[] }) {
+export function MissionRolesGrid({
+  rows,
+  restoreOrgId,
+}: {
+  rows: Row[];
+  /** Set when the viewer may restore archived roles in this workspace. */
+  restoreOrgId?: string | null;
+}) {
   return (
     <ul className="grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3" data-mc-roles-grid="true">
       {rows.map((r) => (
@@ -36,6 +45,17 @@ export function MissionRolesGrid({ rows }: { rows: Row[] }) {
               null,
               typeof r.best_score === "number" ? { score: r.best_score } : null,
             )}
+            extraAction={
+              restoreOrgId && isRoleArchived(r.status) ? (
+                <RestoreRoleButton
+                  orgId={restoreOrgId}
+                  positionId={r.id}
+                  title={r.title}
+                  submittedAt={r.submitted_at ?? null}
+                  className="w-full"
+                />
+              ) : undefined
+            }
           />
         </li>
       ))}

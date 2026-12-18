@@ -32,6 +32,11 @@ import {
 } from "@/lib/support-view";
 import { ClientOnboardingModal } from "@/components/client/onboarding-modal";
 import {
+  hasSeenOnboardingTourLocally,
+  markOnboardingTourSeenLocally,
+  shouldShowOnboardingTour,
+} from "@/lib/client/onboarding-tour-gate";
+import {
   LayoutDashboard,
   Briefcase,
   Users,
@@ -188,6 +193,7 @@ function ClientLayout() {
     error: ctxError,
     isFetching: ctxIsFetching,
     refetch: refetchCtx,
+    isFetchedAfterMount: ctxFetchedAfterMount,
   } = useQuery({
     queryKey: ["client-context", search.org ?? null],
     queryFn: async () => {
@@ -288,6 +294,31 @@ function ClientLayout() {
     effectiveRole === "client_admin" ||
     effectiveRole === "platform_admin" ||
     effectiveRole === "operations";
+
+  // Welcome tour: at most once, never over the first-role flow. The decision
+  // waits for a fresh context read (never the warm-start copy, which may predate
+  // a dismissal on another device) and is latched once the tour opens, so a
+  // background refetch cannot pull it shut mid-step. See onboarding-tour-gate.ts.
+  const { user: routeUser } = Route.useRouteContext();
+  const tourUserId = routeUser?.id ?? null;
+  const tourEligible =
+    ctxFetchedAfterMount &&
+    shouldShowOnboardingTour({
+      supportViewActive: supportView.active,
+      hasActiveWorkspace: !!active,
+      dismissedAt: data?.onboarding?.dismissed_at,
+      hasRoles: data?.onboarding?.has_roles,
+      pathname,
+      seenLocally:
+        typeof window !== "undefined" &&
+        hasSeenOnboardingTourLocally(window.localStorage, tourUserId),
+    });
+  const [tourOpened, setTourOpened] = useState(false);
+  useEffect(() => {
+    if (!tourEligible || tourOpened) return;
+    markOnboardingTourSeenLocally(window.localStorage, tourUserId);
+    setTourOpened(true);
+  }, [tourEligible, tourOpened, tourUserId]);
 
   if (ctxIsError) {
     return (
@@ -412,8 +443,7 @@ function ClientLayout() {
     </>
   );
 
-  const showOnboarding =
-    !supportView.active && !!data?.active && (data.onboarding?.dismissed_at ?? null) === null;
+  const showOnboarding = tourOpened && !supportView.active && !!data?.active;
 
   const workspace = (
     <SupportViewContext.Provider value={supportView}>
@@ -487,9 +517,7 @@ function ClientLayout() {
   if (!experienceV2) return workspace;
   return (
     <ClientExperienceContext.Provider value={true}>
-      <MissionControlScope>
-        {workspace}
-      </MissionControlScope>
+      <MissionControlScope>{workspace}</MissionControlScope>
     </ClientExperienceContext.Provider>
   );
 }

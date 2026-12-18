@@ -47,6 +47,12 @@ import { setPositionLifecycle } from "@/lib/position-lifecycle.functions";
 
 import { RequisitionEditor } from "@/components/positions/RequisitionEditor";
 import { RoleEditorLifecycleActions } from "@/components/positions/RoleEditorLifecycleActions";
+import { computeClientRoleStatus } from "@/lib/client-role-status";
+import {
+  parseStoredRoleDraft,
+  roleDraftStorageKey,
+  shouldOfferStoredRoleDraft,
+} from "@/lib/positions/local-role-draft";
 import { JobQualityPanel } from "@/components/positions/JobQualityPanel";
 import { ProtectedCriteriaNotice } from "@/components/positions/ProtectedCriteriaNotice";
 import { CompoundDealbreakerNotice } from "@/components/positions/CompoundDealbreakerNotice";
@@ -94,7 +100,13 @@ import {
 } from "@/lib/express-intake-schema";
 import { DEAL_BREAKER_WHY_IT_MATTERS } from "@/lib/client-deal-breakers";
 import { stripInlineMarkup } from "@/lib/marketing/inline-format";
-import { applyJdPrefill, blueprintToPrefill, takeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
+import {
+  applyJdPrefill,
+  blueprintToPrefill,
+  jdTitleMismatch,
+  takeJdPrefill,
+  type JdPrefill,
+} from "@/lib/positions/jd-prefill";
 import { requestJdParse } from "@/lib/jd-parse-client";
 import { trackRoleDeployed } from "@/lib/tracking/pixels";
 import { quickReadJd } from "@/lib/jd-quick-read";
@@ -148,8 +160,21 @@ function unique(arr: string[]) {
   return Array.from(map.values());
 }
 
-function initialState(initial: PositionEditInitial): State {
-  const { organization_id: _o, organization_name: _n, status: _s, ...rest } = initial;
+/** The loaded role plus two record dates the editor reads but never edits. */
+type WizardInitial = PositionEditInitial & {
+  updated_at?: string | null;
+  submitted_at?: string | null;
+};
+
+function initialState(initial: WizardInitial): State {
+  const {
+    organization_id: _o,
+    organization_name: _n,
+    status: _s,
+    updated_at: _u,
+    submitted_at: _sa,
+    ...rest
+  } = initial;
   return { ...rest };
 }
 
@@ -182,7 +207,7 @@ export function PositionEditWizard({
   submittedTo,
   radarGuide = false,
 }: {
-  initial: PositionEditInitial;
+  initial: WizardInitial;
   returnTo: string;
   invalidateKeys: readonly (readonly unknown[])[];
   audience: "admin" | "client";
@@ -227,10 +252,24 @@ export function PositionEditWizard({
   const [reqDirty, setReqDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  const draftKey = `taasflow.position-draft.${initial.id}`;
+  const draftKey = roleDraftStorageKey(initial.id);
   const baseline = useMemo(() => JSON.stringify(initialState(initial)), [initial]);
   const contentDirty = JSON.stringify(state) !== baseline;
   const dirty = contentDirty || reqDirty;
+  // Set once a save or a submit has succeeded and this screen is about to be
+  // left on purpose. The baseline above is the record as it was loaded, so the
+  // form still reads as "dirty" after a successful save; without this, the
+  // navigation that follows "Deploy sourcing agents" (or "Save this role")
+  // asked "Leave without saving?" about work that had just been saved
+  // (QA 18 Dec, finding 2).
+  const leavingSavedRef = useRef(false);
+  // True while the submit runs its save first: that save must not navigate
+  // back to returnTo on its own, the submit decides where to go.
+  const savingForSubmitRef = useRef(false);
+  // The form as last saved in this visit. The browser copy of unsaved edits is
+  // never rewritten for it: a save cleared that copy, and rewriting it brought
+  // back "An unsaved draft of this job was found" on a role just saved.
+  const savedSnapshotRef = useRef<string | null>(null);
 
   // --- Draft saving: local, per position, restored on return ---------------
   const [draftFound, setDraftFound] = useState<State | null>(null);
@@ -239,19 +278,33 @@ export function PositionEditWizard({
     try {
       const raw = window.localStorage.getItem(draftKey);
       if (!raw) return;
-      const parsed = JSON.parse(raw) as { savedAt: number; state: State };
-      if (parsed?.state && JSON.stringify(parsed.state) !== baseline) {
-        setDraftFound(parsed.state);
-        setSavedAt(parsed.savedAt);
+      const draft = parseStoredRoleDraft<State>(raw);
+      // Offered only for edits that were never saved: not when the copy
+      // matches the role, and not when the role was saved after it.
+      if (
+        shouldOfferStoredRoleDraft({
+          draft,
+          saved: initialState(initial),
+          roleUpdatedAt: initial.updated_at ?? null,
+        })
+      ) {
+        setDraftFound(draft!.state);
+        setSavedAt(draft!.savedAt);
+      } else {
+        window.localStorage.removeItem(draftKey);
       }
     } catch {
-      /* ignore malformed drafts */
+      /* ignore malformed drafts and unavailable storage */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !contentDirty) return;
+    if (leavingSavedRef.current) return;
+    if (savedSnapshotRef.current !== null && savedSnapshotRef.current === JSON.stringify(state)) {
+      return;
+    }
     const t = window.setTimeout(() => {
       window.localStorage.setItem(draftKey, JSON.stringify({ savedAt: Date.now(), state }));
       setSavedAt(Date.now());
@@ -263,6 +316,7 @@ export function PositionEditWizard({
   useEffect(() => {
     if (typeof window === "undefined" || !dirty) return;
     const handler = (e: BeforeUnloadEvent) => {
+      if (leavingSavedRef.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -301,8 +355,10 @@ export function PositionEditWizard({
 
   useBlocker({
     shouldBlockFn: () =>
-      dirty && !window.confirm("You have unsaved changes to this job. Leave without saving?"),
-    enableBeforeUnload: dirty,
+      !leavingSavedRef.current &&
+      dirty &&
+      !window.confirm("You have unsaved changes to this job. Leave without saving?"),
+    enableBeforeUnload: () => dirty && !leavingSavedRef.current,
   });
 
   const set = <K extends keyof State>(k: K, v: State[K]) =>
@@ -311,14 +367,21 @@ export function PositionEditWizard({
   // --- Filled from a job description (New role → Read my job description) --
   // Read once on arrival; only empty fields are filled, nothing is overwritten.
   const [jdFilled, setJdFilled] = useState<(keyof JdPrefill)[] | null>(null);
+  // The title the description is for, when it clearly differs from the typed
+  // one ("Ops Manager" typed, a Senior Data Engineer description pasted). It
+  // is offered in the summary, never applied on its own (QA 18 Dec, finding 4).
+  const [jdTitleOffer, setJdTitleOffer] = useState<string | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const prefill = takeJdPrefill(initial.id);
     if (!prefill) return;
-    const applied = applyJdPrefill(
-      initialState(initial) as unknown as Record<string, unknown>,
-      prefill,
+    const base = initialState(initial);
+    const applied = applyJdPrefill(base as unknown as Record<string, unknown>, prefill);
+    const offer = jdTitleMismatch(
+      (applied.state as unknown as State).title,
+      prefill.read_title ?? prefill.title,
     );
+    if (offer) setJdTitleOffer(offer);
     if (applied.filled.length === 0) return;
     setState(applied.state as unknown as State);
     setJdFilled(applied.filled);
@@ -360,6 +423,8 @@ export function PositionEditWizard({
         if (applied.filled.length > 0) {
           setJdFilled((prev) => Array.from(new Set([...(prev ?? []), ...applied.filled])));
         }
+        // A typed title is kept; a description for another role is pointed out.
+        setJdTitleOffer(jdTitleMismatch(cur.title, prefill.title));
         return applied.state as unknown as State;
       });
       setJdReading(false);
@@ -541,8 +606,15 @@ export function PositionEditWizard({
       );
       if (typeof window !== "undefined") window.localStorage.removeItem(draftKey);
       setSavedAt(null);
-      setState((cur) => ({ ...cur }));
+      setDraftFound(null);
+      setState((cur) => {
+        savedSnapshotRef.current = JSON.stringify(cur);
+        return { ...cur };
+      });
+      // The submit that ran this save navigates itself, once it has submitted.
+      if (savingForSubmitRef.current) return;
       await Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
+      leavingSavedRef.current = true;
       navigate({ to: returnTo });
     },
     onError: (e) => toastError(e, { fallback: "Save failed" }),
@@ -640,13 +712,25 @@ export function PositionEditWizard({
       // reqDirty used to trigger a brief save, which does not write locations at
       // all — unsaved location edits were silently dropped on submit.
       if (reqDirty && reqSaveRef.current) await reqSaveRef.current();
-      if (contentDirty) await saveMutation.mutateAsync();
+      if (contentDirty) {
+        savingForSubmitRef.current = true;
+        try {
+          await saveMutation.mutateAsync();
+        } finally {
+          savingForSubmitRef.current = false;
+        }
+      }
       setDeployStep("deploying");
       return lifecycleFn({ data: { positionId: state.id, action: "submit" } });
     },
     onSuccess: async () => {
       trackRoleDeployed({ positionId: state.id, source: audience });
       toast.success("Role submitted for review. We'll come back with questions or a shortlist.");
+      // Saved and submitted: nothing is unsaved, so leaving must not ask.
+      leavingSavedRef.current = true;
+      // ...and nothing is left to offer back as an unsaved draft.
+      if (typeof window !== "undefined") window.localStorage.removeItem(draftKey);
+      setDraftFound(null);
       await Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
       navigate({ to: submittedTo ?? returnTo });
     },
@@ -662,7 +746,9 @@ export function PositionEditWizard({
       // look for cards, fields and buttons, scoped in mission-control.css.
       data-mc-surface={radarGuide ? "wizard" : undefined}
     >
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 sm:flex sm:flex-wrap sm:justify-between">
+      {/* Phone: the title takes the full width (and wraps) with the actions on
+          their own row under it; the buttons used to squeeze it to "O…". */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
             {audience === "admin"
@@ -674,14 +760,17 @@ export function PositionEditWizard({
           <h1
             className={
               radarGuide
-                ? "truncate text-2xl font-semibold tracking-tight sm:text-3xl"
-                : "truncate text-xl font-semibold sm:text-2xl"
+                ? "break-words text-2xl font-semibold tracking-tight sm:truncate sm:text-3xl"
+                : "break-words text-xl font-semibold sm:truncate sm:text-2xl"
             }
           >
             {creating && !initial.title ? "New role" : initial.title || "Untitled role"}
           </h1>
-          <p className="truncate text-sm text-muted-foreground">
-            {initial.organization_name} · Status: {initial.status}
+          <p className="break-words text-sm text-muted-foreground sm:truncate">
+            {initial.organization_name} · Status:{" "}
+            {audience === "client"
+              ? computeClientRoleStatus({ status: String(initial.status) }).label
+              : initial.status}
           </p>
 
         </div>
@@ -695,6 +784,7 @@ export function PositionEditWizard({
               positionId={initial.id}
               title={state.title || initial.title}
               status={String(initial.status)}
+              submittedAt={initial.submitted_at ?? null}
             />
           )}
         </div>
@@ -741,12 +831,20 @@ export function PositionEditWizard({
               stepLabel={STEPS[step - 1].label}
             />
           )}
-          {jdFilled && (
+          {(jdFilled || jdTitleOffer) && (
             <JdReadSummary
-              filled={jdFilled}
+              filled={jdFilled ?? []}
               values={state as unknown as Record<string, unknown>}
               onChange={(n) => setStep(n)}
-              onDismiss={() => setJdFilled(null)}
+              onDismiss={() => {
+                setJdFilled(null);
+                setJdTitleOffer(null);
+              }}
+              titleOffer={jdTitleMismatch(state.title, jdTitleOffer)}
+              onUseTitle={(t) => {
+                set("title", t);
+                setJdTitleOffer(null);
+              }}
             />
           )}
           <div aria-label="Progress">

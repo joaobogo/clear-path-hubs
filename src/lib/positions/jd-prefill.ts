@@ -19,6 +19,12 @@ import type { PositionEditInitial } from "@/lib/positions/role-form";
 
 export type JdPrefill = {
   title?: string;
+  /**
+   * The title the description itself carries, kept when a typed title won
+   * over it (withTypedBasics), so the wizard can offer it instead of dropping
+   * it. Never written to the role on its own (it is not a role field).
+   */
+  read_title?: string;
   description?: string;
   location?: string;
   work_model?: PositionEditInitial["work_model"];
@@ -100,13 +106,50 @@ export function blueprintToPrefill(
   return out;
 }
 
-/** The basics typed on the New role page win over what was read. */
+/**
+ * The basics typed on the New role page win over what was read. A read title
+ * the typed one replaced is kept as read_title, so it can be offered (never
+ * applied) when the two clearly differ (jdTitleMismatch).
+ */
 export function withTypedBasics(prefill: JdPrefill, typed: Partial<JdPrefill>): JdPrefill {
   const out: JdPrefill = { ...prefill };
   for (const [k, v] of Object.entries(typed) as [keyof JdPrefill, unknown][]) {
     if (typeof v === "string" && v.trim()) (out as Record<string, unknown>)[k] = v.trim();
   }
+  const read = prefill.title?.trim();
+  if (read && out.title && out.title !== read) out.read_title = read;
   return out;
+}
+
+/** A title reduced to its words: lower case, punctuation and extra spaces gone. */
+export function normalizeRoleTitle(title: string | null | undefined): string {
+  return String(title ?? "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * The title the job description is for, when it clearly differs from the
+ * title the client typed; otherwise null. "Clearly differs" means neither
+ * title, word for word, contains the other once case and punctuation are
+ * ignored: "Data Engineer" and "Senior Data Engineer" are the same role,
+ * "Ops Manager" and "Senior Data Engineer" are not (QA 18 Dec, finding 4).
+ * Only ever offered to the client; nothing is overwritten.
+ */
+export function jdTitleMismatch(
+  typedTitle: string | null | undefined,
+  readTitle: string | null | undefined,
+): string | null {
+  const typed = normalizeRoleTitle(typedTitle);
+  const read = normalizeRoleTitle(readTitle);
+  if (!typed || !read) return null;
+  const a = ` ${typed} `;
+  const b = ` ${read} `;
+  if (a.includes(b) || b.includes(a)) return null;
+  return String(readTitle).trim().replace(/\s+/g, " ");
 }
 
 function isEmpty(v: unknown, key: string): boolean {
@@ -168,6 +211,7 @@ export function takeJdPrefill(positionId: string): JdPrefill | null {
 /** Plain-language labels for the summary card. */
 export const PREFILL_LABELS: Record<keyof JdPrefill, string> = {
   title: "Role title",
+  read_title: "Title in the description",
   description: "Job description",
   location: "Location",
   work_model: "Work arrangement",
@@ -187,6 +231,7 @@ export const PREFILL_LABELS: Record<keyof JdPrefill, string> = {
 /** Which wizard step holds each field, for the summary's "Change" links. */
 export const PREFILL_STEP: Record<keyof JdPrefill, number> = {
   title: 1,
+  read_title: 1,
   description: 1,
   seniority: 1,
   department: 1,

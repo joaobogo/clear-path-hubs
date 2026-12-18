@@ -11,6 +11,8 @@ import { normalizeDealBreakers } from "@/lib/client-deal-breakers";
 import { type ClientRoleStatus, clientRoleStatusLabel } from "@/lib/client-role-status";
 import { isArchivedStatus } from "@/lib/role-closure";
 import { ShareShortlistButton } from "@/components/client/position-detail/share-shortlist-button";
+import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { isRoleArchived } from "@/lib/positions/role-archive";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
@@ -205,6 +207,15 @@ export function PositionHeader({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {/* Archived: the way back, which used to be only a short-lived toast. */}
+        {orgId && canEdit && !supportReadOnly && isRoleArchived(position.status) && (
+          <RestoreRoleButton
+            orgId={orgId}
+            positionId={position.id}
+            title={position.title}
+            submittedAt={(position.submitted_at as string | null | undefined) ?? null}
+          />
+        )}
         {canEdit && !supportReadOnly && (
           <Button asChild variant="outline" size="sm">
             <Link

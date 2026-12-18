@@ -65,6 +65,7 @@ import { countRolesByTab, roleStatusTabLabel, roleTabForRow } from "@/lib/client
 import { plural } from "@/lib/format/plural";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { MissionRolesGrid } from "@/components/client/mission/roles-grid";
+import { useSupportView } from "@/lib/support-view";
 
 function PositionsPage() {
   // Client experience switch: the Overview's role cards and look. Same rows,
@@ -95,6 +96,15 @@ function PositionsPage() {
   });
   const ctx = ctxQuery.data;
   const orgId = ctx?.active?.organization_id;
+  // Who may put an archived role back: the same seats that may edit a role.
+  const support = useSupportView();
+  const activeRole = (ctx?.active as { role?: string } | undefined)?.role;
+  const restoreOrgId =
+    orgId &&
+    !support.readOnly &&
+    ["client_admin", "client_editor", "platform_admin", "operations"].includes(String(activeRole))
+      ? orgId
+      : null;
   // One fetch of every role in the workspace: tab filtering and the tab
   // counters come from the same list, so the counters always add up and no
   // status can be missing from every tab.
@@ -338,9 +348,9 @@ function PositionsPage() {
           onAction={clearAll}
         />
       ) : experienceV2 && view !== "list" ? (
-        <MissionRolesGrid rows={filtered} />
+        <MissionRolesGrid rows={filtered} restoreOrgId={restoreOrgId} />
       ) : (
-        <CompactList rows={filtered} />
+        <CompactList rows={filtered} restoreOrgId={restoreOrgId} />
       )}
     </div>
   );

@@ -48,7 +48,16 @@ describe("jd-prefill", () => {
 
   it("typed basics win over what was read; blanks do not", () => {
     const p = withTypedBasics({ title: "Read", location: "Porto" }, { title: "Typed", location: "  " });
-    expect(p).toEqual({ title: "Typed", location: "Porto" });
+    // The read title is kept aside (never applied) so it can be offered.
+    expect(p).toEqual({ title: "Typed", location: "Porto", read_title: "Read" });
+    expect(withTypedBasics({ title: "Same" }, { title: "Same" })).toEqual({ title: "Same" });
+    expect(withTypedBasics({ location: "Porto" }, { title: "Typed" })).toEqual({ title: "Typed", location: "Porto" });
+  });
+
+  it("read_title is never written to the role", () => {
+    const r = applyJdPrefill({ title: "Ops Manager" }, { title: "Ops Manager", read_title: "Senior Data Engineer" });
+    expect(r.state).toEqual({ title: "Ops Manager" });
+    expect(r.filled).toEqual([]);
   });
 
   it("fills only empty fields and never overwrites", () => {

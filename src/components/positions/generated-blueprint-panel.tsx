@@ -23,6 +23,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDateTime } from "@/lib/format/datetime";
+import { roleValueLabel, salaryRangeLabel, seniorityLabel } from "@/lib/positions/role-value-labels";
 import {
   BLUEPRINT_SECTION_STEP,
   blueprintHasContent,
@@ -387,10 +388,15 @@ export function GeneratedBlueprintPanel({
 
           <SectionEdit label="The role and practicalities" step={BLUEPRINT_SECTION_STEP.role} editTo={editTo} />
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Seniority" value={bp.role?.seniority} source={sources.seniority} />
+            {/* Stored values in words: never "senior", "full_time" or "remote". */}
+            <Field label="Seniority" value={seniorityLabel(bp.role?.seniority)} source={sources.seniority} />
             <Field label="Department" value={bp.role?.department} source={sources.department} />
-            <Field label="Work model" value={bp.role?.work_model} source={sources.work_model} />
-            <Field label="Employment type" value={bp.role?.employment_type} source={sources.employment_type} />
+            <Field label="Work model" value={roleValueLabel(bp.role?.work_model)} source={sources.work_model} />
+            <Field
+              label="Employment type"
+              value={roleValueLabel(bp.role?.employment_type)}
+              source={sources.employment_type}
+            />
             <Field label="Location" value={bp.role?.location} source={sources.location} />
             <Field label="Openings" value={bp.role?.headcount} source={sources.headcount} />
             <Field label="Experience" value={bp.candidate_profile?.experience} source={sources.experience} />
@@ -408,9 +414,9 @@ export function GeneratedBlueprintPanel({
             <Field
               label="Compensation"
               value={
-                bp.compensation?.min || bp.compensation?.max
-                  ? `${bp.compensation?.currency ?? ""} ${bp.compensation?.min ?? "—"}–${bp.compensation?.max ?? "—"}`.trim()
-                  : bp.compensation?.note
+                (bp.compensation?.min || bp.compensation?.max
+                  ? salaryRangeLabel(bp.compensation?.currency, bp.compensation?.min, bp.compensation?.max)
+                  : "") || bp.compensation?.note
               }
               source={sources.compensation}
             />

@@ -77,7 +77,10 @@ export function computeClientRoleStatus(input: ClientRoleStatusInput): ClientRol
     n(input.delivered) > 0;
 
   if (isPaused) return status("paused");
-  if (isClosed && !hasActivePipeline) return status("closed");
+  // A role the client archived reads "Archived", the name of the tab it sits
+  // in, rather than "Closed" (QA: it still read as under review / closed).
+  if (isClosed && !hasActivePipeline)
+    return raw === "archived" ? { key: "closed", label: "Archived" } : status("closed");
   if (hasActivePipeline || LIVE.has(raw) || isClosed) return status("active");
   if (DRAFT.has(raw)) return status("draft");
   if (SETTING_UP.has(raw)) return status("under_review");

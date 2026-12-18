@@ -24,11 +24,7 @@ import {
   provisionClientMembershipForSelf,
   assertVerifiedSession,
 } from "@/lib/auth.functions";
-import {
-  landingPathForRole,
-  type MembershipRole,
-  type SessionMembership,
-} from "@/lib/roles";
+import { landingPathForRole, type MembershipRole, type SessionMembership } from "@/lib/roles";
 
 import { sanitizeRedirect, sanitizeRedirectForRole } from "@/lib/safe-redirect";
 import { DIRECT_CONTACT_EMAIL, directContactMailto } from "@/config/direct-contact";
@@ -41,12 +37,7 @@ const searchSchema = z.object({
 });
 
 const QA_DISABLED = { enabled: false, personas: [] as Array<{ key: Persona; label: string }> };
-type Persona =
-  | "platform_admin"
-  | "operations"
-  | "client_admin"
-  | "client_editor"
-  | "client_viewer";
+type Persona = "platform_admin" | "operations" | "client_admin" | "client_editor" | "client_viewer";
 
 export const Route = createFileRoute("/login")({
   validateSearch: zodValidator(searchSchema),
@@ -92,14 +83,16 @@ export function LoginFallback() {
         <Button variant="outline" className="w-full" onClick={() => window.location.reload()}>
           Reload
         </Button>
-        <Link to="/" className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
+        >
           ← Back home
         </Link>
       </Card>
     </FormShell>
   );
 }
-
 
 // Generic messages — never disclose whether an email exists.
 const GENERIC_SIGNIN_ERROR = "Email or password is incorrect.";
@@ -108,7 +101,6 @@ const GENERIC_RESET_MESSAGE =
   "If an account exists for that email, we've sent a password reset link.";
 const GENERIC_CONFIRM_MESSAGE =
   "If that email needs confirming, we've sent a new confirmation link. It's valid for 24 hours.";
-
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -366,7 +358,6 @@ function LoginPage() {
     }
   };
 
-
   const onPersona = async (
     key: "platform_admin" | "operations" | "client_admin" | "client_editor" | "client_viewer",
   ) => {
@@ -394,7 +385,7 @@ function LoginPage() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {mode === "signin"
-                ? "Sign in with the email your team invited."
+                ? "Sign in to your TaaSFlow workspace."
                 : mode === "forgot"
                   ? "We'll email you a secure reset link."
                   : "We'll send a new link to confirm your email address."}
@@ -411,9 +402,6 @@ function LoginPage() {
               you left off.
             </p>
           ) : null}
-
-
-
 
           {pickerFor ? (
             <div className="space-y-2">
@@ -473,74 +461,79 @@ function LoginPage() {
                 <span className="h-px flex-1 bg-border" />
               </div>
               <form noValidate onSubmit={onSignIn} className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  aria-invalid={!!fieldErrors.email}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <FieldError message={fieldErrors.email} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
+                <div className="space-y-1.5">
+                  <Label htmlFor="email">Email</Label>
                   <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    aria-invalid={!!fieldErrors.password}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pr-10"
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    aria-invalid={!!fieldErrors.email}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                   />
+                  <FieldError message={fieldErrors.email} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      aria-invalid={!!fieldErrors.password}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <FieldError message={fieldErrors.password} />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? "Signing in…" : "Sign in"}
+                </Button>
+                <div className="flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
-                    tabIndex={-1}
+                    className="text-xs text-muted-foreground hover:underline"
+                    onClick={() => setMode("forgot")}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    Forgot password?
                   </button>
                 </div>
-                <FieldError message={fieldErrors.password} />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Signing in…" : "Sign in"}
-              </Button>
-              <div className="flex items-center justify-between">
+
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:underline"
-                  onClick={() => setMode("forgot")}
+                  onClick={() => setMode("confirm")}
                 >
-                  Forgot password?
+                  Didn't get your confirmation email?
                 </button>
-              </div>
-
-              <button
-                type="button"
-                className="text-xs text-muted-foreground hover:underline"
-                onClick={() => setMode("confirm")}
-              >
-                Didn't get your confirmation email?
-              </button>
-              <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
-                TaaSFlow is invitation-only for client workspaces. If you were invited, use the
-                email address on the invitation. New employers can{" "}
-                <Link to="/start" className="underline">
-                  create an account
-                </Link>{" "}
-                and add their first role. Trouble signing in? Email{" "}
-                <a className="underline [overflow-wrap:anywhere]" href={directContactMailto("Sign-in problem")}>
-                  {DIRECT_CONTACT_EMAIL}
-                </a>
-                .
-              </p>
+                <p className="pt-1 text-sm text-muted-foreground">
+                  New to TaaSFlow?{" "}
+                  <Link to="/start" className="font-medium text-foreground underline">
+                    Create your account
+                  </Link>
+                </p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Joining a teammate's workspace? Sign in with the email address you were invited
+                  with. Trouble signing in? Email{" "}
+                  <a
+                    className="underline [overflow-wrap:anywhere]"
+                    href={directContactMailto("Sign-in problem")}
+                  >
+                    {DIRECT_CONTACT_EMAIL}
+                  </a>
+                  .
+                </p>
               </form>
             </div>
           ) : mode === "forgot" ? (
@@ -596,8 +589,10 @@ function LoginPage() {
             </form>
           )}
 
-
-          <Link to="/" className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline">
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
+          >
             ← Back home
           </Link>
         </Card>
@@ -610,7 +605,12 @@ function LoginPage() {
             <div className="mt-2 grid gap-2">
               {qa.personas.map(
                 (p: {
-                  key: "platform_admin" | "operations" | "client_admin" | "client_editor" | "client_viewer";
+                  key:
+                    | "platform_admin"
+                    | "operations"
+                    | "client_admin"
+                    | "client_editor"
+                    | "client_viewer";
                   label: string;
                 }) => (
                   <Button

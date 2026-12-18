@@ -18,8 +18,14 @@
  *
  * Not in the spec, added so rule 7 never lies: a workspace whose roles are all
  * paused or closed gets rule 8, "No search is running right now."
+ *
+ * Also added (QA 18 Dec, finding 1), checked after 6 and before 8, so a role
+ * that is not live yet is named instead of "first search":
+ *   9  a role is under review                     → "We're reviewing [role]."
+ *   10 only drafts                                → "Finish [role] to start the search."
  */
 import type { OrbState } from "@/components/client/mission/radar-orb";
+import { REVIEW_SENTENCE } from "@/config/cta";
 
 export type BriefingLink = {
   label: string;
@@ -29,7 +35,7 @@ export type BriefingLink = {
 };
 
 export type RadarBriefing = {
-  rule: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  rule: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   headline: string;
   support?: string;
   primary: BriefingLink;
@@ -73,6 +79,11 @@ export type BriefingInput = {
    * search" copy away from a client whose roles are paused or closed.
    */
   workspaceHasRoles: boolean;
+  /**
+   * loadClientOverview().roles_in_setup: drafts and roles sent for review,
+   * newest first. Not live, so not in `roles`.
+   */
+  rolesInSetup?: Array<{ position_id: string; title: string; state: "draft" | "under_review" }>;
 };
 
 export const START_A_NEW_ROLE: BriefingLink = {
@@ -182,6 +193,36 @@ export function buildRadarBriefing(input: BriefingInput): RadarBriefing {
       primary: { label: `Open ${first.title}`, to: "/client/positions/$id", params: { id: first.position_id } },
       orb: "working",
     });
+  }
+
+  // 9: a role was sent and we are reviewing it.
+  const inSetup = input.rolesInSetup ?? [];
+  const reviewing = inSetup.filter((r) => r.state === "under_review");
+  if (reviewing.length > 0) {
+    const first = reviewing[0];
+    return {
+      rule: 9,
+      headline:
+        reviewing.length === 1
+          ? `We're reviewing ${first.title}.`
+          : `We're reviewing ${reviewing.length} of your roles.`,
+      support: REVIEW_SENTENCE,
+      primary: { label: `Open ${first.title}`, to: "/client/positions/$id", params: { id: first.position_id } },
+      secondary,
+      orb: "working",
+    };
+  }
+
+  // 10: only drafts: the brief has not been sent yet.
+  const draft = inSetup.find((r) => r.state === "draft");
+  if (draft) {
+    return {
+      rule: 10,
+      headline: `Finish ${draft.title} to start the search.`,
+      primary: { label: "Finish role", to: "/client/positions/$id/edit", params: { id: draft.position_id } },
+      secondary,
+      orb: "idle",
+    };
   }
 
   // 8: roles exist, none is running (paused or closed). Not "first search".

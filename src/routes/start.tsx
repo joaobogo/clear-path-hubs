@@ -13,9 +13,10 @@ import { startWorkspace } from "@/lib/start-workspace.functions";
 import {
   START_REVIEW_LINE,
   carriedRoleTitle,
-  companyFromEmail,
+  companyGuessFromEmail,
   newRolePath,
 } from "@/lib/start/start-flow";
+import { brand } from "@/config/brand";
 import { trackSignUp } from "@/lib/tracking/pixels";
 import { trackDashboardSignup } from "@/lib/tracking/conversions";
 
@@ -36,7 +37,8 @@ export const Route = createFileRoute("/start")({
       { title: "Create your account · TaaSFlow" },
       {
         name: "description",
-        content: "Create your TaaSFlow account, add the role and deploy Deep Search Radar's sourcing agents.",
+        content:
+          "Create your TaaSFlow account, add the role and deploy Deep Search Radar's sourcing agents.",
       },
     ],
   }),
@@ -64,7 +66,8 @@ function StartPage() {
   const [companyTouched, setCompanyTouched] = useState(false);
   const [terms, setTerms] = useState(false);
 
-  const suggested = useMemo(() => companyFromEmail(email), [email]);
+  const guess = useMemo(() => companyGuessFromEmail(email), [email]);
+  const suggested = guess.name;
   const companyValue = companyTouched ? company : company || suggested;
 
   const goToRole = () => {
@@ -96,7 +99,12 @@ function StartPage() {
           return;
         }
         const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-        const full = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
+        const full =
+          typeof meta.full_name === "string"
+            ? meta.full_name
+            : typeof meta.name === "string"
+              ? meta.name
+              : "";
         const [f, ...rest] = full.trim().split(/\s+/);
         setFirstName(f ?? "");
         setLastName(rest.join(" "));
@@ -115,7 +123,11 @@ function StartPage() {
   async function finishWorkspace(method: string) {
     setProgress("Setting up your workspace…");
     const res = await createWs({
-      data: { companyName: companyValue.trim(), firstName: firstName.trim(), lastName: lastName.trim() },
+      data: {
+        companyName: companyValue.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      },
     });
     if (!res.ok) {
       setError(res.message);
@@ -159,7 +171,11 @@ function StartPage() {
             lastName: lastName.trim(),
           }),
         });
-        const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
+        const body = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          message?: string;
+        };
         if (!res.ok || !body.ok) {
           if (res.status === 409 || body.error === "account_exists") {
             setSignInMode(true);
@@ -243,7 +259,11 @@ function StartPage() {
   }
 
   const termsLine = (
-    <label className="flex items-start gap-2 text-sm" style={{ color: "var(--mc-muted)" }} htmlFor="start-terms">
+    <label
+      className="flex items-start gap-2 text-sm"
+      style={{ color: "var(--mc-muted)" }}
+      htmlFor="start-terms"
+    >
       <input
         id="start-terms"
         type="checkbox"
@@ -267,6 +287,12 @@ function StartPage() {
     </label>
   );
 
+  // A guess made of one long run of letters ("Flowgroupventures") probably
+  // has its words joined: highlight the field so it gets a second look. The
+  // field is never focused for them, which would pull the cursor out of the
+  // email they are still typing.
+  const showCompanyHint = !companyTouched && !company && !!suggested;
+  const highlightCompany = showCompanyHint && guess.needsCheck;
   const companyField = (
     <div className="space-y-1.5">
       <Label htmlFor="start-company">Company</Label>
@@ -279,9 +305,16 @@ function StartPage() {
         }}
         placeholder="Your company"
         autoComplete="organization"
+        aria-describedby={showCompanyHint ? "start-company-hint" : undefined}
+        data-needs-check={highlightCompany ? "true" : undefined}
+        className={highlightCompany ? "ring-2 ring-amber-400 ring-offset-1" : undefined}
       />
-      {!companyTouched && suggested ? (
-        <p className="text-xs" style={{ color: "var(--mc-muted)" }}>
+      {showCompanyHint ? (
+        <p
+          id="start-company-hint"
+          className={highlightCompany ? "text-xs font-medium" : "text-xs"}
+          style={{ color: highlightCompany ? "var(--mc-text)" : "var(--mc-muted)" }}
+        >
           From your email. Change it if it's not right.
         </p>
       ) : null}
@@ -290,143 +323,222 @@ function StartPage() {
 
   return (
     <MissionControlScope>
-      <main className="mc-start mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center px-4 py-10 sm:px-6">
-        <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section className="flex flex-col items-center text-center md:items-start md:text-left">
-            <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
-            <p className="mc-eyebrow mt-5">{role ? "Deep Search Radar · activating" : "Deep Search Radar"}</p>
-            <h1 className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl" style={{ color: "var(--mc-text)" }}>
-              {role ? (
-                <>
-                  Activating your sourcing agents for <span style={{ color: "var(--mc-link)" }}>{role}</span>.
-                </>
-              ) : (
-                <>Create your account. Your role is next.</>
-              )}
-            </h1>
-            <p className="mt-3 text-base" style={{ color: "var(--mc-muted)" }}>
-              {role ? (
-                <>
-                  Create your account below, then paste the job description for <strong>{role}</strong> and we build the role. {START_REVIEW_LINE}
-                </>
-              ) : (
-                <>Next, paste the job description and we build the role. {START_REVIEW_LINE}</>
-              )}
-            </p>
-            <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }}>
-              Nothing to pay today. We confirm the brief and the price with you before the search starts.
-            </p>
-          </section>
-
-          <section className="mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
-            {phase === "checking" ? (
-              <div className="space-y-3" aria-busy="true">
-                <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
-                <div className="h-10 w-full animate-pulse rounded bg-muted" />
-                <div className="h-10 w-full animate-pulse rounded bg-muted" />
-              </div>
-            ) : phase === "workspace" ? (
-              <form onSubmit={submitWorkspace} className="space-y-4" noValidate>
-                <h2 id="start-form-heading" className="text-lg font-semibold" style={{ color: "var(--mc-text)" }}>
-                  One last detail
-                </h2>
-                <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
-                  Signed in as {email || "your account"}. Which company are you hiring for?
-                </p>
-                {companyField}
-                {termsLine}
-                {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
-                ) : null}
-                <PrimaryButton type="submit" className="w-full">
-                  Create my workspace
-                </PrimaryButton>
-              </form>
-            ) : (
-              <form onSubmit={submit} className="space-y-4" noValidate>
-                <h2 id="start-form-heading" className="text-lg font-semibold" style={{ color: "var(--mc-text)" }}>
-                  {signInMode ? "Sign in to continue" : "Your account"}
-                </h2>
-                {!signInMode ? (
+      <div className="flex min-h-dvh flex-col">
+        {/* Minimal top bar: the way back to the site, and sign-in for existing accounts. */}
+        <header className="w-full border-b" style={{ borderColor: "var(--mc-border)" }}>
+          <div className="mx-auto flex h-[60px] w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+            <Link
+              to="/"
+              aria-label="TaaSFlow — Home"
+              className="inline-flex min-h-11 shrink-0 items-center"
+              data-testid="start-home-link"
+            >
+              <img
+                src={brand.logos.primary}
+                alt="TaaSFlow"
+                width={116}
+                height={28}
+                className="h-7 w-auto max-w-none shrink-0"
+              />
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+              style={{ color: "var(--mc-link)" }}
+            >
+              Sign in
+            </Link>
+          </div>
+        </header>
+        <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
+          <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <section className="flex flex-col items-center text-center md:items-start md:text-left">
+              <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+              <p className="mc-eyebrow mt-5">
+                {role ? "Deep Search Radar · activating" : "Deep Search Radar"}
+              </p>
+              <h1
+                className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl"
+                style={{ color: "var(--mc-text)" }}
+              >
+                {role ? (
                   <>
-                    <SecondaryButton type="button" className="w-full" onClick={() => void google()} disabled={phase === "busy"}>
-                      Continue with Google
-                    </SecondaryButton>
-                    <p className="text-center text-xs uppercase tracking-wide" style={{ color: "var(--mc-muted)" }}>
-                      or with your work email
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="start-first">First name</Label>
-                        <Input id="start-first" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="start-last">Last name</Label>
-                        <Input id="start-last" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
-                      </div>
-                    </div>
+                    Activating your sourcing agents for{" "}
+                    <span style={{ color: "var(--mc-link)" }}>{role}</span>.
                   </>
-                ) : null}
-                <div className="space-y-1.5">
-                  <Label htmlFor="start-email">Work email</Label>
-                  <Input
-                    id="start-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    inputMode="email"
-                  />
+                ) : (
+                  <>Create your account. Your role is next.</>
+                )}
+              </h1>
+              <p className="mt-3 text-base" style={{ color: "var(--mc-muted)" }}>
+                {role ? (
+                  <>
+                    Create your account below, then paste the job description for{" "}
+                    <strong>{role}</strong> and we build the role. {START_REVIEW_LINE}
+                  </>
+                ) : (
+                  <>Next, paste the job description and we build the role. {START_REVIEW_LINE}</>
+                )}
+              </p>
+              <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }}>
+                Nothing to pay today. We confirm the brief and the price with you before the search
+                starts.
+              </p>
+            </section>
+
+            <section className="mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
+              {phase === "checking" ? (
+                <div className="space-y-3" aria-busy="true">
+                  <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-10 w-full animate-pulse rounded bg-muted" />
+                  <div className="h-10 w-full animate-pulse rounded bg-muted" />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="start-password">Password</Label>
-                  <Input
-                    id="start-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={signInMode ? "current-password" : "new-password"}
-                  />
-                  {!signInMode ? (
-                    <p className="text-xs" style={{ color: "var(--mc-muted)" }}>
-                      At least {MIN_ACCOUNT_PASSWORD} characters.
+              ) : phase === "workspace" ? (
+                <form onSubmit={submitWorkspace} className="space-y-4" noValidate>
+                  <h2
+                    id="start-form-heading"
+                    className="text-lg font-semibold"
+                    style={{ color: "var(--mc-text)" }}
+                  >
+                    One last detail
+                  </h2>
+                  <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
+                    Signed in as {email || "your account"}. Which company are you hiring for?
+                  </p>
+                  {companyField}
+                  {termsLine}
+                  {error ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {error}
                     </p>
                   ) : null}
-                </div>
-                {!signInMode ? companyField : null}
-                {!signInMode ? termsLine : null}
-                {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
-                ) : null}
-                <PrimaryButton type="submit" className="w-full" disabled={phase === "busy"} data-testid="start-submit">
-                  {phase === "busy" ? progress || "Working…" : signInMode ? "Sign in and continue" : "Create my account"}
-                </PrimaryButton>
-                <p aria-live="polite" className="sr-only">
-                  {phase === "busy" ? progress : ""}
-                </p>
-                <p className="text-center text-sm" style={{ color: "var(--mc-muted)" }}>
-                  {signInMode ? (
-                    <button type="button" className="underline" onClick={() => setSignInMode(false)}>
-                      Create a new account instead
-                    </button>
-                  ) : (
+                  <PrimaryButton type="submit" className="w-full">
+                    Create my workspace
+                  </PrimaryButton>
+                </form>
+              ) : (
+                <form onSubmit={submit} className="space-y-4" noValidate>
+                  <h2
+                    id="start-form-heading"
+                    className="text-lg font-semibold"
+                    style={{ color: "var(--mc-text)" }}
+                  >
+                    {signInMode ? "Sign in to continue" : "Your account"}
+                  </h2>
+                  {!signInMode ? (
                     <>
-                      Already have an account?{" "}
-                      <button type="button" className="underline" onClick={() => setSignInMode(true)}>
-                        Sign in
-                      </button>
+                      <SecondaryButton
+                        type="button"
+                        className="w-full"
+                        onClick={() => void google()}
+                        disabled={phase === "busy"}
+                      >
+                        Continue with Google
+                      </SecondaryButton>
+                      <p
+                        className="text-center text-xs uppercase tracking-wide"
+                        style={{ color: "var(--mc-muted)" }}
+                      >
+                        or with your work email
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="start-first">First name</Label>
+                          <Input
+                            id="start-first"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            autoComplete="given-name"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="start-last">Last name</Label>
+                          <Input
+                            id="start-last"
+                            value={lastName}
+                            onChange={(e) => setLastName(e.target.value)}
+                            autoComplete="family-name"
+                          />
+                        </div>
+                      </div>
                     </>
-                  )}
-                </p>
-              </form>
-            )}
-          </section>
-        </div>
-      </main>
+                  ) : null}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="start-email">Work email</Label>
+                    <Input
+                      id="start-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="email"
+                      inputMode="email"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="start-password">Password</Label>
+                    <Input
+                      id="start-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete={signInMode ? "current-password" : "new-password"}
+                    />
+                    {!signInMode ? (
+                      <p className="text-xs" style={{ color: "var(--mc-muted)" }}>
+                        At least {MIN_ACCOUNT_PASSWORD} characters.
+                      </p>
+                    ) : null}
+                  </div>
+                  {!signInMode ? companyField : null}
+                  {!signInMode ? termsLine : null}
+                  {error ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {error}
+                    </p>
+                  ) : null}
+                  <PrimaryButton
+                    type="submit"
+                    className="w-full"
+                    disabled={phase === "busy"}
+                    data-testid="start-submit"
+                  >
+                    {phase === "busy"
+                      ? progress || "Working…"
+                      : signInMode
+                        ? "Sign in and continue"
+                        : "Create my account"}
+                  </PrimaryButton>
+                  <p aria-live="polite" className="sr-only">
+                    {phase === "busy" ? progress : ""}
+                  </p>
+                  <p className="text-center text-sm" style={{ color: "var(--mc-muted)" }}>
+                    {signInMode ? (
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setSignInMode(false)}
+                      >
+                        Create a new account instead
+                      </button>
+                    ) : (
+                      <>
+                        Already have an account?{" "}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => setSignInMode(true)}
+                        >
+                          Sign in
+                        </button>
+                      </>
+                    )}
+                  </p>
+                </form>
+              )}
+            </section>
+          </div>
+        </main>
+      </div>
     </MissionControlScope>
   );
 }

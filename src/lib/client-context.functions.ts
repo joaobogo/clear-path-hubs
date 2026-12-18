@@ -7,14 +7,10 @@ import { z } from "zod";
 import { CLIENT_PERMISSIONS, type ClientPermission } from "@/lib/authz";
 import { computeRoleLaunchState } from "@/lib/role-launch.server";
 import { DECLINE_REASONS } from "@/lib/client-decision-reasons";
-import {
-  DEAL_BREAKER_REASON_CODES,
-  normalizeDealBreakers,
-} from "@/lib/client-deal-breakers";
+import { DEAL_BREAKER_REASON_CODES, normalizeDealBreakers } from "@/lib/client-deal-breakers";
 
 import {
   CLIENT_CANDIDATE_SELECT,
-
   loadKpiRows,
   loadRoleStageDates,
   computeKpis,
@@ -120,7 +116,7 @@ export const getClientContext = createServerFn({ method: "GET" })
           name: publicOrgNameOr(m.organizations?.name, "Organization"),
         })),
         isStaff,
-        onboarding,
+        onboarding: { ...onboarding, has_roles: null as boolean | null },
       };
     }
     const parentId = (active.organizations?.parent_organization_id ?? null) as string | null;
@@ -133,6 +129,17 @@ export const getClientContext = createServerFn({ method: "GET" })
         .maybeSingle();
       parentName = (parentOrg as { name?: string | null } | null)?.name ?? null;
     }
+    // Whether the workspace has any role yet. The welcome tour waits until it
+    // does, so it never covers the first "New role" form after sign-up
+    // (onboarding-tour-gate.ts). A failed read reads as unknown (null), and
+    // unknown keeps the tour closed.
+    // An existence probe, not a business figure: one id at most.
+    const { data: anyRole, error: anyRoleError } = await context.supabase
+      .from("positions")
+      .select("id")
+      .eq("organization_id", active.organization_id)
+      .limit(1);
+    const hasRoles: boolean | null = anyRoleError ? null : (anyRole ?? []).length > 0;
     return {
       active: {
         organization_id: active.organization_id,
@@ -161,7 +168,7 @@ export const getClientContext = createServerFn({ method: "GET" })
         name: publicOrgNameOr(m.organizations?.name, "Organization"),
       })),
       isStaff,
-      onboarding,
+      onboarding: { ...onboarding, has_roles: hasRoles },
     };
   });
 

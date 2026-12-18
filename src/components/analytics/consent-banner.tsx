@@ -135,7 +135,6 @@ export function ConsentBanner() {
 
   if (!open) return null;
 
-
   const close = () => {
     setOpen(false);
     setForced(false);
@@ -189,7 +188,7 @@ export function ConsentBanner() {
                 // via "Manage", so "nothing loads until you allow it" would
                 // be false there.
                 optIn
-                ? "Our business-visitor tool (RB2B) runs on every page. Google Analytics runs with storage switched off — it sets no cookies — and only starts full measurement if you allow analytics. Advertising tags wait for your choice."
+                ? "Our business-visitor tool (RB2B) runs on every page. Until you choose, Google Analytics runs with storage switched off — it sets no cookies — and only starts full measurement if you allow analytics. Decline all and it does not load at all. Advertising tags wait for your choice."
                 : "Our business-visitor tool (RB2B) runs on every page. Analytics and advertising run by default where you are; turn either off below and the choice is kept on this device."}{" "}
             <a href="/privacy" className="underline">
               Privacy policy
@@ -203,9 +202,8 @@ export function ConsentBanner() {
                 <span className="text-sm">
                   <span className="font-medium text-foreground">Analytics</span>
                   <span className="block text-muted-foreground">
-                    Full Google Analytics measurement plus session quality tools
-                    (Clarity, Hotjar). Declined, Google Analytics runs
-                    restricted with no identifiers stored.
+                    Full Google Analytics measurement plus session quality tools (Clarity, Hotjar).
+                    Declined, Google Analytics does not load and nothing is sent to it.
                   </span>
                 </span>
                 <Switch
@@ -229,9 +227,8 @@ export function ConsentBanner() {
                 />
               </label>
               <p className="text-xs text-muted-foreground">
-                Always on — sign-in, security, saving this choice, restricted
-                traffic counts, and our business-visitor identification tool
-                (RB2B).
+                Always on — sign-in, security, saving this choice, restricted traffic counts, and
+                our business-visitor identification tool (RB2B).
               </p>
             </div>
           )}
@@ -240,12 +237,7 @@ export function ConsentBanner() {
         <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end [&>button]:min-h-9 md:[&>button]:min-h-8">
           {slim ? (
             <>
-              <Button
-                ref={firstControl}
-                variant="ghost"
-                size="sm"
-                onClick={() => setDetails(true)}
-              >
+              <Button ref={firstControl} variant="ghost" size="sm" onClick={() => setDetails(true)}>
                 Manage
               </Button>
               <Button size="sm" onClick={dismissNotice}>
@@ -276,12 +268,7 @@ export function ConsentBanner() {
                   met "Decline all" before they could see what they were
                   deciding about (audit #8, TF8-09). The panel focuses its
                   Analytics switch now. */}
-              <Button
-                variant="outline"
-                size="sm"
-                onPointerDown={rejectAll}
-                onClick={rejectAll}
-              >
+              <Button variant="outline" size="sm" onPointerDown={rejectAll} onClick={rejectAll}>
                 Decline all
               </Button>
               {details ? (

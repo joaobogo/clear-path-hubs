@@ -125,6 +125,11 @@ export function LaunchSequence(props: {
               {m.roleLine}
             </p>
           ) : null}
+          {m.reviewNote ? (
+            <p className="mt-2 text-sm font-medium" style={{ color: "var(--mc-text-2)" }} data-testid="launch-review-note">
+              {m.reviewNote}
+            </p>
+          ) : null}
           {props.toolbar ? <div className="mt-3 flex flex-wrap gap-2">{props.toolbar}</div> : null}
         </div>
         <SecondaryButton onClick={replay} disabled={m.log.length < 2} aria-label="Replay the launch sequence">

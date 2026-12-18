@@ -127,10 +127,12 @@ export function resolveNoRolesState(signals: {
       id: "roles.closed",
       icon: "roles",
       tone: "expected",
-      title: "No closed roles yet",
-      why: "No role has been filled or closed so far.",
+      // The tab is "Archived": say so, and name archiving as a way in.
+      title: "No archived roles yet",
+      why: "No role has been filled, closed or archived so far.",
       expected: EXPECTED_QUIET,
-      populates: "Roles move here once they are filled or closed, with their hire record attached.",
+      populates:
+        "Roles move here once they are filled, closed or archived. You can restore an archived role from here.",
       activity: NOTHING_RUNNING,
       action: { label: "See active roles", to: "/client/positions" },
     };

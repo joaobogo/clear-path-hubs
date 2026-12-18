@@ -13,6 +13,8 @@
 // Same threshold as UnicornMarker (score-counts isUnicornScore).
 import { UNICORN_SCORE } from "@/lib/scoring/bands";
 import { formatShortDayMonth, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
+import { REVIEW_SENTENCE } from "@/config/cta";
+import type { SetupRole } from "@/lib/client/roles-in-setup";
 
 export type CardRole = {
   position_id: string;
@@ -43,7 +45,7 @@ export type RoleCardModel = {
   big: { value: number; label: string } | null;
   sentence: string | null;
   button: {
-    label: "Review candidates" | "Open role";
+    label: "Review candidates" | "Open role" | "Finish role";
     to: string;
     params?: Record<string, string>;
     search?: Record<string, unknown>;
@@ -137,8 +139,49 @@ export function roleCardModel(
   };
 }
 
-/** "6 of 9 roles shown" style summary for the section header. */
-export function rolesSummary(shown: number, total: number | null | undefined): string {
-  if (total != null && total > shown) return `${shown} of ${total} open roles`;
-  return `${shown} open ${shown === 1 ? "role" : "roles"}`;
+/**
+ * A role that is not live yet (roles-in-setup): a draft, or a brief we are
+ * reviewing. No stage bar, no numbers: nothing has started, so nothing is
+ * claimed. Under review says when the agents start (REVIEW_SENTENCE); a
+ * draft says what is left to do and opens the editor.
+ */
+export function setupRoleCardModel(role: SetupRole): RoleCardModel {
+  const draft = role.state === "draft";
+  return {
+    positionId: role.position_id,
+    title: role.title,
+    pill: { tone: "neutral", text: role.client_status?.label || (draft ? "Draft" : "Under review") },
+    stage: null,
+    big: null,
+    sentence: draft ? "Finish the brief and send it. We review it, then the agents start." : REVIEW_SENTENCE,
+    button: draft
+      ? { label: "Finish role", to: "/client/positions/$id/edit", params: { id: role.position_id } }
+      : { label: "Open role", to: "/client/positions/$id", params: { id: role.position_id } },
+    emphasis: "default",
+    topFit: null,
+  };
+}
+
+/**
+ * "6 of 9 roles shown" style summary for the section header. Roles that are
+ * not live yet are named apart ("1 under review", "1 draft"), so a role we are
+ * still reviewing is never counted as an open role.
+ */
+export function rolesSummary(
+  shown: number,
+  total: number | null | undefined,
+  setup: { underReview?: number; drafts?: number } = {},
+): string {
+  const review = setup.underReview ?? 0;
+  const drafts = setup.drafts ?? 0;
+  const extra = [
+    review > 0 ? `${review} under review` : "",
+    drafts > 0 ? `${drafts} ${drafts === 1 ? "draft" : "drafts"}` : "",
+  ].filter(Boolean);
+  const live =
+    total != null && total > shown
+      ? `${shown} of ${total} open roles`
+      : `${shown} open ${shown === 1 ? "role" : "roles"}`;
+  if (extra.length === 0) return live;
+  return [...(shown > 0 || (total ?? 0) > 0 ? [live] : []), ...extra].join(" · ");
 }

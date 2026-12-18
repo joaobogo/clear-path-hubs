@@ -6,6 +6,8 @@ import { SurfaceState } from "@/components/ds/surface-state";
 import { resolveNoRolesState } from "@/lib/empty-states/empty-state-catalogue";
 import { clientRoleStatusLabel, type ClientRoleStatus } from "@/lib/client-role-status";
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
+import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { isRoleArchived } from "@/lib/positions/role-archive";
 
 export type Row = {
   id: string;
@@ -16,6 +18,8 @@ export type Row = {
   employment_type: string | null;
   seniority: string | null;
   updated_at: string | null;
+  /** First submission; decides where Restore puts an archived role. */
+  submitted_at?: string | null;
   kpis: {
     delivered: number;
     top: number;
@@ -121,8 +125,10 @@ export function PortfolioSnapshot({
  * a slim five-step bar and one line ("6 waiting on you · best fit 100"). The
  * long pipeline sentence and stage dates sit behind the (i) (audit 14 Dec, M10).
  */
-export function PositionCard({ p }: { p: Row }) {
+export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: string | null }) {
   const waiting = Number(p.kpis.waiting_on_you ?? 0);
+  // Archived roles carry their way back on the card (it sits outside the link).
+  const showRestore = !!restoreOrgId && isRoleArchived(p.status);
   const details = [
     p.pipeline_line ?? progressSummary(p),
     p.progress?.caption,
@@ -136,7 +142,7 @@ export function PositionCard({ p }: { p: Row }) {
         to="/client/positions/$id"
         search={(prev: Record<string, unknown>) => prev}
         params={{ id: p.id }}
-        className="group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 pr-10 transition hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={`group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 pr-10 transition hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary${showRestore ? " pb-16" : ""}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -192,15 +198,32 @@ export function PositionCard({ p }: { p: Row }) {
           className="absolute right-3 top-5"
         />
       )}
+      {showRestore && (
+        <div className="absolute bottom-4 left-5">
+          <RestoreRoleButton
+            orgId={restoreOrgId!}
+            positionId={p.id}
+            title={p.title}
+            submittedAt={p.submitted_at ?? null}
+          />
+        </div>
+      )}
     </li>
   );
 }
 
-export function CompactList({ rows }: { rows: Row[] }) {
+export function CompactList({
+  rows,
+  restoreOrgId,
+}: {
+  rows: Row[];
+  /** Set when the viewer may restore archived roles in this workspace. */
+  restoreOrgId?: string | null;
+}) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((p) => (
-        <PositionCard key={p.id} p={p} />
+        <PositionCard key={p.id} p={p} restoreOrgId={restoreOrgId} />
       ))}
     </ul>
   );

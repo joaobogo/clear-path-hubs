@@ -4,7 +4,9 @@
  * CONSENT: RB2B is exempt — it runs on every public page whatever the visitor
  * chose (owner's decision, 2026-09-07; see rb2bHeadLinks below and
  * ALWAYS_ON_TRACKERS in ./consent). GA4 boots restricted by Consent Mode with
- * storage denied and upgrades only if analytics is allowed. Every OTHER tag
+ * storage denied and upgrades only if analytics is allowed; once analytics is
+ * explicitly declined it does not load at all, and a resident copy is switched
+ * off with its kill switch (hasDeclinedAnalytics in ./consent). Every OTHER tag
  * waits for its consent category, where "permitted before the visitor decides"
  * is the regional rule in ./consent — prior opt-in in the EU/EEA, UK and
  * Switzerland, permitted by default elsewhere.
@@ -17,10 +19,14 @@
  * Dormant until their env var is set: Meta, Clarity, Hotjar.
  */
 
-import { type ConsentCategory, isTrackerAllowed } from "./consent";
+import {
+  type ConsentCategory,
+  CONSENT_STORAGE_KEY,
+  CONSENT_VERSION,
+  hasDeclinedAnalytics,
+  isTrackerAllowed,
+} from "./consent";
 import { resolveConversion } from "./conversion-map";
-
-
 
 const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID || "G-HJ2ECKCNK4";
 
@@ -75,7 +81,8 @@ function redactLocationForCurrentPage(payload: Record<string, unknown>): Record<
   const bare = redactPageLocation(window.location.href);
   window.gtag?.("set", { page_location: bare });
   const out: Record<string, unknown> = { ...payload, page_location: bare };
-  if (typeof out.page_referrer === "string") out.page_referrer = redactPageLocation(out.page_referrer);
+  if (typeof out.page_referrer === "string")
+    out.page_referrer = redactPageLocation(out.page_referrer);
   return out;
 }
 
@@ -110,13 +117,7 @@ const LINKEDIN_ID = import.meta.env.VITE_LINKEDIN_PARTNER_ID || "10685401";
 const CLARITY_ID = import.meta.env.VITE_CLARITY_ID || "";
 const HOTJAR_ID = import.meta.env.VITE_HOTJAR_ID || "";
 
-type TrackerKey =
-  | "ga4"
-  | "rb2b"
-  | "meta"
-  | "linkedin"
-  | "clarity"
-  | "hotjar";
+type TrackerKey = "ga4" | "rb2b" | "meta" | "linkedin" | "clarity" | "hotjar";
 
 type TrackerStatus = {
   status: "loaded" | "pending" | "missing" | "missing-config";
@@ -146,7 +147,10 @@ declare global {
 }
 
 /** RB2B's CDN and API — preconnected from the root head so the boot is not waiting on DNS/TLS. */
-export const RB2B_ORIGINS = ["https://ddwl4m2hdecbv.cloudfront.net", "https://app.rb2b.com"] as const;
+export const RB2B_ORIGINS = [
+  "https://ddwl4m2hdecbv.cloudfront.net",
+  "https://app.rb2b.com",
+] as const;
 
 /** The vendor script for this account. */
 export const RB2B_SRC = RB2B_ID
@@ -214,6 +218,18 @@ export function rb2bHeadScripts(pathname: string): HeadScript[] {
  * tracker (LinkedIn, Meta, Clarity, Hotjar) is injected by the client-side
  * initialisers only once its category is permitted.
  */
+/**
+ * Inline JS for the head snippet: an explicit analytics decline stored on this
+ * device ("Decline all", or analytics unticked) sets GA's kill switch and stops
+ * before gtag.js is requested. Without it the snippet loaded GA on every page
+ * and Consent Mode kept sending cookieless hits after "Decline all" (QA, Dec
+ * 2026). Mirrors hasDeclinedAnalytics() in ./consent; any read error loads
+ * nothing extra — it falls through to the Consent Mode boot with storage denied.
+ */
+export const DECLINED_ANALYTICS_JS = `try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(
+  CONSENT_STORAGE_KEY,
+)})||"null");if(c&&c.version===${CONSENT_VERSION}&&c.analytics===false){window["ga-disable-"+id]=true;window.__tfGaDeclined=1;return;}}catch(e){}`;
+
 export const HEAD_BOOT_SNIPPETS: { key: TrackerKey; children: string }[] = [
   // GA4: define dataLayer/gtag and consent state before gtag.js arrives.
   // We initialize with 'denied' to prevent storage before consent.
@@ -221,7 +237,7 @@ export const HEAD_BOOT_SNIPPETS: { key: TrackerKey; children: string }[] = [
     ? [
         {
           key: "ga4" as TrackerKey,
-          children: `(function(id){if(window.__tfGa4)return;if(${WORKSPACE_TEST_JS}){window["ga-disable-"+id]=true;return;}window.__tfGa4=1;window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments)};gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});gtag('js',new Date());gtag('config',id,{send_page_view:false,anonymize_ip:true,client_storage:'none'});var s=document.createElement('script');s.async=true;s.setAttribute('data-tracker','ga4');s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.appendChild(s);})(${JSON.stringify(GA_ID)});`,
+          children: `(function(id){if(window.__tfGa4)return;if(${WORKSPACE_TEST_JS}){window["ga-disable-"+id]=true;return;}${DECLINED_ANALYTICS_JS}window.__tfGa4=1;window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments)};gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});gtag('js',new Date());gtag('config',id,{send_page_view:false,anonymize_ip:true,client_storage:'none'});var s=document.createElement('script');s.async=true;s.setAttribute('data-tracker','ga4');s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.appendChild(s);})(${JSON.stringify(GA_ID)});`,
         },
       ]
     : []),
@@ -230,8 +246,7 @@ export const HEAD_BOOT_SNIPPETS: { key: TrackerKey; children: string }[] = [
 /** True when a tag's script is already in the document (head snippet ran). */
 function alreadyInDocument(key: TrackerKey): boolean {
   return (
-    typeof document !== "undefined" &&
-    !!document.querySelector(`script[data-tracker="${key}"]`)
+    typeof document !== "undefined" && !!document.querySelector(`script[data-tracker="${key}"]`)
   );
 }
 
@@ -263,7 +278,39 @@ function injectScript(
 
 /* ---------------------------------------------------------------- GA4 --- */
 
+/** True while GA's kill switch is set because the visitor declined analytics. */
+let gaDisabledByDecline = false;
+
+/**
+ * An explicit analytics decline turns GA4 off completely: its kill switch is
+ * set, so gtag.js — if it is already resident from earlier in this page life —
+ * sends nothing more, not even its own automatic (enhanced measurement) hits,
+ * and nothing is loaded if it is not. Returns true when GA must stay off.
+ */
+function applyGaDecline(): boolean {
+  if (!GA_ID) return true;
+  const flags = window as unknown as Record<string, unknown>;
+  if (hasDeclinedAnalytics()) {
+    flags[gaDisableFlag()] = true;
+    gaDisabledByDecline = true;
+    return true;
+  }
+  if (gaDisabledByDecline || flags.__tfGaDeclined) {
+    // The visitor has since allowed analytics: lift only the switch a decline
+    // set (here or in the head snippet), never the workspace one.
+    flags[gaDisableFlag()] = false;
+    gaDisabledByDecline = false;
+    flags.__tfGaDeclined = undefined;
+  }
+  return false;
+}
+
 function initGA4() {
+  if (applyGaDecline()) {
+    // Already resident (declined mid-visit): deny storage and clear _ga too.
+    if (window.gtag) syncGA4Consent();
+    return;
+  }
   if (alreadyInDocument("ga4")) {
     loaded.add("ga4");
     syncGA4Consent();
@@ -299,7 +346,7 @@ function initGA4() {
 /** Upgrades GA4 from cookieless to full measurement once analytics is allowed. */
 function syncGA4Consent() {
   if (!window.gtag) return;
-  const allowed = isTrackerAllowed("ga4", "analytics");
+  const allowed = !hasDeclinedAnalytics() && isTrackerAllowed("ga4", "analytics");
   window.gtag("consent", "update", {
     analytics_storage: allowed ? "granted" : "denied",
     ad_storage: "denied",
@@ -345,7 +392,6 @@ function clearGaCookies(): void {
   }
 }
 
-
 /* --------------------------------------------------------------- RB2B --- */
 
 function initRB2B() {
@@ -364,8 +410,6 @@ function initRB2B() {
   if (window.reb2b) return;
   injectScript("rb2b", { src: RB2B_SRC, async: true });
 }
-
-
 
 /* --------------------------------------------------- dormant trackers --- */
 
@@ -480,8 +524,6 @@ export function initializeTrackers() {
   safe(flushPendingEvents);
 }
 
-
-
 function trackerForUri(uri: string): string {
   if (/google-analytics|googletagmanager/.test(uri)) return "ga4";
   // app.rb2b.com is the API the vendor script calls once loaded; without it a
@@ -497,10 +539,35 @@ function trackerForUri(uri: string): string {
 /* -------------------------------------------------------------- events -- */
 
 const PII_KEYS = new Set([
-  "email","phone","name","fullName","full_name","cv","resume","score","candidateId",
-  "candidate_id","clientId","client_id","address","password","rawText","parsedData",
-  "internalNote","adminComment","feedback","applicationId","application_id","cvUrl",
-  "cv_url","resumeUrl","resume_url","adminNote","clientNote","token","access_token",
+  "email",
+  "phone",
+  "name",
+  "fullName",
+  "full_name",
+  "cv",
+  "resume",
+  "score",
+  "candidateId",
+  "candidate_id",
+  "clientId",
+  "client_id",
+  "address",
+  "password",
+  "rawText",
+  "parsedData",
+  "internalNote",
+  "adminComment",
+  "feedback",
+  "applicationId",
+  "application_id",
+  "cvUrl",
+  "cv_url",
+  "resumeUrl",
+  "resume_url",
+  "adminNote",
+  "clientNote",
+  "token",
+  "access_token",
 ]);
 
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
@@ -534,7 +601,7 @@ function flushPendingEvents() {
   const queued = pending.splice(0, pending.length);
   // No GA4 (declined and not strictly necessary) — the queue is dropped, never
   // replayed to a tracker the visitor did not allow.
-  if (!window.gtag) return;
+  if (!window.gtag || hasDeclinedAnalytics()) return;
   for (const { name, payload } of queued) send(name, payload);
 }
 
@@ -599,23 +666,32 @@ function send(name: string, rawPayload: Record<string, unknown>) {
   const mapped = resolveConversion(name, payload);
   const delivered: string[] = [];
 
-  // GA4 always receives the event; Consent Mode decides whether it is
-  // cookieless or full. Session-recording tools stay consent-gated.
-  if (window.gtag) delivered.push("ga4");
-  window.gtag?.("event", mapped.ga4Event, payload);
-  window.dataLayer?.push({ event: mapped.ga4Event, ...payload });
-  if (window.clarity) delivered.push("clarity");
-  window.clarity?.("event", mapped.label);
-  if (window.hj) delivered.push("hotjar");
-  window.hj?.("event", mapped.label);
-
-  if (mapped.meta) {
-    if (window.fbq) delivered.push("meta");
-    window.fbq?.("track", mapped.meta.event, mapped.meta.params);
+  // GA4 receives the event unless analytics was explicitly declined; before
+  // any decision Consent Mode decides whether it is cookieless or full. Every
+  // other tag is checked against its category at SEND time as well as at
+  // boot: a tag that loaded before a mid-visit "Decline all" stays resident
+  // until the next page load, but is sent nothing more.
+  if (window.gtag && !hasDeclinedAnalytics()) {
+    delivered.push("ga4");
+    window.gtag("event", mapped.ga4Event, payload);
+    window.dataLayer?.push({ event: mapped.ga4Event, ...payload });
   }
-  if (mapped.linkedin) {
-    if (window.lintrk) delivered.push("linkedin");
-    window.lintrk?.("track", mapped.linkedin);
+  if (window.clarity && isTrackerAllowed("clarity", "analytics")) {
+    delivered.push("clarity");
+    window.clarity("event", mapped.label);
+  }
+  if (window.hj && isTrackerAllowed("hotjar", "analytics")) {
+    delivered.push("hotjar");
+    window.hj("event", mapped.label);
+  }
+
+  if (mapped.meta && window.fbq && isTrackerAllowed("meta", "marketing")) {
+    delivered.push("meta");
+    window.fbq("track", mapped.meta.event, mapped.meta.params);
+  }
+  if (mapped.linkedin && window.lintrk && isTrackerAllowed("linkedin", "marketing")) {
+    delivered.push("linkedin");
+    window.lintrk("track", mapped.linkedin);
   }
 
   recordEvent({
@@ -665,8 +741,6 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
   });
 }
 
-
-
 /**
  * SPA navigations: several tags only measure a view at document load, so a
  * client-side route change needs an explicit nudge per provider on top of the
@@ -686,12 +760,14 @@ function notifyRouteChange(params: Record<string, unknown>) {
   const title = String(params.page_title ?? "");
 
   // GA4: keep every subsequent event attributed to the new page.
-  safe(() =>
-    window.gtag?.("set", {
-      page_path: path,
-      page_location: location,
-      page_title: title,
-    }),
+  safe(
+    () =>
+      !hasDeclinedAnalytics() &&
+      window.gtag?.("set", {
+        page_path: path,
+        page_location: location,
+        page_title: title,
+      }),
   );
 
   // RB2B: re-trigger identification for the new page.
@@ -716,6 +792,7 @@ function notifyRouteChange(params: Record<string, unknown>) {
   // LinkedIn Insight Tag only reports on script load, so reload it per route.
   safe(() => {
     if (!LINKEDIN_ID || !window.lintrk) return;
+    if (!isTrackerAllowed("linkedin", "marketing")) return;
     document
       .querySelectorAll('script[data-tracker-reload="linkedin"]')
       .forEach((el) => el.remove());
@@ -728,8 +805,12 @@ function notifyRouteChange(params: Record<string, unknown>) {
   });
 
   // Session-recording tools track virtual page changes explicitly.
-  safe(() => window.hj?.("stateChange", location || path));
-  safe(() => window.clarity?.("set", "page_path", path));
+  safe(
+    () => isTrackerAllowed("hotjar", "analytics") && window.hj?.("stateChange", location || path),
+  );
+  safe(
+    () => isTrackerAllowed("clarity", "analytics") && window.clarity?.("set", "page_path", path),
+  );
 }
 
 export function trackPageView(params: Record<string, unknown>) {
@@ -738,8 +819,6 @@ export function trackPageView(params: Record<string, unknown>) {
   trackEvent("page_view", params);
   if (typeof window !== "undefined") notifyRouteChange(params);
 }
-
-
 
 /**
  * @deprecated Prefer `trackCtaClick` from `@/lib/tracking/conversions`, which
@@ -754,14 +833,9 @@ export function trackCtaClick(cta: string, params: Record<string, unknown> = {})
 
 export function verifyTrackers(): Record<TrackerKey, TrackerStatus> {
   const has = (key: TrackerKey) =>
-    typeof document !== "undefined" &&
-    !!document.querySelector(`script[data-tracker="${key}"]`);
+    typeof document !== "undefined" && !!document.querySelector(`script[data-tracker="${key}"]`);
 
-  const build = (
-    key: TrackerKey,
-    id: string,
-    ready: boolean,
-  ): TrackerStatus => {
+  const build = (key: TrackerKey, id: string, ready: boolean): TrackerStatus => {
     if (!id) return { status: "missing-config", id: null, detail: "env var not set" };
 
     const category = TRACKER_CATEGORY[key];
@@ -808,7 +882,9 @@ export function trackSignUp(params: { method?: string; source?: string } = {}) {
  * The first role was deployed: the agents start once the team confirms the
  * brief. Never send the role title or company name, only ids and the source.
  */
-export function trackRoleDeployed(params: { positionId?: string; source?: string; firstRole?: boolean } = {}) {
+export function trackRoleDeployed(
+  params: { positionId?: string; source?: string; firstRole?: boolean } = {},
+) {
   trackEvent("role_deployed", {
     position_id: params.positionId,
     source: params.source ?? "start",
