@@ -1,0 +1,12 @@
+CREATE INDEX IF NOT EXISTS audit_events_entity_id_idx ON public.audit_events USING btree (entity_id);
+CREATE INDEX IF NOT EXISTS audit_events_before_state_gin ON public.audit_events USING gin (before_state jsonb_path_ops);
+CREATE INDEX IF NOT EXISTS audit_events_after_state_gin ON public.audit_events USING gin (after_state jsonb_path_ops);
+CREATE INDEX IF NOT EXISTS eligibility_checks_position_id_idx ON public.eligibility_checks (position_id);
+CREATE INDEX IF NOT EXISTS intake_submissions_position_id_idx ON public.intake_submissions (position_id);
+CREATE INDEX IF NOT EXISTS notification_events_position_id_idx ON public.notification_events (position_id);
+CREATE INDEX IF NOT EXISTS score_decisions_score_run_id_idx ON public.score_decisions (score_run_id);
+CREATE INDEX IF NOT EXISTS scoring_orphans_score_run_id_idx ON public.scoring_orphans (score_run_id);
+CREATE INDEX IF NOT EXISTS shortlist_shares_position_id_idx ON public.shortlist_shares (position_id);
+CREATE INDEX IF NOT EXISTS talent_memory_source_position_id_idx ON public.talent_memory (source_position_id);
+CREATE INDEX IF NOT EXISTS talent_memory_events_position_id_idx ON public.talent_memory_events (position_id);
+CREATE INDEX IF NOT EXISTS tasks_position_id_idx ON public.tasks (position_id);

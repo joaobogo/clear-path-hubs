@@ -183,6 +183,13 @@
       "when": 1797599557622,
       "tag": "0025_require_never_submitted_for_client_archived_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797616045340,
+      "tag": "0026_speed_up_role_delete_indexes",
+      "breakpoints": true
     }
   ]
 }
