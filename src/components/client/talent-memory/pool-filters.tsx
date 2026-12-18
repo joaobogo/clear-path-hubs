@@ -21,7 +21,7 @@ export type PoolFilterState = {
 };
 
 /** Consent decides who may be contacted, so it is a first-class filter here. */
-const CONSENT_OPTIONS = [
+export const CONSENT_OPTIONS = [
   { key: "all", label: "Any consent" },
   { key: "granted", label: "Consent granted" },
   { key: "pending", label: "Consent pending" },
@@ -29,7 +29,7 @@ const CONSENT_OPTIONS = [
   { key: "withdrawn", label: "Consent withdrawn" },
 ];
 
-const STATUS_OPTIONS = [
+export const STATUS_OPTIONS = [
   { key: "active", label: "Active" },
   { key: "archived", label: "Archived" },
   { key: "all", label: "Active and archived" },

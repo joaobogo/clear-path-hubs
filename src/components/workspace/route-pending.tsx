@@ -63,19 +63,25 @@ export function RoutePendingSkeleton() {
     );
   }
 
+  // A calm shimmer on the page's own frame, not grey blocks that blink (QA
+  // 18 Dec round 3): pale bars that a soft light drifts across, inside the
+  // same card outlines the page will fill.
   return (
-    <div className="animate-pulse space-y-4 p-4" aria-busy="true" aria-live="polite">
+    <div className="space-y-4 p-4" aria-busy="true" aria-live="polite" data-testid="route-pending">
       <span className="sr-only">Loading page…</span>
-      <div className="h-7 w-56 rounded bg-muted" />
-      <div className="h-4 w-80 rounded bg-muted/70" />
+      <div className="taas-shimmer h-7 w-56 rounded-md" />
+      <div className="taas-shimmer h-4 w-80 max-w-full rounded-md" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-lg border bg-card" />
+          <div key={i} className="h-24 space-y-3 rounded-xl border bg-card p-4">
+            <div className="taas-shimmer h-3 w-24 rounded-md" />
+            <div className="taas-shimmer h-5 w-16 rounded-md" />
+          </div>
         ))}
       </div>
-      <div className="space-y-2 rounded-lg border bg-card p-4">
+      <div className="space-y-3 rounded-xl border bg-card p-4">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-5 w-full rounded bg-muted/60" />
+          <div key={i} className="taas-shimmer h-4 rounded-md" style={{ width: `${92 - i * 9}%` }} />
         ))}
       </div>
     </div>

@@ -25,6 +25,11 @@ import {
 import { track } from "@/lib/candidate/funnel-events.functions";
 import { PasswordChangeCard } from "@/components/account/password-change-card";
 import { GlobalSignOutCard } from "@/components/account/global-sign-out-card";
+import {
+  PersonalPageFrame,
+  PersonalPageHeader,
+  privacyRadarText,
+} from "@/components/client/mission/personal-pages";
 
 
 export const Route = createFileRoute("/_authenticated/me/privacy")({
@@ -147,16 +152,26 @@ function SettingsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8 space-y-6" data-mc-surface="privacy">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Privacy &amp; settings</h1>
-          <p className="text-sm text-muted-foreground">
-            Control how your data is used and how we reach you.
-          </p>
-        </div>
-        <SupportRequestSheet />
-      </header>
+    // PersonalPageFrame carries data-mc-surface="privacy" and, in a client
+    // workspace with the new look, the shared page frame (round 3).
+    <PersonalPageFrame surface="privacy" classicClassName="mx-auto max-w-3xl px-4 sm:px-6 py-8 space-y-6">
+      <PersonalPageHeader
+        eyebrow="Privacy"
+        title="Privacy & settings"
+        line={privacyRadarText((data?.email as string | null | undefined) ?? null)}
+        actions={<SupportRequestSheet />}
+        classic={
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-semibold">Privacy &amp; settings</h1>
+              <p className="text-sm text-muted-foreground">
+                Control how your data is used and how we reach you.
+              </p>
+            </div>
+            <SupportRequestSheet />
+          </header>
+        }
+      />
 
       {data?.seat !== "candidate" && (
         <>
@@ -182,7 +197,7 @@ function SettingsPage() {
               <h2 className="text-sm font-medium">What we email you about</h2>
               <p className="text-xs text-muted-foreground">
                 Turn off anything you don&apos;t want. Three kinds of message stay on because
-                they are the ones you have to act on — we won&apos;t silently drop those.
+                each one needs an answer from you.
               </p>
             </div>
 
@@ -272,8 +287,7 @@ function SettingsPage() {
         <p className="text-xs text-muted-foreground">
           We&apos;ll email you everything we hold: your profile, your consent record
           {data?.seat === "candidate" && ", and your applications and CV"}.
-          We action export requests within 30 days — we won&apos;t
-          promise an instant download we can&apos;t honour.
+          Your copy arrives within 30 days.
         </p>
         <Button
           variant="outline"
@@ -323,6 +337,6 @@ function SettingsPage() {
         </Button>
       </section>
       {confirmDialog}
-    </div>
+    </PersonalPageFrame>
   );
 }

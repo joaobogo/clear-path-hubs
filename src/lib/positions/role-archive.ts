@@ -327,3 +327,23 @@ export function archivedRoleCaption(role: { submittedAt?: string | null; approve
   if (present(role.submittedAt)) return "Archived — was under review";
   return "Archived draft";
 }
+
+/**
+ * Take a role off every cached roles list at once, before the server has
+ * finished deleting it (QA review 18 Dec, item 15: a draft delete sat on
+ * "Deleting…" for about 15 s while hard_delete_position ran). Returns the undo:
+ * put the cached lists back as they were and refetch them, for when the server
+ * refuses.
+ */
+export function removeRoleOptimistically(
+  qc: QueryClient,
+  { orgId, positionId }: { orgId: string; positionId: string },
+): () => void {
+  const { list } = roleLifecycleCaches(orgId, positionId);
+  const snapshot = qc.getQueriesData({ queryKey: list });
+  qc.setQueriesData({ queryKey: list }, (data: unknown) => withoutRole(data, positionId));
+  return () => {
+    for (const [queryKey, data] of snapshot) qc.setQueryData(queryKey, data);
+    void qc.invalidateQueries({ queryKey: list, refetchType: "all" });
+  };
+}

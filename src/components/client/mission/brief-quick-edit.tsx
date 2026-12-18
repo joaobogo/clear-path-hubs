@@ -23,6 +23,16 @@ export const BRIEF_QUICK_ROWS: readonly InlineRowKey[] = [
   "nice_to_have_skills",
 ];
 
+/** Under the must-have list wherever the brief shows it (QA 18 Dec round 3, item 3). */
+export const MUST_HAVE_SCORED_NOTE = "Candidates are scored against these.";
+
+/** The rows split right after the must-haves, so the note can sit under them. Pure. */
+export function briefRowRuns(rows: readonly InlineRowKey[]): InlineRowKey[][] {
+  const at = rows.indexOf("must_have_skills");
+  if (at < 0 || at === rows.length - 1) return [[...rows]];
+  return [rows.slice(0, at + 1), rows.slice(at + 1)];
+}
+
 /** Statuses whose brief edits in place: a draft, or one we asked about. */
 export function briefEditsInPlace(status: unknown): boolean {
   return status === "draft" || status === "needs_clarification";
@@ -102,13 +112,25 @@ export function BriefQuickEdit({
               <p className="text-sm">{ack}</p>
             </div>
           ) : null}
-          <InlineSummaryRows
-            rows={BRIEF_QUICK_ROWS}
-            values={values}
-            onSave={edit.data ? save : undefined}
-            onAdvanced={onAdvanced}
-            disabled={edit.isLoading}
-          />
+          {/* "Candidates are scored against these." sits right under the
+              must-haves (QA 18 Dec round 3, item 3), so the rows render in
+              two runs around it. */}
+          {briefRowRuns(BRIEF_QUICK_ROWS).map((run, i) => (
+            <div key={i}>
+              <InlineSummaryRows
+                rows={run}
+                values={values}
+                onSave={edit.data ? save : undefined}
+                onAdvanced={onAdvanced}
+                disabled={edit.isLoading}
+              />
+              {run[run.length - 1] === "must_have_skills" && values.must_have_skills.length > 0 ? (
+                <p className="pb-1 text-xs text-muted-foreground" data-testid="must-have-scored-note">
+                  {MUST_HAVE_SCORED_NOTE}
+                </p>
+              ) : null}
+            </div>
+          ))}
         </div>,
       )}
     </>

@@ -105,14 +105,68 @@ function confidenceOf(raw: unknown): BlueprintConfidence {
  * downstream.
  */
 function field<T>(raw: unknown, coerce: (v: unknown) => T | null): BlueprintField<T> | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
+  if (raw === null || raw === undefined) return undefined;
+  // The model sometimes answers a field bare ("workModel": "Hybrid") instead
+  // of as { value, confidence }. That is still the description's answer: it
+  // was being dropped, which left a pasted Senior / Hybrid / Lisbon role with
+  // only its salary filled (QA 18 Dec, finding 1a). A bare value counts as low
+  // confidence.
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    const bare = coerce(raw);
+    return bare === null ? undefined : { value: bare, confidence: "low" };
+  }
   const r = raw as Record<string, unknown>;
   const value = coerce(r["value"]);
   if (value === null) return undefined;
   return { value, confidence: confidenceOf(r["confidence"]) };
 }
 
-const NOT_STATED = /^(not stated|unknown|n\/?a|none|null|undefined|-+)$/i;
+/** "Mid-Level", "on site", "FULL TIME" → "mid level", "on site", "full time". */
+function vocabKey(v: unknown): string {
+  return typeof v === "string" ? v.trim().toLowerCase().replace(/[\s_-]+/g, " ") : "";
+}
+
+/**
+ * The words a model uses for the product's vocabularies, folded onto them.
+ * Exact phrases only: "work-from-anywhere" or "freelance-ish" are still refused.
+ */
+const SENIORITY_WORDS: Record<string, BlueprintSeniority> = {
+  intern: "intern", internship: "intern",
+  junior: "junior", jr: "junior", "entry level": "junior", entry: "junior", graduate: "junior",
+  mid: "mid", "mid level": "mid", midlevel: "mid", intermediate: "mid",
+  senior: "senior", sr: "senior",
+  lead: "lead", "team lead": "lead", "tech lead": "lead",
+  principal: "principal", staff: "principal",
+  director: "director", head: "director", "head of": "director",
+  executive: "executive", "c level": "executive", vp: "executive", "vice president": "executive", chief: "executive",
+};
+const WORK_MODEL_WORDS: Record<string, (typeof WORK_MODELS)[number]> = {
+  remote: "remote", "fully remote": "remote", "remote first": "remote",
+  hybrid: "hybrid",
+  onsite: "onsite", "on site": "onsite", "in office": "onsite", office: "onsite", "office based": "onsite", "in person": "onsite",
+};
+const EMPLOYMENT_WORDS: Record<string, BlueprintEmployment> = {
+  "full time": "full_time", fulltime: "full_time",
+  "part time": "part_time", parttime: "part_time",
+  contract: "contract", contractor: "contract", freelance: "contract", "fixed term": "contract",
+  temporary: "temporary", temp: "temporary",
+  internship: "internship", intern: "internship",
+};
+const PERIOD_WORDS: Record<string, string> = {
+  year: "year", yearly: "year", annual: "year", annually: "year", "per year": "year", annum: "year", "per annum": "year",
+  month: "month", monthly: "month", "per month": "month",
+  hour: "hour", hourly: "hour", "per hour": "hour",
+};
+const CURRENCY_SYMBOLS: Record<string, string> = { "€": "EUR", "£": "GBP", "r$": "BRL" };
+
+function fromWords<T extends string>(words: Record<string, T>, allowed: readonly string[]) {
+  return (v: unknown): T | null => {
+    if (typeof v === "string" && allowed.includes(v)) return v as T;
+    return words[vocabKey(v)] ?? null;
+  };
+}
+
+const NOT_STATED = /^(not stated|unknown|n\/?a|none|null|undefined|-+|<[^>]*>|\.\.\.)$/i;
 
 function asText(max: number) {
   return (v: unknown): string | null => {
@@ -162,7 +216,28 @@ function asIsoDate(v: unknown): string | null {
 const MAX_SUGGESTIONS = 12;
 
 /** Keeps only well-formed, de-duplicated, length-legal requirements. */
+/** "must-have", "Must have", "required" → must_have; "preferred", "bonus" → nice_to_have. */
+const TAG_WORDS: Record<string, RequirementTag> = {
+  "must have": "must_have", musthave: "must_have", must: "must_have", required: "must_have", requirement: "must_have", essential: "must_have",
+  "nice to have": "nice_to_have", nicetohave: "nice_to_have", nice: "nice_to_have", preferred: "nice_to_have", bonus: "nice_to_have", desirable: "nice_to_have", plus: "nice_to_have",
+  trainable: "trainable", "can be trained": "trainable",
+};
+
+function tagOf(raw: unknown): RequirementTag | null {
+  if (isOneOf(REQUIREMENT_TAGS, raw)) return raw;
+  return TAG_WORDS[vocabKey(raw)] ?? null;
+}
+
 export function cleanRequirements(raw: unknown): BlueprintRequirement[] {
+  // { "must_have": ["…"], "nice_to_have": ["…"] } is the same answer grouped.
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const grouped: unknown[] = [];
+    for (const [tag, list] of Object.entries(raw as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue;
+      for (const text of list) if (typeof text === "string") grouped.push({ text, tag });
+    }
+    raw = grouped;
+  }
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: BlueprintRequirement[] = [];
@@ -171,9 +246,9 @@ export function cleanRequirements(raw: unknown): BlueprintRequirement[] {
     const text = String((entry as Record<string, unknown>)["text"] ?? "")
       .replace(/^[-•*\s]+/, "")
       .trim();
-    const tag = (entry as Record<string, unknown>)["tag"];
+    const tag = tagOf((entry as Record<string, unknown>)["tag"]);
     if (text.length < MIN_REQUIREMENT_CHARS || text.length > MAX_REQUIREMENT_CHARS) continue;
-    if (!isOneOf(REQUIREMENT_TAGS, tag)) continue;
+    if (!tag || NOT_STATED.test(text)) continue;
     const key = normalizeRequirementKey(text);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -199,19 +274,19 @@ export function cleanBlueprint(raw: unknown): JdBlueprint {
 
   const out: JdBlueprint = {
     title: field(r["title"], asText(160)),
-    seniority: field(r["seniority"], (v) => (isOneOf(BLUEPRINT_SENIORITY, v) ? v : null)),
+    seniority: field(r["seniority"], fromWords(SENIORITY_WORDS, BLUEPRINT_SENIORITY)),
     location: field(r["location"], asText(160)),
-    workModel: field(r["workModel"], (v) => (isOneOf(WORK_MODELS, v) ? v : null)),
-    employmentType: field(r["employmentType"], (v) => (isOneOf(BLUEPRINT_EMPLOYMENT, v) ? v : null)),
+    workModel: field(r["workModel"], fromWords(WORK_MODEL_WORDS, WORK_MODELS)),
+    employmentType: field(r["employmentType"], fromWords(EMPLOYMENT_WORDS, BLUEPRINT_EMPLOYMENT)),
     salaryMin,
     salaryMax,
-    currency: field(r["currency"], (v) =>
-      isOneOf(COMP_CURRENCIES, typeof v === "string" ? v.toUpperCase() : v)
-        ? String(v).toUpperCase()
-        : null,
-    ),
+    currency: field(r["currency"], (v) => {
+      const raw = typeof v === "string" ? v.trim() : v;
+      const code = typeof raw === "string" ? (CURRENCY_SYMBOLS[raw.toLowerCase()] ?? raw.toUpperCase()) : raw;
+      return isOneOf(COMP_CURRENCIES, code) ? String(code) : null;
+    }),
     compensationPeriod: field(r["compensationPeriod"], (v) =>
-      isOneOf(COMP_PERIODS, v) ? v : null,
+      isOneOf(COMP_PERIODS, v) ? v : (PERIOD_WORDS[vocabKey(v)] ?? null),
     ),
     team: field(r["team"], asText(120)),
     reportingLine: field(r["reportingLine"], asText(120)),

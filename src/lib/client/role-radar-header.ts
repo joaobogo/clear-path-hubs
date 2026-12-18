@@ -152,3 +152,27 @@ export function withoutRepeatedNextStep<T extends { nextAction: string | null; s
 ): T {
   return live ? { ...model, nextAction: null, seeCandidates: false } : model;
 }
+
+/**
+ * The live role's few numbers as one compact strip in the Radar card (QA 18
+ * Dec round 3, items 11/13), instead of separate "In progress" and "Hired"
+ * tiles. A figure the Radar line already says is not repeated. Same summary
+ * numbers as before; nothing counted a new way. Pure.
+ */
+export function liveRoleFacts(input: {
+  line: string;
+  inProgress?: number | null;
+  hires?: number | null;
+  openings?: number | null;
+}): string[] {
+  const inProgress = num(input.inProgress);
+  const hires = num(input.hires);
+  const openings = num(input.openings);
+  const line = input.line.toLowerCase();
+  const out: string[] = [];
+  if (inProgress > 0 && !line.includes("in progress")) out.push(`${inProgress} in progress`);
+  if (!line.includes("hired") && (hires > 0 || openings > 1)) {
+    out.push(openings > 1 ? `${hires} of ${openings} hired` : `${hires} hired`);
+  }
+  return out;
+}

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { RadarPortalSkin } from "./radar-portal-skin";
+import { RadarToastSkin } from "./radar-toasts";
+import { RadarSurfaceSkin } from "./radar-empty-state";
 
 /**
  * The one wrapper that turns the client area into mission control.
@@ -26,7 +28,12 @@ export function MissionControlScope({ children }: { children: ReactNode }) {
     <div className="tf-mc" data-motion={visible ? "on" : "paused"} data-client-experience="v2">
       {/* Dialogs and menus are portalled outside this div; they wear the
           scope through the skin instead. */}
-      <RadarPortalSkin>{children}</RadarPortalSkin>
+      <RadarPortalSkin>
+        {/* Empty states: orb, one sentence, one action (round 3). */}
+        <RadarSurfaceSkin>{children}</RadarSurfaceSkin>
+      </RadarPortalSkin>
+      {/* Toasts: the small dark Radar pill while this scope is on screen. */}
+      <RadarToastSkin />
     </div>
   );
 }

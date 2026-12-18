@@ -245,3 +245,20 @@ export function buildRadarBriefing(input: BriefingInput): RadarBriefing {
     orb: "idle",
   };
 }
+
+/**
+ * The word after "DEEP SEARCH RADAR ·" on the briefing (round 3, report 18
+ * Dec). "LIVE" only while a search is actually running: a new client with no
+ * role read "LIVE" over "Let's start your first search".
+ */
+export function briefingStatusWord(rule: RadarBriefing["rule"], live: boolean): string {
+  if (live) return "LIVE";
+  switch (rule) {
+    case 9:
+      return "IN REVIEW";
+    case 10:
+      return "DRAFT";
+    default:
+      return "READY";
+  }
+}

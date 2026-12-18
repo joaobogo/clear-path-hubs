@@ -81,6 +81,19 @@ export function asStr(v: unknown): string {
   return "";
 }
 
+/** Stored choices (strings, or {label, value}) → their labels. */
+export function choiceList(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((o) =>
+      o && typeof o === "object"
+        ? ((o as { label?: unknown; value?: unknown }).label ?? (o as { value?: unknown }).value)
+        : o,
+    )
+    .map((o) => String(o ?? "").trim())
+    .filter(Boolean);
+}
+
 function asStrArr(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
@@ -210,7 +223,9 @@ export function fitToField(name: string, value: unknown): unknown {
 export type ScreeningInput = {
   id?: string;
   question: string;
-  answer_type: "text" | "boolean" | "number";
+  answer_type: "text" | "boolean" | "number" | "single_choice" | "long_text" | "multi_choice" | "date" | "file";
+  /** The choices of a "Pick one" (or "Pick any") question, as loaded and saved. */
+  options?: string[];
   required: boolean;
   dealbreaker: boolean;
   /** The must-have on the brief this question tests. */
@@ -587,6 +602,8 @@ export function positionToEditForm(p: AnyRow, screeningRows: AnyRow[] = []): Pos
       id: r.id,
       question: r.question,
       answer_type: r.answer_type,
+      // Choices round-trip, so a save never drops them.
+      ...(Array.isArray(r.options) ? { options: choiceList(r.options) } : {}),
       required: !!r.required,
       dealbreaker: !!r.dealbreaker,
       must_have: (r.must_have as string) ?? "",

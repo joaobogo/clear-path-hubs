@@ -225,6 +225,9 @@ export function computeRoleLaunchState({
           ? "Matching our talent datasets against your brief."
           : "Starts when your role goes live.",
     at: liveAt,
+    // The real match count, once matching has something to count.
+    count: matchCount > 0 || isLive ? matchCount : null,
+    countLabel: "matched",
   });
 
   // Public job board — evidenced by an actual publication.
@@ -239,6 +242,9 @@ export function computeRoleLaunchState({
         : "Listed publicly and accepting applications."
       : "Your role is not published publicly yet.",
     at: publishedAt,
+    // Applications are only counted once the role is publicly listed.
+    count: publiclyListed ? applicationCount : null,
+    countLabel: applicationCount === 1 ? "application" : "applications",
   });
 
   const headline = isClosed

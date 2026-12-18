@@ -253,7 +253,15 @@ export function buildMilestone(input: {
       : null;
   const count = (stage: string) => candidates.filter((c) => c.stage === stage).length;
 
-  if (status === "draft" || status === "submitted" || status === "under_review") {
+  // A draft is the client's own, not ours to finish (QA 18 Dec round 3, item 2).
+  if (status === "draft") {
+    return {
+      headline: "This role is still a draft",
+      detail: "Nothing runs until you finish it and deploy it.",
+      criteria: "Based on the role status.",
+    };
+  }
+  if (status === "submitted" || status === "under_review") {
     return {
       headline: "We are finishing your role brief",
       detail: "Sourcing starts as soon as the brief is approved.",

@@ -16,6 +16,8 @@
  */
 import type { JdBlueprint, BlueprintRequirement } from "@/lib/jd-blueprint";
 import type { PositionEditInitial } from "@/lib/positions/role-form";
+import { readObviousFacts } from "@/lib/positions/jd-obvious-facts";
+import { quickReadJd } from "@/lib/jd-quick-read";
 
 export type JdPrefill = {
   title?: string;
@@ -28,6 +30,8 @@ export type JdPrefill = {
   description?: string;
   location?: string;
   work_model?: PositionEditInitial["work_model"];
+  /** Days a week in the office, for a hybrid role ("Hybrid, 3 days a week"). */
+  onsite_days?: number;
   employment_type?: PositionEditInitial["employment_type"];
   seniority?: string;
   department?: string;
@@ -104,6 +108,62 @@ export function blueprintToPrefill(
   if (nice.length) out.nice_to_have_skills = nice.slice(0, 30);
   if (train.length) out.trainable_skills = train.slice(0, 30);
   return out;
+}
+
+/**
+ * Fills what a read left empty from a second read: `extra` never overwrites a
+ * value `base` already has (the model read first, then the instant reader).
+ */
+export function mergePrefill(base: JdPrefill, extra: JdPrefill): JdPrefill {
+  const out: JdPrefill = { ...base };
+  for (const [k, v] of Object.entries(extra) as [keyof JdPrefill, unknown][]) {
+    const cur = out[k];
+    const empty = cur === undefined || (Array.isArray(cur) ? cur.length === 0 : String(cur).trim() === "");
+    if (!empty || v === undefined) continue;
+    if (Array.isArray(v) ? v.length === 0 : String(v).trim() === "") continue;
+    (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+/**
+ * The plain facts (jd-obvious-facts) for whatever a read left empty, so the
+ * first summary is never nearly empty when the description states them
+ * (QA 18 Dec, finding 1a).
+ */
+export function withObviousFacts(prefill: JdPrefill, text: string, title?: string | null): JdPrefill {
+  const facts = readObviousFacts(text, title ?? prefill.title ?? null);
+  const extra: JdPrefill = {};
+  if (facts.seniority && SENIORITY_LABEL[facts.seniority]) extra.seniority = SENIORITY_LABEL[facts.seniority];
+  if (facts.workModel) extra.work_model = facts.workModel;
+  if (facts.location) extra.location = facts.location;
+  if (facts.mustHaves?.length) extra.must_have_skills = uniq(facts.mustHaves);
+  if (facts.niceToHaves?.length) extra.nice_to_have_skills = uniq(facts.niceToHaves);
+  const merged = mergePrefill(prefill, extra);
+  // Office days only describe a hybrid role, whichever read named it.
+  if (facts.onsiteDays && merged.work_model === "hybrid" && merged.onsite_days === undefined) {
+    merged.onsite_days = facts.onsiteDays;
+  }
+  return merged;
+}
+
+/**
+ * Everything one read of a description gives the role: the model's answer
+ * when there is one, then the instant reader, then the plain facts — each
+ * only filling what the one before left empty. `read` is null when the model
+ * read failed or timed out. With `keepDescription: false` the text itself is
+ * not part of the prefill (the editor already holds it).
+ */
+export function prefillFromRead(
+  read: { blueprint: JdBlueprint; requirements: readonly BlueprintRequirement[] } | null,
+  text: string,
+  opts: { title?: string | null; keepDescription?: boolean } = {},
+): JdPrefill {
+  const desc = opts.keepDescription === false ? "" : text;
+  const fromModel = read ? blueprintToPrefill(read.blueprint, read.requirements, desc) : {};
+  const quick = quickReadJd(text);
+  const merged = mergePrefill(fromModel, blueprintToPrefill(quick.blueprint, quick.requirements, desc));
+  return withObviousFacts(merged, text, opts.title ?? merged.title ?? null);
 }
 
 /**
@@ -215,6 +275,7 @@ export const PREFILL_LABELS: Record<keyof JdPrefill, string> = {
   description: "Job description",
   location: "Location",
   work_model: "Work arrangement",
+  onsite_days: "Days in the office",
   employment_type: "Employment type",
   seniority: "Seniority",
   department: "Team",
@@ -241,6 +302,7 @@ export const PREFILL_STEP: Record<keyof JdPrefill, number> = {
   trainable_skills: 2,
   location: 3,
   work_model: 3,
+  onsite_days: 3,
   budget_min: 3,
   budget_max: 3,
   currency: 3,

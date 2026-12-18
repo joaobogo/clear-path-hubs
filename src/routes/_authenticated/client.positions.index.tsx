@@ -70,7 +70,9 @@ import {
 } from "@/lib/client-role-status-tabs";
 import { plural } from "@/lib/format/plural";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
-import { MissionRolesGrid } from "@/components/client/mission/roles-grid";
+import { MissionRolesList } from "@/components/client/mission/roles-list";
+import { RadarLineView } from "@/components/client/mission/radar-line";
+import { rolesRadarSentence } from "@/components/client/mission/roles-list-model";
 import { useSupportView } from "@/lib/support-view";
 
 function PositionsPage() {
@@ -144,15 +146,27 @@ function PositionsPage() {
   // Did this tab show rows earlier in this visit? Read during render so the
   // frame in which Restore empties the tab already skips the skeleton. Reset
   // on a tab change and once a fetch settles on an empty tab.
-  const tabMemo = useRef<{ status: string; hadRows: boolean }>({ status, hadRows: false });
-  if (tabMemo.current.status !== status) tabMemo.current = { status, hadRows: false };
-  if (rows.length > 0) tabMemo.current.hadRows = true;
-  else if (!isFetching) tabMemo.current.hadRows = false;
+  const tabMemo = useRef<{ status: string; hadRows: boolean; shownEmpty: boolean }>({
+    status,
+    hadRows: false,
+    shownEmpty: false,
+  });
+  if (tabMemo.current.status !== status)
+    tabMemo.current = { status, hadRows: false, shownEmpty: false };
+  if (rows.length > 0) {
+    tabMemo.current.hadRows = true;
+    tabMemo.current.shownEmpty = false;
+  } else if (!isFetching) {
+    tabMemo.current.hadRows = false;
+    // Settled empty once: later refetches keep the empty state on screen.
+    if (hasRoleData) tabMemo.current.shownEmpty = true;
+  }
   const showSkeleton = showRolesRefreshSkeleton({
     hasRoleData,
     rowCount: rows.length,
     isFetching,
     tabHadRows: tabMemo.current.hadRows,
+    tabShownEmpty: tabMemo.current.shownEmpty,
   });
 
   useEffect(() => {
@@ -284,7 +298,9 @@ function PositionsPage() {
           >
             Roles
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{tabSubtitle[status] ?? ""}</p>
+          {experienceV2 ? null : (
+            <p className="text-sm text-muted-foreground mt-1">{tabSubtitle[status] ?? ""}</p>
+          )}
         </div>
         <div className="text-xs text-muted-foreground text-right">
           <div>
@@ -305,9 +321,24 @@ function PositionsPage() {
         </div>
       </header>
 
-      <PortfolioSnapshot data={portfolio} loading={!hasRoleData} simplified />
-
-      <ActionRequiredBanner actionItems={actionItems} />
+      {experienceV2 ? (
+        // Round 3 (report 18 Dec): one Radar line carries the workspace
+        // figures; no ACTIVE / HIRES boxes, and no amber box repeating the
+        // rows' own next actions.
+        <div className="mb-5" data-roles-radar-line="true">
+          <RadarLineView state={portfolio.active > 0 ? "working" : "idle"} testId="roles-radar-line">
+            {hasRoleData ? rolesRadarSentence(allRows) : "Reading your roles…"}
+            {hasRoleData && tabSubtitle[status] ? (
+              <span style={{ color: "var(--mc-muted)" }}> · {tabSubtitle[status]}</span>
+            ) : null}
+          </RadarLineView>
+        </div>
+      ) : (
+        <>
+          <PortfolioSnapshot data={portfolio} loading={!hasRoleData} simplified />
+          <ActionRequiredBanner actionItems={actionItems} />
+        </>
+      )}
 
       <StatusTabs
         status={status}
@@ -372,8 +403,8 @@ function PositionsPage() {
           content={resolveFilteredRolesEmptyState(activeChips.map((c) => c.label))}
           onAction={clearAll}
         />
-      ) : experienceV2 && view !== "list" ? (
-        <MissionRolesGrid rows={filtered} restoreOrgId={restoreOrgId} />
+      ) : experienceV2 ? (
+        <MissionRolesList rows={filtered} restoreOrgId={restoreOrgId} />
       ) : (
         <CompactList rows={filtered} restoreOrgId={restoreOrgId} />
       )}

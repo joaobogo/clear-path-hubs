@@ -23,8 +23,22 @@ export function ChannelRow(props: { channel: LaunchChannel }) {
         <span className="block text-sm font-semibold">{c.label}</span>
         <span className="block text-xs" style={{ color: "var(--mc-muted)" }}>{c.evidence}</span>
       </span>
-      <span className="shrink-0 text-xs font-semibold" style={{ color: TONE[c.state] }}>
-        {CHANNEL_STATE_LABEL[c.state]}
+      <span className="flex shrink-0 flex-col items-end gap-0.5">
+        {/* A real count from the record behind the channel; none is shown
+            when there is nothing counted (QA 18 Dec round 3, items 11/13). */}
+        {typeof c.count === "number" && Number.isFinite(c.count) ? (
+          <span className="text-sm font-semibold tabular-nums" data-testid="channel-count">
+            {c.count.toLocaleString("en-GB")}
+            {c.countLabel ? (
+              <span className="ml-1 text-xs font-normal" style={{ color: "var(--mc-muted)" }}>
+                {c.countLabel}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        <span className="text-xs font-semibold" style={{ color: TONE[c.state] }}>
+          {CHANNEL_STATE_LABEL[c.state]}
+        </span>
       </span>
     </li>
   );

@@ -59,6 +59,8 @@ import {
 } from "@/components/client/mission/candidate-sections";
 import { InterviewPlan } from "@/components/client/mission/interview-plan";
 import { CandidatePrevNext } from "@/components/client/mission/candidate-prev-next";
+import { HowScoreIsMade, MissionScoreHero } from "@/components/client/mission/score-hero";
+import { reviewKeyAction, reviewKeyHint } from "@/components/client/mission/review-keys";
 
 import { ScoreFreshnessNote } from "@/components/client/score-freshness-note";
 import { ScoreBreakdown } from "@/components/client/candidate-detail/score-breakdown";
@@ -349,6 +351,44 @@ function CandidateDetailPage() {
     }
   };
 
+  // Round 3 (report 18 Dec, item 5), switch on: S shortlists, N opens "not a
+  // fit", → opens the next candidate for the role. Before any early return so
+  // the hook order stays stable; it reads the latest candidate through a ref.
+  const keyStateRef = useRef<{ stage: MatchStage | null; canShortlist: boolean; canDecline: boolean }>({
+    stage: null,
+    canShortlist: false,
+    canDecline: false,
+  });
+  const handleActRef = useRef(handleAct);
+  handleActRef.current = handleAct;
+  const dialogOpenRef = useRef(false);
+  dialogOpenRef.current = !!dialogAction;
+  const actPendingRef = useRef(false);
+  actPendingRef.current = act.isPending;
+  useEffect(() => {
+    if (!experienceV2) return;
+    const onKey = (e: KeyboardEvent) => {
+      const st = keyStateRef.current;
+      const nextLink =
+        typeof document !== "undefined"
+          ? document.querySelector<HTMLAnchorElement>('nav[aria-label="Other candidates for this role"] a[rel="next"]')
+          : null;
+      const k = reviewKeyAction(e, {
+        shortlist: st.canShortlist,
+        notAFit: st.canDecline,
+        next: !!nextLink,
+        blocked: !st.stage || dialogOpenRef.current || actPendingRef.current,
+      });
+      if (!k) return;
+      e.preventDefault();
+      if (k === "next") nextLink?.click();
+      else handleActRef.current(k === "shortlist" ? "shortlist" : "not_moving_forward", st.stage!);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [experienceV2]);
+
   // Breadcrumb label must be published before any early return so the hook
   // order stays stable across loading, error and loaded renders.
   // A candidate that is not shared (or no longer exists) says so in the
@@ -424,6 +464,18 @@ function CandidateDetailPage() {
   const isViewer = ctx?.active?.role === "client_viewer";
   const readOnly = support.readOnly || isViewer;
   const actions = ACTIONS_BY_STAGE[candidate.stage] ?? { primary: null, more: [] };
+  const keyCan = {
+    shortlist: !readOnly && actions.primary?.key === "shortlist",
+    notAFit: !readOnly && actions.more.some((a) => a.key === "not_moving_forward"),
+  };
+  keyStateRef.current = {
+    stage: readOnly ? null : candidate.stage,
+    canShortlist: keyCan.shortlist,
+    canDecline: keyCan.notAFit,
+  };
+  const keyHint = experienceV2
+    ? reviewKeyHint({ ...keyCan, next: !!candidate.position?.id })
+    : null;
   // Icon-only controls name their subject so assistive tech (and the Playwright
   // suite) knows which candidate and role a decision applies to.
   const actionSubject = [candidate.candidate.display_name, candidate.position?.title]
@@ -530,9 +582,16 @@ function CandidateDetailPage() {
                 </div>
               ) : (
                 <div id="sec-fit" className="scroll-mt-24 space-y-3">
-                  <FitHero candidate={candidate} />
-                  {/* Why they fit, in three evidence-backed lines. */}
-                  <TopSignals candidate={candidate} showChecks={false} />
+                  {experienceV2 ? (
+                    // Round 3: ring + band + one count + three quotes.
+                    <MissionScoreHero candidate={candidate} keyHint={keyHint} />
+                  ) : (
+                    <>
+                      <FitHero candidate={candidate} />
+                      {/* Why they fit, in three evidence-backed lines. */}
+                      <TopSignals candidate={candidate} showChecks={false} />
+                    </>
+                  )}
                   {candidate.stage !== "hired" &&
                     candidate.stage !== "not_moving_forward" &&
                     (experienceV2 ? (
@@ -581,7 +640,14 @@ function CandidateDetailPage() {
 
             {assessmentVisible && (
               <Panel value="score" className="mt-4" id="sec-score">
-                <ScoreBreakdown candidate={candidate} hideRequirementRows hideWatch={experienceV2} />
+                {experienceV2 ? (
+                  // Round 3: the full table is folded behind one line.
+                  <HowScoreIsMade>
+                    <ScoreBreakdown candidate={candidate} hideRequirementRows hideWatch />
+                  </HowScoreIsMade>
+                ) : (
+                  <ScoreBreakdown candidate={candidate} hideRequirementRows hideWatch={experienceV2} />
+                )}
               </Panel>
             )}
 

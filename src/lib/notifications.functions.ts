@@ -432,12 +432,15 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     // delivered" notice there describes the sandbox, not the product. Hide the
     // delivery state entirely for those workspaces.
     let hideDeliveryState = false;
+    // The fallback name for an alert that is about the workspace, not a role.
+    let workspaceName: string | null = null;
     if (membership?.organization_id) {
       const { data: org } = await context.supabase
         .from("organizations")
-        .select("is_demo, is_test_record, is_qa")
+        .select("name, is_demo, is_test_record, is_qa")
         .eq("id", membership.organization_id)
         .maybeSingle();
+      workspaceName = (org?.name as string | null | undefined)?.trim() || null;
       hideDeliveryState =
         org?.is_demo === true || org?.is_test_record === true || org?.is_qa === true;
     }
@@ -452,34 +455,76 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     // blueprint ready" rows stayed for roles deleted from the workspace).
     // Only ids already on the caller's own notifications are looked up.
     const {
-      matchIdsNeedingRole,
+      notificationConversationId,
       notificationPositionId,
       referencedPositionIds,
-      withMatchRoles,
+      roleLookupKey,
+      roleLookups,
+      withSubjectRoles,
+      withThreadReads,
       withoutDeletedRoles,
     } = await import("./notifications/notification-position");
     let rows = (data ?? []) as any[];
-    // "New candidate delivered" rows name the candidate's match, not the role.
-    // Look the role up from the match (only matches already on the caller's
-    // own notifications) so the bell can group them by role and name it.
-    const matchIds = matchIdsNeedingRole(rows);
-    if (matchIds.length > 0) {
-      const { data: matches, error: matchError } = await supabaseAdmin
-        .from("candidate_matches")
-        .select("id, position_id")
-        .in("id", matchIds);
-      if (!matchError) {
-        rows = withMatchRoles(
+
+    // A message notification reads the way Messages reads its thread: once the
+    // thread was opened after the message arrived, the bell shows it as read
+    // too (review 18 Dec: the bell said unread, Messages said nothing waiting).
+    // Only the caller's own read marks are read, through their own client.
+    const threadIds = [
+      ...new Set(
+        rows
+          .filter((r: any) => r.event_type === "message_sent" && !r.read_at)
+          .map((r: any) => notificationConversationId(r))
+          .filter((id: string | null): id is string => !!id),
+      ),
+    ];
+    if (threadIds.length > 0) {
+      const { data: reads, error: readsError } = await context.supabase
+        .from("conversation_reads")
+        .select("conversation_id, last_read_at")
+        .eq("user_id", context.userId)
+        .in("conversation_id", threadIds);
+      if (!readsError) {
+        rows = withThreadReads(
           rows,
           new Map(
-            ((matches ?? []) as { id: string; position_id: string | null }[]).map((m) => [
-              m.id,
-              m.position_id,
+            ((reads ?? []) as { conversation_id: string; last_read_at: string }[]).map((r) => [
+              String(r.conversation_id).toLowerCase(),
+              r.last_read_at,
             ]),
           ),
         );
       }
     }
+
+    // Every alert names its role. Rows that point at a candidate match, an
+    // application, an interview or a conversation carry the role one lookup
+    // away; look it up (only for records already on the caller's own
+    // notifications) so the bell can group them by role and name it.
+    const lookups = roleLookups(rows);
+    const positionBySubject = new Map<string, string | null>();
+    const lookupTable = async (
+      kind: keyof typeof lookups,
+      table: "candidate_matches" | "applications" | "interviews" | "conversations",
+    ) => {
+      const ids = lookups[kind];
+      if (ids.length === 0) return;
+      const { data: found, error: lookupError } = await supabaseAdmin
+        .from(table)
+        .select("id, position_id")
+        .in("id", ids);
+      if (lookupError) return;
+      for (const f of (found ?? []) as { id: string; position_id: string | null }[]) {
+        positionBySubject.set(roleLookupKey(kind, f.id), f.position_id);
+      }
+    };
+    await Promise.all([
+      lookupTable("candidate_match", "candidate_matches"),
+      lookupTable("application", "applications"),
+      lookupTable("interview", "interviews"),
+      lookupTable("conversation", "conversations"),
+    ]);
+    if (positionBySubject.size > 0) rows = withSubjectRoles(rows, positionBySubject);
     const namedRoles = referencedPositionIds(rows);
     const roleTitleById = new Map<string, string>();
     if (namedRoles.length > 0) {
@@ -662,7 +707,7 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       };
     });
     const unread = items.filter((n: any) => !n.read_at).length;
-    return { items, unread };
+    return { items, unread, workspace_name: workspaceName as string | null };
   });
 
 export const markNotificationsRead = createServerFn({ method: "POST" })

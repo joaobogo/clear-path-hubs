@@ -26,7 +26,8 @@ import { conversationSubtitle } from "@/lib/conversations/display";
 import {
   MessagesEmpty,
   MessagesFrame,
-  MessagesRadarLine,
+  MessagesHeader,
+  MessagesQuietEmpty,
   MessageThreadList,
 } from "@/components/client/mission/messages-radar";
 
@@ -134,10 +135,31 @@ function ConversationsPage() {
 
   const totalCount = threadData?.items?.length ?? 0;
 
+  // Which "nothing to show" state the list is in, if any. Decided once so the
+  // header knows when the page shows its own orb (one orb a screen).
+  const listState: "error" | "loading" | "caught-up" | "all-empty" | "none" | "list" =
+    ctxQuery.isError || isError
+      ? "error"
+      : isLoading && !threadData
+        ? "loading"
+        : items.length === 0 && box === "unread" && totalCount > 0
+          ? "caught-up"
+          : items.length === 0 && hideEmpty && emptyCount === totalCount && totalCount > 0
+            ? "all-empty"
+            : items.length === 0
+              ? "none"
+              : "list";
+  const showsOwnOrb = listState === "caught-up" || listState === "all-empty" || listState === "none";
+
   return (
     // MessagesFrame carries data-mc-surface="messages" (Wave 1 paint) and,
     // with the new look on, the same centred column as the other pages.
     <MessagesFrame>
+      <MessagesHeader
+        threads={threadData ? (threadData.items ?? []) : null}
+        hiddenEmpty={hideEmpty ? emptyCount : 0}
+        quiet={showsOwnOrb}
+        classic={
       <header>
         <h1 className="flex items-center gap-2 text-2xl font-semibold">
           <MessageSquare className="h-6 w-6 text-primary" />
@@ -158,8 +180,8 @@ function ConversationsPage() {
           One thread per role and per candidate. Everything is mirrored to email.
         </p>
       </header>
-
-      {threadData ? <MessagesRadarLine threads={threadData.items ?? []} /> : null}
+        }
+      />
 
       {threadData?.partialError ? (
         <Alert variant="destructive" className="text-sm">
@@ -227,6 +249,14 @@ function ConversationsPage() {
       ) : items.length === 0 && box === "unread" && (threadData?.items?.length ?? 0) > 0 ? (
         // Threads exist, just nothing unread — say so instead of the
         // "you have no messages" state, which would read as a bug here.
+        <MessagesQuietEmpty
+          sentence="You're all caught up. Nothing unread right now."
+          action={{
+            label: "Show all threads",
+            to: "/client/conversations",
+            search: orgSearch ? { org: orgSearch } : undefined,
+          }}
+          classic={
         <div className="rounded-lg border bg-card p-8 text-center">
           <p className="text-sm font-medium">You're all caught up</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -240,7 +270,17 @@ function ConversationsPage() {
             Back to threads
           </Link>
         </div>
+          }
+        />
       ) : items.length === 0 && hideEmpty && emptyCount === totalCount && totalCount > 0 ? (
+        <MessagesQuietEmpty
+          sentence={
+            emptyCount === 1
+              ? "Your thread has no messages yet."
+              : `All ${emptyCount} threads have no messages yet.`
+          }
+          action={{ label: "Show empty threads", onClick: () => setHideEmpty(false) }}
+          classic={
         <div className="rounded-lg border bg-card p-8 text-center">
           <p className="text-sm font-medium">All threads are empty</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -254,6 +294,8 @@ function ConversationsPage() {
             Show empty threads
           </button>
         </div>
+          }
+        />
       ) : items.length === 0 ? (
         (() => {
           const content = resolveNoMessagesState({
@@ -261,7 +303,21 @@ function ConversationsPage() {
             rolesInSetup: signals?.rolesInSetup ?? 0,
             filter: filter,
           });
-          return <MessagesEmpty content={content} classic={<SurfaceState content={content} />} />;
+          return (
+            <MessagesEmpty
+              content={content}
+              classic={<SurfaceState content={content} />}
+              fallbackAction={
+                filter !== "all"
+                  ? {
+                      label: "Show all threads",
+                      to: "/client/conversations",
+                      search: orgSearch ? { org: orgSearch } : undefined,
+                    }
+                  : undefined
+              }
+            />
+          );
         })()
       ) : (
         <MessageThreadList

@@ -2,24 +2,29 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getClientContext } from "@/lib/client-context.functions";
-import { createWorkspacePosition } from "@/lib/client-positions.functions";
+import { createWorkspacePosition, getNewRoleTitleRule } from "@/lib/client-positions.functions";
 import { useClientOrgSearch } from "@/lib/use-client-org";
 import { QueryErrorCard } from "@/components/client/query-error";
-import { toastError } from "@/lib/toast-error";
+import { newRoleFailure } from "@/lib/positions/new-role-error";
+import { newRoleTitleProblem } from "@/lib/positions/new-role-title-guard";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 import { useClientExperienceV2State } from "@/hooks/use-client-experience-v2";
 import { RadarFormLayout, RadarGuide } from "@/components/client/mission/radar-guide";
 import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
 import { NEW_ROLE_RADAR_LINE, REVIEW_LINE } from "@/lib/client/intake-v2";
 import { carriedRoleTitle } from "@/lib/start/start-flow";
-import { JdQuickStartFields, useJdQuickStart } from "@/components/positions/jd-quick-start";
+import {
+  JD_QUICK_START_TIMEOUT_MS,
+  JdQuickStartFields,
+  useJdQuickStart,
+} from "@/components/positions/jd-quick-start";
 import { JdReadingProgress } from "@/components/client/mission/jd-reading-progress";
 import { storeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
 
@@ -59,10 +64,17 @@ function NewRolePage() {
   const router = useRouter();
   const ctxFn = useServerFn(getClientContext);
   const createFn = useServerFn(createWorkspacePosition);
+  const ruleFn = useServerFn(getNewRoleTitleRule);
   const orgSearch = useClientOrgSearch();
   const carried = Route.useSearch().title ?? "";
   const [title, setTitle] = useState(carried);
   const jd = useJdQuickStart();
+  const titleRef = useRef<HTMLInputElement>(null);
+  // Every way a start can end without a role says why, here on the page:
+  // under Role title when the title is the problem, else under the buttons.
+  // Never a toast: bottom-right it covered Cancel (QA 18 Dec, finding 5).
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -71,9 +83,22 @@ function NewRolePage() {
   const orgId = ctxQuery.data?.active?.organization_id;
   const orgName = ctxQuery.data?.active?.name;
 
+  // The live test-record rule, known before anything is read (QA 18 Dec,
+  // account 2). Unknown (loading, failed) shows nothing: the server guard on
+  // create still decides.
+  const ruleQuery = useQuery({
+    queryKey: ["new-role-title-rule", orgId ?? null],
+    queryFn: () => ruleFn({ data: { orgId: orgId! } }),
+    enabled: !!orgId,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const typedTitleProblem = newRoleTitleProblem(title, ruleQuery.data);
+  const shownTitleError = typedTitleProblem ?? titleError;
+
   const queryClient = useQueryClient();
   const create = useMutation({
-    mutationFn: (input: { orgId: string; title: string; prefill?: JdPrefill | null }) =>
+    mutationFn: (input: { orgId: string; title: string; prefill?: JdPrefill | null; partial?: boolean }) =>
       createFn({ data: { orgId: input.orgId, title: input.title } }),
     onSuccess: (res, input) => {
       // The Roles list is cached for a minute; without this the new draft is
@@ -84,7 +109,11 @@ function NewRolePage() {
         // Read from the description: the wizard opens on its last step with
         // everything filled and laid out to check, ready to deploy.
         storeJdPrefill(res.id, input.prefill);
-        toast.success("Role drafted from your job description. Check it, then deploy.");
+        toast.success(
+          input.partial
+            ? "Role drafted from the plain facts in your job description. The full read took too long, so check it, then deploy."
+            : "Role drafted from your job description. Check it, then deploy.",
+        );
       } else {
         toast.success("Draft role created — you'll find it on the Draft tab of Roles");
       }
@@ -94,31 +123,66 @@ function NewRolePage() {
         search: { step: input.prefill ? 4 : undefined, fresh: true },
       });
     },
-    // Never leak database prose: toastError keeps human messages and swaps
-    // raw Postgres/RLS text for guidance plus a private log reference.
-    onError: (e: unknown) =>
-      toastError(e, { fallback: "We couldn't create the role. Nothing was saved — please try again." }),
+    // Never leak database prose (newRoleFailure keeps human messages and
+    // swaps raw text for guidance plus a private log reference), and say it
+    // on the page, never in a toast over Cancel.
+    onError: (e: unknown) => {
+      const failure = newRoleFailure(e, "We couldn't create the role. Nothing was saved — please try again.");
+      if (failure.field === "title") {
+        setTitleError(failure.message);
+        titleRef.current?.focus();
+      } else {
+        setFormError(failure.message);
+      }
+    },
   });
 
   // A title, or a description to read one from.
-  const valid = !!orgId && (title.trim().length >= 2 || jd.hasDescription);
+  const valid = !!orgId && (title.trim().length >= 2 || jd.hasDescription) && !typedTitleProblem;
   const busy = create.isPending || jd.reading;
   // Client experience switch (Phase 5 · Screen 3): same fields, same calls.
   const { v2: experienceV2, loading: experienceLoading } = useClientExperienceV2State();
   const startRole = async () => {
-    if (!valid || busy) return;
+    if (busy) return;
+    setFormError(null);
+    setTitleError(null);
+    // Enter in the title reaches here even when the button is disabled: say why.
+    if (!orgId) {
+      setFormError(
+        ctxQuery.isLoading
+          ? "Still opening your workspace. Try again in a moment."
+          : "We couldn't find your workspace. Reload the page and try again.",
+      );
+      return;
+    }
+    if (typedTitleProblem) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (!valid) {
+      setFormError("Add a role title, or paste the job description so we can read one.");
+      return;
+    }
     if (!jd.hasDescription) {
       create.mutate({ orgId: orgId!, title: title.trim() });
       return;
     }
     const read = await jd.read(title.trim());
+    // jd.read sets its own message under the description when it returns null.
     if (!read) return;
-    const finalTitle = (read.title ?? "").trim();
+    const finalTitle = (read.prefill.title ?? "").trim();
     if (finalTitle.length < 2) {
       jd.setError("We couldn't find the role title in the description. Type it above, then try again.");
       return;
     }
-    create.mutate({ orgId: orgId!, title: finalTitle.slice(0, 200), prefill: read });
+    // The title read from the description meets the same rule as a typed one.
+    const readTitleProblem = newRoleTitleProblem(finalTitle, ruleQuery.data);
+    if (readTitleProblem) {
+      setTitleError(readTitleProblem);
+      titleRef.current?.focus();
+      return;
+    }
+    create.mutate({ orgId: orgId!, title: finalTitle.slice(0, 200), prefill: read.prefill, partial: read.partial });
   };
   const submitLabel = jd.reading
     ? "Reading your job description…"
@@ -127,7 +191,11 @@ function NewRolePage() {
       : jd.hasDescription
         ? "Read it and build my role"
         : "Create role";
-
+  const titleChange = (v: string) => {
+    setTitle(v);
+    setTitleError(null);
+    setFormError(null);
+  };
 
   // A failed workspace read must not look like an empty form that silently
   // refuses to submit: show the shared failure surface with a way out.
@@ -174,16 +242,20 @@ function NewRolePage() {
               <Label htmlFor="new-role-title">Role title</Label>
               <Input
                 id="new-role-title"
+                ref={titleRef}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => titleChange(e.target.value)}
                 placeholder="e.g. Senior Backend Engineer"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void startRole();
                 }}
                 disabled={busy}
+                aria-invalid={shownTitleError ? true : undefined}
+                aria-describedby={shownTitleError ? "new-role-title-error" : undefined}
                 data-qa-action="client-new-role-title"
               />
+              <TitleError message={shownTitleError} />
             </div>
             <div className="mt-5">
               <JdQuickStartFields jd={jd} disabled={busy} />
@@ -191,22 +263,37 @@ function NewRolePage() {
             <p className="mt-3 text-xs" style={{ color: "var(--mc-muted)" }}>
               With a job description we fill the role for you: {ESSENTIALS.slice(0, 5).join(", ").toLowerCase()}. You check it, then deploy.
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-              {jd.reading ? <JdReadingProgress /> : null}
-              <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={busy}>
-                Cancel
-              </SecondaryButton>
-              {/* A fixed minimum width: the label changes to "Reading…" and
-                  "Creating…", and Cancel beside it must not jump. */}
-              <PrimaryButton
-                disabled={!valid || busy}
-                onClick={() => void startRole()}
-                data-qa-action="client-new-role-submit"
-                className="min-w-[14rem] justify-center text-center"
-              >
-                {/* The radar line beside it says what is being read. */}
-                {jd.reading ? "Reading…" : submitLabel}
-              </PrimaryButton>
+            {/* The action row is locked (QA 18 Dec, finding 5: Cancel jumped
+                232 px when "Reading…" started). Both buttons have fixed widths
+                and never wrap; the reading line and any message sit in a slot
+                below them whose height is always reserved, so nothing moves. */}
+            <div className="mt-6" data-testid="new-role-actions">
+              <div className="flex flex-nowrap items-center justify-end gap-2">
+                <SecondaryButton
+                  onClick={() => void router.navigate({ to: "/client/positions" })}
+                  disabled={busy}
+                  className="w-24 shrink-0 justify-center text-center"
+                >
+                  Cancel
+                </SecondaryButton>
+                <PrimaryButton
+                  disabled={!valid || busy}
+                  onClick={() => void startRole()}
+                  data-qa-action="client-new-role-submit"
+                  className="min-w-0 flex-1 justify-center text-center leading-tight sm:w-60 sm:flex-none sm:whitespace-nowrap"
+                >
+                  {/* The line below says what is being read. */}
+                  {jd.reading ? "Reading…" : submitLabel}
+                </PrimaryButton>
+              </div>
+              <div className="mt-3 flex min-h-[2.75rem] items-start" data-testid="new-role-status">
+                {jd.reading ? <JdReadingProgress budgetMs={JD_QUICK_START_TIMEOUT_MS} /> : null}
+                {!jd.reading && formError ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {formError}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </section>
         </RadarFormLayout>
@@ -231,16 +318,20 @@ function NewRolePage() {
               <Label htmlFor="new-role-title">Role title</Label>
               <Input
                 id="new-role-title"
+                ref={titleRef}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => titleChange(e.target.value)}
                 placeholder="e.g. Senior Backend Engineer"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void startRole();
                 }}
                 disabled={busy}
+                aria-invalid={shownTitleError ? true : undefined}
+                aria-describedby={shownTitleError ? "new-role-title-error" : undefined}
                 data-qa-action="client-new-role-title"
               />
+              <TitleError message={shownTitleError} />
             </div>
             <JdQuickStartFields jd={jd} disabled={busy} />
           </div>
@@ -259,24 +350,51 @@ function NewRolePage() {
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => void router.navigate({ to: "/client/positions" })}
-              disabled={busy}
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={!valid || busy}
-              onClick={() => void startRole()}
-              data-qa-action="client-new-role-submit"
-            >
-              {submitLabel}
-            </Button>
+          {/* Same locked row as the Radar look: fixed widths, no wrap, and a
+              reserved slot below for the message (QA 18 Dec, finding 5). */}
+          <div data-testid="new-role-actions">
+            <div className="flex flex-nowrap items-center justify-end gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => void router.navigate({ to: "/client/positions" })}
+                disabled={busy}
+                className="w-24 shrink-0"
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={!valid || busy}
+                onClick={() => void startRole()}
+                data-qa-action="client-new-role-submit"
+                className="min-w-0 flex-1 sm:w-64 sm:flex-none"
+              >
+                {submitLabel}
+              </Button>
+            </div>
+            <div className="mt-2 min-h-[2.5rem]" data-testid="new-role-status">
+              {jd.reading ? (
+                <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
+                  This takes about 10 seconds. If it takes longer, we fill what the description states plainly.
+                </p>
+              ) : formError ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {formError}
+                </p>
+              ) : null}
+            </div>
           </div>
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** The message under Role title (test-record rule, or a title the server refused). */
+function TitleError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p id="new-role-title-error" className="text-sm text-destructive" role="alert" data-testid="new-role-title-error">
+      {message}
+    </p>
   );
 }

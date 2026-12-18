@@ -20,30 +20,33 @@ export function StageBar(props: {
   const stages = ROLE_PROGRESS_STAGES.slice(0, props.count ?? ROLE_PROGRESS_STAGES.length);
   const current = Math.max(0, Math.min(props.index, stages.length - 1));
   const label = `Stage ${current + 1} of ${stages.length}: ${ROLE_PROGRESS_LABELS[stages[current]]}`;
+  // Each stage is one column holding its segment and its label, so a label
+  // always sits under its own segment at any width (QA 18 Dec round 3,
+  // items 11/13: labels drifted from the segments at 1440). The column count
+  // follows the stages shown.
   return (
     <div role="img" aria-label={label} data-testid="stage-bar" className="mc-stagebar-wrap">
-      <div className="mc-stagebar" data-inactive={props.inactive ? "true" : "false"}>
+      <div
+        className="mc-stagebar mc-stagebar--cells"
+        data-inactive={props.inactive ? "true" : "false"}
+        style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+      >
         {stages.map((s, i) => (
-          <span
-            key={s}
-            aria-hidden="true"
-            className="mc-stagebar__seg"
-            data-on={i <= current ? "true" : "false"}
-            data-tone={props.tone}
-          />
-        ))}
-      </div>
-      {/* Labels never break inside a word (QA M5: "Briefe d"). In a narrow
-          card only the current stage is named. */}
-      <div className="mc-stagebar mc-stagebar__labels mt-1.5" aria-hidden="true">
-        {stages.map((s, i) => (
-          <span
-            key={s}
-            className="mc-stagebar__label"
-            data-on={i <= current ? "true" : "false"}
-            data-current={i === current ? "true" : "false"}
-          >
-            {ROLE_PROGRESS_LABELS[s]}
+          <span key={s} className="mc-stagebar__cell" aria-hidden="true">
+            <span
+              className="mc-stagebar__seg"
+              data-on={i <= current ? "true" : "false"}
+              data-tone={props.tone}
+            />
+            {/* Labels never break inside a word (QA M5: "Briefe d"). In a
+                narrow card only the current stage is named. */}
+            <span
+              className="mc-stagebar__label"
+              data-on={i <= current ? "true" : "false"}
+              data-current={i === current ? "true" : "false"}
+            >
+              {ROLE_PROGRESS_LABELS[s]}
+            </span>
           </span>
         ))}
       </div>

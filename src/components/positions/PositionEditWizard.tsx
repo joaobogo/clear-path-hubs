@@ -107,18 +107,23 @@ import { DEAL_BREAKER_WHY_IT_MATTERS } from "@/lib/client-deal-breakers";
 import { stripInlineMarkup } from "@/lib/marketing/inline-format";
 import {
   applyJdPrefill,
-  blueprintToPrefill,
   jdTitleMismatch,
+  prefillFromRead,
   takeJdPrefill,
   type JdPrefill,
 } from "@/lib/positions/jd-prefill";
-import { requestJdParse } from "@/lib/jd-parse-client";
+import { JD_INTERACTIVE_TIMEOUT_MS, requestJdParse } from "@/lib/jd-parse-client";
+import { briefHintLine } from "@/lib/positions/brief-hint";
 import { trackRoleDeployed } from "@/lib/tracking/pixels";
-import { quickReadJd } from "@/lib/jd-quick-read";
 import { JdReadSummary } from "@/components/positions/jd-read-summary";
 import { buildRoleSavePayload } from "@/lib/positions/role-save-payload";
 import { INLINE_FOCUS_FIELD, inlineAckLine, toInlineValues } from "@/lib/positions/role-inline-edit";
 import type { InlineSave } from "@/components/positions/role-inline-edit";
+import { revealField } from "@/lib/positions/reveal-field";
+import { gapFocusField, screeningMustHaveField, screeningWhyField } from "@/lib/positions/gap-field";
+import { answerTypeChoices, choicesIssue, cleanChoices, unmappedQuestionsLine } from "@/lib/positions/screening-editor";
+import { DayMonthYearInput } from "@/components/positions/day-month-year-input";
+import { EditorStatusBadge } from "@/components/client/mission/editor-status-badge";
 
 /**
  * The intake's own sections, in its own order and words: the edit screen is
@@ -404,6 +409,12 @@ export function PositionEditWizard({
     );
     if (offer) setJdTitleOffer(offer);
     if (applied.filled.length === 0) return;
+    // New role already read this description: the step-1 paste reader must
+    // not read it a second time ("Reading your job description…" for 20 s+,
+    // QA 18 Dec finding 1a).
+    const handedOver = stripInlineMarkup((applied.state as unknown as State).description ?? "").trim();
+    readJdText.current = handedOver;
+    lastJdLen.current = handedOver.length;
     setState(applied.state as unknown as State);
     setJdFilled(applied.filled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -429,16 +440,18 @@ export function PositionEditWizard({
       // not cancel the read of what was pasted. Only fills empty fields.
       const outcome = await requestJdParse(
         { roleTitle: state.title, jobDescriptionText: plain },
-        { signal: unmounted.current.signal },
+        { signal: unmounted.current.signal, timeoutMs: JD_INTERACTIVE_TIMEOUT_MS },
       );
       if (outcome.kind === "aborted") return;
-      const prefill =
+      // The model's answer, then the instant read and the plain facts for
+      // whatever it left empty (or all of it, when it failed or timed out).
+      const prefill = prefillFromRead(
         outcome.kind === "ok"
-          ? blueprintToPrefill(outcome.data.blueprint, outcome.data.suggestions, "")
-          : (() => {
-              const q = quickReadJd(plain);
-              return blueprintToPrefill(q.blueprint, q.requirements, "");
-            })();
+          ? { blueprint: outcome.data.blueprint, requirements: outcome.data.suggestions }
+          : null,
+        plain,
+        { title: state.title, keepDescription: false },
+      );
       setState((cur) => {
         const applied = applyJdPrefill(cur as unknown as Record<string, unknown>, prefill);
         if (applied.filled.length > 0) {
@@ -474,21 +487,33 @@ export function PositionEditWizard({
     setStep(n);
     setFocusRequest((cur) => ({ field, n: (cur?.n ?? 0) + 1 }));
   };
+  // The cursor goes into the field without a page jump: it is focused with
+  // preventScroll, and the page only moves (by the least amount) when the
+  // field is out of sight (test report 18 Dec). A field inside a folded
+  // section is looked for again for a few frames while the section opens.
   useEffect(() => {
     if (!focusRequest || typeof document === "undefined") return;
-    const t = window.setTimeout(() => {
+    let tries = 0;
+    let t = 0;
+    const attempt = () => {
       const direct = document.querySelector<HTMLElement>(`[data-field="${focusRequest.field}"]`);
       const anchor = document.querySelector<HTMLElement>(`[data-field-anchor="${focusRequest.field}"]`);
       const target =
         direct ??
         anchor?.querySelector<HTMLElement>("input, textarea, [contenteditable='true'], button, select") ??
         anchor;
-      if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      target.focus({ preventScroll: true });
-    }, 60);
+      if (!target) {
+        if (tries++ < 10) t = window.setTimeout(attempt, 50);
+        return;
+      }
+      revealField(target);
+    };
+    t = window.setTimeout(attempt, 60);
     return () => window.clearTimeout(t);
   }, [focusRequest]);
+  // Folded sections a "Fix" or "Change" opens: the screening questions.
+  const screeningOpenSignal =
+    focusRequest && focusRequest.field.startsWith("screening-") ? focusRequest.n : 0;
   const inlineSave: InlineSave = async (key, patch) => {
     const next = { ...state, ...(patch as Partial<State>) } as State;
     setState(next);
@@ -586,6 +611,9 @@ export function PositionEditWizard({
           "A dealbreaker asks for two requirements at once. Split or reword it, or keep it as an optional question, using the notice above the Save button.",
         );
       }
+      // A "Pick one" question needs its choices (test report 18 Dec).
+      const choiceProblem = form.screening_questions.map((q) => choicesIssue(q)).find(Boolean);
+      if (choiceProblem) throw new Error(choiceProblem);
       const all = allErrors(form);
       if (Object.keys(all).length > 0) {
         setErrors(all);
@@ -674,10 +702,7 @@ export function PositionEditWizard({
     const key = Object.keys(errors)[0];
     if (!key) return;
     const el = document.querySelector<HTMLElement>(`[data-field="${key}"]`);
-    if (el) {
-      el.focus();
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    if (el) revealField(el);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusToken]);
 
@@ -795,12 +820,21 @@ export function PositionEditWizard({
           >
             {creating && !initial.title ? "New role" : initial.title || "Untitled role"}
           </h1>
-          <p className="break-words text-sm text-muted-foreground sm:truncate">
-            {initial.organization_name} · Status:{" "}
-            {audience === "client"
-              ? computeClientRoleStatus({ status: String(initial.status) }).label
-              : initial.status}
-          </p>
+          {quickEdit ? (
+            // Client experience switch: the status as a pill that says what to
+            // do next ("Draft · check and deploy"), not a small grey word.
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span className="break-words">{initial.organization_name}</span>
+              <EditorStatusBadge status={String(initial.status)} />
+            </p>
+          ) : (
+            <p className="break-words text-sm text-muted-foreground sm:truncate">
+              {initial.organization_name} · Status:{" "}
+              {audience === "client"
+                ? computeClientRoleStatus({ status: String(initial.status) }).label
+                : initial.status}
+            </p>
+          )}
 
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -822,6 +856,9 @@ export function PositionEditWizard({
               onLeaving={() => {
                 leavingSavedRef.current = true;
               }}
+              // Client experience switch: Archive and Delete sit in a "…"
+              // menu, not ahead of everything else (test report 18 Dec).
+              menu={quickEdit}
             />
           )}
         </div>
@@ -1194,7 +1231,7 @@ export function PositionEditWizard({
 
                   </AdvancedSection>
 
-                  <AdvancedSection label="Screening questions">
+                  <AdvancedSection label="Screening questions" openSignal={screeningOpenSignal}>
                   <SectionHeader
                     title="Screening Questions"
                     subtitle={`Ask only what changes the outcome: up to ${SCREENING_MAX_QUESTIONS} questions, max ${SCREENING_MAX_REQUIRED} mandatory. Each one must map to a must-have and carry a one-line reason the candidate reads.`}
@@ -1245,9 +1282,14 @@ export function PositionEditWizard({
                           </span>
                         </div>
                         {unmapped > 0 && (
-                          <p className="text-xs text-amber-600 dark:text-amber-500">
-                            {unmapped} question{unmapped === 1 ? "" : "s"} still need a must-have
-                            and a reason. The role cannot be published until they do.
+                          <p
+                            className={
+                              quickEdit
+                                ? "text-xs text-muted-foreground"
+                                : "text-xs text-amber-600 dark:text-amber-500"
+                            }
+                          >
+                            {unmappedQuestionsLine(unmapped)}
                           </p>
                         )}
                         <div className="flex gap-2">
@@ -1315,6 +1357,46 @@ export function PositionEditWizard({
                                       Remove
                                     </button>
                                   </div>
+                                  <div className="grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                                    <label className="text-xs">
+                                      <span className="text-muted-foreground">Answer</span>
+                                      <Select
+                                        value={q.answer_type}
+                                        onValueChange={(v) =>
+                                          setQ(i, {
+                                            answer_type: v as ScreeningInput["answer_type"],
+                                            // Choices only mean something for "Pick one".
+                                            options: v === "single_choice" ? cleanChoices(q.options ?? []) : q.options,
+                                          })
+                                        }
+                                      >
+                                        <SelectTrigger
+                                          className="mt-1"
+                                          aria-label={`Answer type for ${q.question}`}
+                                          data-field={`screening-answer-${i}`}
+                                        >
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {answerTypeChoices(q.answer_type).map((o) => (
+                                            <SelectItem key={o.value} value={o.value}>
+                                              {o.label}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </label>
+                                    {q.answer_type === "single_choice" ? (
+                                      <ChoiceList
+                                        question={q.question}
+                                        values={q.options ?? []}
+                                        onChange={(options) => setQ(i, { options })}
+                                        issue={choicesIssue({ answer_type: q.answer_type, options: q.options ?? [] })}
+                                      />
+                                    ) : (
+                                      <span aria-hidden className="hidden sm:block" />
+                                    )}
+                                  </div>
                                   <div className="grid gap-2 md:grid-cols-2">
                                     <label className="text-xs">
                                       <span className="text-muted-foreground">
@@ -1322,10 +1404,11 @@ export function PositionEditWizard({
                                       </span>
                                       <Input
                                         className="mt-1"
+                                        data-field={screeningMustHaveField(i)}
                                         list={`must-haves-${i}`}
                                         value={q.must_have}
                                         onChange={(e) => setQ(i, { must_have: e.target.value })}
-                                        placeholder="e.g. 5+ years Postgres"
+                                        placeholder="e.g. Postgres"
                                       />
                                       <datalist id={`must-haves-${i}`}>
                                         {state.must_have_skills.map((m) => (
@@ -1339,10 +1422,11 @@ export function PositionEditWizard({
                                       </span>
                                       <Input
                                         className="mt-1"
+                                        data-field={screeningWhyField(i)}
                                         maxLength={200}
                                         value={q.why_asked}
                                         onChange={(e) => setQ(i, { why_asked: e.target.value })}
-                                        placeholder="Confirms the depth this role needs on day one."
+                                        placeholder="One short line"
                                       />
                                     </label>
                                   </div>
@@ -1622,12 +1706,23 @@ export function PositionEditWizard({
                   <SectionHeader title={fieldLabel("target_start_date")} />
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="When would you like them to start?">
-                      <Input
-                        type="date"
-                        data-field="target_start_date"
-                        value={state.target_start_date}
-                        onChange={(e) => set("target_start_date", e.target.value)}
-                      />
+                      {quickEdit ? (
+                        // Day, month, year in that order, whatever the
+                        // browser's language (test report 18 Dec).
+                        <DayMonthYearInput
+                          label="Start date"
+                          dataField="target_start_date"
+                          value={state.target_start_date}
+                          onChange={(iso) => set("target_start_date", iso)}
+                        />
+                      ) : (
+                        <Input
+                          type="date"
+                          data-field="target_start_date"
+                          value={state.target_start_date}
+                          onChange={(e) => set("target_start_date", e.target.value)}
+                        />
+                      )}
                     </Field>
                     <Field label={fieldLabel("hiring_urgency")}>
                       <Select
@@ -1995,7 +2090,8 @@ export function PositionEditWizard({
           </div>
           {briefHints.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="brief-incomplete-hint">
-              Brief incomplete — you can save now and add these later: {briefHints.join(", ")}.
+              {/* One readiness state with the checklist (QA 18 Dec, 1a). */}
+              {briefHintLine(briefHints, { blockingCount: blockingGaps.length })}
             </p>
           )}
           {step === LAST_STEP && canSubmit && blockingGaps.length > 0 && (
@@ -2010,6 +2106,18 @@ export function PositionEditWizard({
           <JobQualityPanel
             positionId={state.id}
             onJumpToStep={setStep}
+            // Client experience switch: a calm checklist whose "Fix" puts the
+            // cursor in the field itself, instead of the tinted panel.
+            variant={quickEdit ? "checklist" : "panel"}
+            onFixGap={
+              quickEdit
+                ? (g) => {
+                    const field = gapFocusField(g.id, state.screening_questions);
+                    if (field) openInForm(g.step ?? step, field);
+                    else if (g.step) setStep(g.step);
+                  }
+                : undefined
+            }
             draft={qualityDraft}
             quiet={creating && !asked}
             onReadiness={({ blocking }) =>
@@ -2093,12 +2201,19 @@ function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }
 function AdvancedSection({
   label,
   children,
+  openSignal = 0,
 }: {
   label: string;
   children: React.ReactNode;
+  /** Opens the section each time it changes to a new non-zero value (a "Fix"). */
+  openSignal?: number;
 }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (openSignal) setOpen(true);
+  }, [openSignal]);
   return (
-    <Collapsible className="rounded-xl border bg-card/50">
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border bg-card/50">
       <CollapsibleTrigger asChild>
         <button
           type="button"
@@ -2115,6 +2230,68 @@ function AdvancedSection({
         {children}
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+/**
+ * The choices of a "Pick one" screening question: typed one at a time, shown
+ * as chips, at least two (test report 18 Dec, item 4).
+ */
+function ChoiceList({
+  question,
+  values,
+  onChange,
+  issue,
+}: {
+  question: string;
+  values: string[];
+  onChange: (v: string[]) => void;
+  issue: string | null;
+}) {
+  const [typed, setTyped] = useState("");
+  const add = () => {
+    const v = typed.trim();
+    if (!v) return;
+    onChange(cleanChoices([...values, v]));
+    setTyped("");
+  };
+  return (
+    <div className="text-xs">
+      <span className="text-muted-foreground">Choices</span>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {values.map((v, i) => (
+          <span
+            key={`${v}-${i}`}
+            className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pl-2.5 pr-1.5"
+          >
+            {v}
+            <button
+              type="button"
+              aria-label={`Remove choice ${v}`}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => onChange(values.filter((_, idx) => idx !== i))}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <Input
+          className="h-8 w-40"
+          aria-label={`Add a choice for ${question}`}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          onBlur={add}
+          placeholder="Add a choice"
+        />
+      </div>
+      {issue ? <p className="mt-1 text-muted-foreground">{issue}</p> : null}
+    </div>
   );
 }
 

@@ -21,7 +21,36 @@ import {
 import { setPositionLifecycle, duplicatePosition } from "@/lib/position-lifecycle.functions";
 
 /**
- * Lifecycle menu for a position: publish, pause, resume, close, reopen,
+ * The words a client reads in this menu (review 18 Dec, round 3: the "Manage"
+ * menu still spoke the old staff language, a "lifecycle" heading and
+ * "sourcing" verbs). The actions and the rules behind them are
+ * unchanged (LIFECYCLE_ACTIONS); only what the menu says is.
+ */
+export const LIFECYCLE_MENU_COPY: Record<LifecycleAction, string> = {
+  submit: "Send for review",
+  publish: "Go live",
+  pause: "Pause the search",
+  resume: "Resume the search",
+  close: "Close the role",
+  reopen: "Reopen the role",
+  archive: "Archive the role",
+  unarchive: "Restore the role",
+};
+
+/** What the toast says once the change is saved. */
+const LIFECYCLE_DONE_COPY: Record<LifecycleAction, string> = {
+  submit: "Sent for review",
+  publish: "The role is live",
+  pause: "Search paused",
+  resume: "Search resumed",
+  close: "Role closed",
+  reopen: "Role reopened",
+  archive: "Role archived",
+  unarchive: "Role restored",
+};
+
+/**
+ * Lifecycle menu for a role: publish, pause, resume, close, reopen,
  * archive and duplicate. Only transitions the current status actually
  * permits are rendered, and destructive ones require a confirmation with an
  * audit reason.
@@ -49,25 +78,25 @@ export function PositionLifecycleMenu({
   const transition = useMutation({
     mutationFn: (v: { action: LifecycleAction; reason?: string }) =>
       lifecycleFn({ data: { positionId, action: v.action, reason: v.reason } }),
-    onSuccess: (r) => {
-      toast.success(`${r.label}.`);
+    onSuccess: (_r, v) => {
+      toast.success(`${LIFECYCLE_DONE_COPY[v.action]}.`);
       onChanged?.();
     },
     onError: (e: unknown) =>
       toast.error(
         e instanceof Error && e.message.startsWith("invalid_transition")
-          ? "This position has already moved on. Refresh to see its current state."
-          : "We couldn't update this position. Please try again.",
+          ? "This role has already changed. Refresh to see where it is now."
+          : "We couldn't update this role. Please try again.",
       ),
   });
 
   const duplicate = useMutation({
     mutationFn: () => duplicateFn({ data: { positionId } }),
     onSuccess: (r) => {
-      toast.success(`Copied to a new draft: ${r.title}`);
+      toast.success(`Copied into a new draft role: ${r.title}`);
       void navigate({ to: editRoute, params: { id: r.id }, search: { step: undefined } as never });
     },
-    onError: () => toast.error("We couldn't duplicate this position. Please try again."),
+    onError: () => toast.error("We couldn't copy this role. Please try again."),
   });
 
   const actions = availableLifecycleActions(status);
@@ -77,19 +106,19 @@ export function PositionLifecycleMenu({
     const rule = LIFECYCLE_ACTIONS[action];
     if (rule.destructive) {
       const result = await confirm({
-        title: rule.verb,
+        title: `${LIFECYCLE_MENU_COPY[action]}?`,
         object: title,
         description:
           action === "close"
-            ? "Sourcing stops and the job is removed from the public board. You can reopen it later."
-            : "The position is archived and becomes read-only. This cannot be undone.",
+            ? "The search stops and the job post comes down. You can reopen the role later."
+            : "The role moves to Archived and can no longer be changed.",
         impact:
           action === "close"
-            ? ["Candidate discovery stops", "The public job post is withdrawn", "Existing candidates stay in your pipeline"]
-            : ["No further status changes are possible", "The record stays available for reporting"],
+            ? ["Deep Search Radar stops looking for new people", "The public job post comes down", "Candidates already here stay with the role"]
+            : ["Its candidates and history stay on record", "It no longer counts as an open role"],
         tone: "destructive",
-        confirmLabel: rule.verb,
-        reason: { label: "Reason (recorded in the full history)", required: action === "archive" },
+        confirmLabel: LIFECYCLE_MENU_COPY[action],
+        reason: { label: "Why? (kept in the role's history)", required: action === "archive" },
       });
       if (!result.confirmed) return;
       transition.mutate({ action, reason: result.reason || undefined });
@@ -109,10 +138,10 @@ export function PositionLifecycleMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            Position lifecycle
+            Role status
           </DropdownMenuLabel>
           {actions.length === 0 ? (
-            <DropdownMenuItem disabled>No status changes available</DropdownMenuItem>
+            <DropdownMenuItem disabled>Nothing to change right now</DropdownMenuItem>
           ) : (
             actions.map((a) => (
               <DropdownMenuItem
@@ -124,7 +153,7 @@ export function PositionLifecycleMenu({
                 className={LIFECYCLE_ACTIONS[a].destructive ? "text-destructive" : undefined}
                 data-qa-action={`position-${a}`}
               >
-                {LIFECYCLE_ACTIONS[a].verb}
+                {LIFECYCLE_MENU_COPY[a]}
               </DropdownMenuItem>
             ))
           )}
@@ -137,7 +166,7 @@ export function PositionLifecycleMenu({
             data-qa-action="position-duplicate"
           >
             <Copy className="mr-2 h-4 w-4" />
-            Duplicate as new draft
+            Copy into a new draft role
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

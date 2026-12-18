@@ -5,7 +5,14 @@ import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate, useRouter } from "@tanstack/react-router";
+import { MoreHorizontal } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +33,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import {
   ARCHIVE_UNDO_TOAST_MS,
   applyRoleStatusChange,
+  removeRoleOptimistically,
   isRoleArchived,
   roleDeleteEligibility,
 } from "@/lib/positions/role-archive";
@@ -43,6 +51,7 @@ export function RoleEditorLifecycleActions({
   approvedAt,
   disabled,
   onLeaving,
+  menu = false,
 }: {
   orgId: string;
   positionId: string;
@@ -56,6 +65,12 @@ export function RoleEditorLifecycleActions({
   disabled?: boolean;
   /** Called just before an archive or delete leaves the editor on purpose. */
   onLeaving?: () => void;
+  /**
+   * Archive and Delete behind a "…" menu instead of two buttons ahead of the
+   * editor's own actions (client experience switch; test report 18 Dec).
+   * Same handlers, same confirm dialogs.
+   */
+  menu?: boolean;
 }) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
@@ -116,21 +131,33 @@ export function RoleEditorLifecycleActions({
     },
   });
 
+  // Delete is optimistic (QA review 18 Dec, item 15: about 15 s on
+  // "Deleting…"). The eligibility rules are checked here first, so a refusal
+  // is rare: the role leaves the list and the editor is left at once, and the
+  // list is put back with the reason if the server says no.
   const remove = useMutation({
     mutationFn: () => {
       // Never ask the server to delete a role the rules say can't be deleted.
       if (!canDelete) throw new Error(deleteVerdict.explanation);
       return deleteFn({ data: { orgId, positionId } });
     },
-    onSuccess: () => {
+    onMutate: () => {
+      if (!canDelete) return { rollback: () => {} };
       setConfirmOpen(false);
-      void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
-      toast.success(`“${title || "Untitled role"}” deleted.`);
+      const rollback = removeRoleOptimistically(queryClient, { orgId, positionId });
+      toast.loading(`Deleting “${title || "Untitled role"}”…`, { id: `role-delete-${positionId}` });
       onLeaving?.();
       void navigate({ to: "/client/positions", search: { status: "draft" } as never });
+      return { rollback };
     },
-    onError: (e: unknown) => {
+    onSuccess: () => {
+      toast.success(`“${title || "Untitled role"}” deleted.`, { id: `role-delete-${positionId}` });
+      void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
+    },
+    onError: (e: unknown, _vars, ctx) => {
       setConfirmOpen(false);
+      toast.dismiss(`role-delete-${positionId}`);
+      ctx?.rollback();
       fail(e, "delete");
     },
   });
@@ -168,26 +195,58 @@ export function RoleEditorLifecycleActions({
     );
   }
 
+  const askDelete = () => (canDelete ? setConfirmOpen(true) : setExplainOpen(true));
+
   return (
     <>
-      <Button
-        variant="outline"
-        onClick={() => setArchiveConfirmOpen(true)}
-        disabled={!hydrated || busy}
-      >
-        {archive.isPending && !explainOpen ? "Archiving…" : "Archive"}
-      </Button>
-      <Button
-        variant="ghost"
-        // Red only when Delete really deletes; on a role sent for review it
-        // just explains, so it must not look destructive.
-        className={canDelete ? "text-destructive hover:text-destructive" : "text-muted-foreground"}
-        data-qa-action={canDelete ? "role-delete" : "role-delete-explain"}
-        onClick={() => (canDelete ? setConfirmOpen(true) : setExplainOpen(true))}
-        disabled={!hydrated || busy}
-      >
-        Delete
-      </Button>
+      {menu ? (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={!hydrated || busy}
+              aria-label="More actions for this role"
+              data-qa-action="role-editor-overflow-menu"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onSelect={() => setArchiveConfirmOpen(true)} data-qa-action="role-archive">
+              {archive.isPending && !explainOpen ? "Archiving…" : "Archive role"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={askDelete}
+              className={canDelete ? "text-destructive focus:text-destructive" : undefined}
+              data-qa-action={canDelete ? "role-delete" : "role-delete-explain"}
+            >
+              {canDelete ? "Delete draft" : "Delete"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <>
+          <Button
+            variant="outline"
+            onClick={() => setArchiveConfirmOpen(true)}
+            disabled={!hydrated || busy}
+          >
+            {archive.isPending && !explainOpen ? "Archiving…" : "Archive"}
+          </Button>
+          <Button
+            variant="ghost"
+            // Red only when Delete really deletes; on a role sent for review it
+            // just explains, so it must not look destructive.
+            className={canDelete ? "text-destructive hover:text-destructive" : "text-muted-foreground"}
+            data-qa-action={canDelete ? "role-delete" : "role-delete-explain"}
+            onClick={askDelete}
+            disabled={!hydrated || busy}
+          >
+            Delete
+          </Button>
+        </>
+      )}
       <RoleStateConfirmDialog
         kind={archiveConfirmOpen ? "archived" : null}
         positionTitle={title || "Untitled role"}

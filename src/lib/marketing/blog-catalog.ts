@@ -1,7 +1,8 @@
 // Unified blog catalog. Merges the curated manifest with runtime-generated
 // industry posts so both surface on /blog and /blog/$slug without a manifest
 // regeneration step.
-import { blog, estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+import { estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+import { blog } from "@/lib/marketing/content-blog";
 import {
   BLOG_METADATA,
   INCLUDED_BLOG_SLUGS,

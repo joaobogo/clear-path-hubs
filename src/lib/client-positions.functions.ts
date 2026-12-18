@@ -690,6 +690,34 @@ export const confirmRoleBlueprint = createServerFn({ method: "POST" })
  * wizard. Draft state therefore lives on the position row, scoped by
  * organization — it can never be read by another user or workspace.
  */
+/**
+ * Whether this workspace may hold a test-marked title ("TEST - …", "QA …"),
+ * so New role can say so under Role title BEFORE the job description is read
+ * instead of after a 10-second read (QA 18 Dec, account 2). Read-only; the
+ * same rule createWorkspacePosition enforces, which stays the authority.
+ */
+export const getNewRoleTitleRule = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { orgId: string }) => z.object({ orgId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    await assertEditor(context.supabase, context.userId, data.orgId);
+    const flags = await loadOrgQaFlags(context.supabase, data.orgId);
+    if (!flags.ok) throw new Error(flags.reason);
+    if (isQaSafeOrg(flags.org)) return { testTitlesAllowed: true };
+    // Internal testers create test roles flagged instead of refused.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const decision = decideTestTitle({
+      orgIsQaSafe: false,
+      guard: { ok: false, reason: null },
+      tester: {
+        email: authUser?.user?.email ?? null,
+        verified: Boolean(authUser?.user?.email_confirmed_at),
+      },
+    });
+    return { testTitlesAllowed: decision.action === "create" };
+  });
+
 export const createWorkspacePosition = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string; title: string }) =>

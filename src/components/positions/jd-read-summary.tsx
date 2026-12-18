@@ -24,8 +24,11 @@ type Values = Record<string, unknown>;
 
 /** A filled prefill field → its summary row (the four pay fields are one row). */
 export function prefillRow(key: keyof JdPrefill): InlineRowKey | null {
-  if (key === "budget_min" || key === "budget_max" || key === "currency" || key === "budget_period") return "salary";
+  if (key === "budget_min" || key === "budget_max" || key === "currency" || key === "budget_period")
+    return "salary";
   if (key === "read_title") return null;
+  // "3 days a week in the office" is part of the work arrangement row.
+  if (key === "onsite_days") return "work_model";
   return (INLINE_ORDER as readonly string[]).includes(key) ? (key as InlineRowKey) : null;
 }
 
@@ -128,6 +131,7 @@ export function JdReadSummary({
             onSave={onSave}
             onAdvanced={(k) => onChange(INLINE_STEP[k], k)}
             disabled={disabled}
+            scoredNote
           />
         </div>
       ) : null}

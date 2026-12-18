@@ -14,6 +14,7 @@ import { ShareShortlistButton } from "@/components/client/position-detail/share-
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { DeleteRoleButton } from "@/components/client/delete-role-button";
 import { isRoleArchived } from "@/lib/positions/role-archive";
+import { roleWorkArrangementLabel } from "@/lib/client/role-work-arrangement";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
@@ -169,6 +170,7 @@ export function PositionHeader({
   clientStatus,
   candidateCount,
   hideRestore = false,
+  hideShare = false,
 }: {
   position: AnyRow;
   orgId: string | undefined;
@@ -179,6 +181,11 @@ export function PositionHeader({
   candidateCount?: number | null;
   /** The page already shows Restore (the archived Radar card). */
   hideRestore?: boolean;
+  /**
+   * Nothing to share yet: a draft or a role under review with no candidates
+   * does not offer "Share shortlist" (QA 18 Dec round 3).
+   */
+  hideShare?: boolean;
 }) {
   const navigate = useNavigate();
   const archived = isRoleArchived(position.status);
@@ -200,7 +207,9 @@ export function PositionHeader({
           {[
             position.department ?? undefined,
             position.location ?? undefined,
-            formatEnumLabel(position.work_model) || undefined,
+            // The real arrangement: a stored "remote" the description plainly
+            // contradicts (hybrid, on-site) reads as the description says.
+            roleWorkArrangementLabel(position) || formatEnumLabel(position.work_model) || undefined,
             formatEnumLabel(position.employment_type) || undefined,
             formatEnumLabel(position.seniority) || undefined,
           ]
@@ -262,7 +271,7 @@ export function PositionHeader({
             label="Conversation"
           />
         )}
-        {orgId && !supportReadOnly && (
+        {orgId && !supportReadOnly && !hideShare && (
           <ShareShortlistButton orgId={orgId} positionId={position.id} positionTitle={position.title} />
         )}
         {canEdit && !supportReadOnly && (

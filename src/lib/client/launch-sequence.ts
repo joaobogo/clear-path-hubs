@@ -19,6 +19,7 @@ import { CHANNEL_STATE_LABEL } from "@/lib/role-launch";
 import { formatShortDayMonth, formatTime, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
 import type { BlueprintSummary } from "@/lib/blueprint-summary";
 import { REVIEW_SENTENCE } from "@/config/cta";
+import { roleWorkArrangementLabel } from "@/lib/client/role-work-arrangement";
 
 export const LAUNCH_STEPS = [
   "Role received",
@@ -107,6 +108,12 @@ export type LaunchNode = {
   stateLabel: string;
   evidence: string;
   beam: "blue" | "green" | null;
+  /**
+   * The channel's real count ("15 matched", "3 applications") when its
+   * record has one; null otherwise, and nothing is shown (part F: a number
+   * and a status dot on each chip, never an invented one).
+   */
+  countLine: string | null;
 };
 
 export type LaunchSequenceModel = {
@@ -141,6 +148,8 @@ export type LaunchSequenceInput = {
     title?: string | null;
     location?: string | null;
     work_model?: string | null;
+    /** The client's own description: corrects a guessed "remote" (role-work-arrangement). */
+    description?: string | null;
     created_at?: string | null;
     blueprint_status?: string | null;
     blueprint_generated_at?: string | null;
@@ -225,6 +234,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
     stateLabel: CHANNEL_STATE_LABEL[c.state] ?? c.state,
     evidence: c.evidence,
     beam: c.state === "active" ? "green" : c.state === "preparing" ? "blue" : null,
+    countLine: channelCountLine(c),
   }));
   const anyMoving = nodes.some((n) => n.beam !== null);
 
@@ -362,7 +372,12 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
       ? { label: "Review your role blueprint", to: "/client/positions/$id", params: { id: p.id } }
       : null;
 
-  const where = [p.location?.trim(), WORK_MODEL[String(p.work_model ?? "")]].filter(Boolean).join(", ");
+  const where = [
+    p.location?.trim(),
+    roleWorkArrangementLabel({ work_model: p.work_model, description: p.description }) || WORK_MODEL[String(p.work_model ?? "")],
+  ]
+    .filter(Boolean)
+    .join(", ");
   const roleLine = [p.title?.trim(), where, input.companyName?.trim()].filter(Boolean).join(" · ");
 
   return {
@@ -401,4 +416,38 @@ export function replayDelays(
     if (Number.isFinite(t)) prev = t;
     return Math.round(Math.min(maxMs, Math.max(minMs, d)));
   });
+}
+
+/** "15 matched", "1 application"; null when the channel has no real count. Pure. */
+export function channelCountLine(c: Pick<LaunchChannel, "count" | "countLabel">): string | null {
+  const n = c.count;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0) return null;
+  const label = (c.countLabel ?? "").trim();
+  return label ? `${Math.floor(n).toLocaleString("en-GB")} ${label}` : Math.floor(n).toLocaleString("en-GB");
+}
+
+/** How long refinement takes, in the words the launch brief uses (part F). */
+export const REFINEMENT_LINE = "Refinement — about 12 hours.";
+
+/**
+ * The calm card beside the mission log (QA 18 Dec round 3, part F): what
+ * happens next and when, from the offer's own promise
+ * (FIRST_SHORTLIST_BUSINESS_DAYS). Null once the search is live, closed or
+ * handed to a specialist: then the log and the headline say what is true.
+ * Pure.
+ */
+export function launchTimingLines(input: {
+  model: Pick<LaunchSequenceModel, "phase" | "eyebrow">;
+  briefApproved: boolean;
+  shortlistBusinessDays: number;
+}): string[] | null {
+  if (input.model.phase === "failed" || input.model.eyebrow === LIVE_EYEBROW) return null;
+  const days = Math.max(1, Math.floor(input.shortlistBusinessDays));
+  return [
+    REFINEMENT_LINE,
+    `First shortlist within ${days} business ${days === 1 ? "day" : "days"} of an approved brief.`,
+    input.briefApproved
+      ? "Outreach is starting on the right channels."
+      : "Outreach starts on the right channels after your brief is approved.",
+  ];
 }

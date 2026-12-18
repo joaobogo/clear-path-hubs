@@ -4,20 +4,18 @@ import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-route
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { slugifyHeading } from "@/components/marketing/markdown";
-import {
-  BLOG_FAQ_HEADING,
-  BlogBody,
-  BlogFaq,
-  readBlogFaq,
-} from "@/components/marketing/blog-embeds";
+import { BlogBody, BlogFaq } from "@/components/marketing/blog-embeds";
+import { BLOG_FAQ_HEADING, readBlogFaq } from "@/lib/marketing/blog-faq";
 import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
 import { resolveBlogAuthor } from "@/content/blog-authors";
 import { resolveBlogRedirect } from "@/content/blog-redirects";
-import { estimateReadMinutes, getBlogPost } from "@/lib/marketing/content";
+import { estimateReadMinutes } from "@/lib/marketing/content";
 import { articleScript, faqScript, marketingHead } from "@/lib/marketing/head";
 import { isNoindexBlogSlug } from "@/lib/seo/blog-noindex";
 import { BLOG_CATEGORY_SLUGS, BLOG_METADATA } from "@/lib/marketing/blog-manifest";
-import { isPublishedBlogSlug, listAllBlogRows } from "@/lib/marketing/blog-catalog";
+// Read by the page component only (split out of the entry chunk); the loader
+// reaches the posts through a dynamic import (QA review 18 Dec, item 15c).
+import { listAllBlogRows } from "@/lib/marketing/blog-catalog";
 import { toPublicSlug } from "@/lib/marketing/industry-slug-aliases";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetime";
 
@@ -34,7 +32,13 @@ export const Route = createFileRoute("/blog/$slug")({
       });
     }
   },
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    // Dynamic: a static import here would put every post in the entry chunk
+    // that every page, the client workspace included, loads first.
+    const [{ getBlogPost }, { isPublishedBlogSlug }] = await Promise.all([
+      import("@/lib/marketing/content-blog"),
+      import("@/lib/marketing/blog-catalog"),
+    ]);
     const entry = getBlogPost(params.slug);
     if (!entry) throw notFound();
     if (!isPublishedBlogSlug(params.slug)) throw notFound();

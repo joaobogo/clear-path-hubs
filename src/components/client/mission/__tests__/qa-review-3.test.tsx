@@ -123,7 +123,10 @@ describe("Candidates page (M7, L2, L3)", () => {
     expect(src("src/components/client/candidates/filters-panel.tsx")).not.toContain("Loading candidates…");
   });
   it("the listening strip counts every loaded candidate, not the filtered view", () => {
-    expect(page).toContain('rows={rowsStatus === "success" ? (rowsRaw as ClientCandidateDTO[]) : null}');
+    // Round 3: still every loaded candidate, and with a fit band chosen the
+    // line reads every band from its own query (scoredRows).
+    expect(page).toContain("rows={scoredRows}");
+    expect(page).toMatch(/search\.fit === "all"\s*\?\s*rowsStatus === "success"\s*\?\s*\(rowsRaw as ClientCandidateDTO\[\]\)/);
   });
   it("the compare tray sits in the content column", () => {
     expect(css).toMatch(/\.tf-mc \.mc-compare-tray \{\s*left: calc\(var\(--ws-sidebar-w/);

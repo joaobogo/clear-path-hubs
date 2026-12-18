@@ -46,7 +46,8 @@ export interface RoleBlueprint {
     title: string;
     department: string;
     seniority: string;
-    work_model: "remote" | "hybrid" | "onsite";
+    /** Empty when the description does not say: never guess "remote" (QA 18 Dec round 3). */
+    work_model: "remote" | "hybrid" | "onsite" | "";
     employment_type: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "";
     location: string;
     headcount: number;
@@ -432,10 +433,7 @@ function normalizeBlueprint(parsed: Record<string, unknown>, fallback: { title: 
       title: str(role.title, 160) || fallback.title,
       department: str(role.department, 120),
       seniority: str(role.seniority, 40),
-      work_model: (["remote", "hybrid", "onsite"].includes(workModel) ? workModel : "remote") as
-        | "remote"
-        | "hybrid"
-        | "onsite",
+      work_model: (["remote", "hybrid", "onsite"].includes(workModel) ? workModel : "") as RoleBlueprint["role"]["work_model"],
       employment_type: (["full_time", "part_time", "contract", "temporary", "internship"].includes(empType)
         ? empType
         : "") as RoleBlueprint["role"]["employment_type"],

@@ -22,7 +22,11 @@ import { deleteWorkspacePosition } from "@/lib/client-positions.functions";
 import { lifecycleFailureMessage } from "@/lib/positions/lifecycle-failure";
 import { logTechnical, normalizeError } from "@/lib/error-taxonomy";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { applyRoleStatusChange, roleDeleteEligibility } from "@/lib/positions/role-archive";
+import {
+  applyRoleStatusChange,
+  removeRoleOptimistically,
+  roleDeleteEligibility,
+} from "@/lib/positions/role-archive";
 
 export function DeleteRoleButton({
   orgId,
@@ -65,14 +69,25 @@ export function DeleteRoleButton({
       if (!canDelete) throw new Error(verdict.explanation);
       return deleteFn({ data: { orgId, positionId } });
     },
-    onSuccess: () => {
+    // Optimistic (QA review 18 Dec, item 15): the eligibility rules were
+    // checked above, so the role leaves the list at once and comes back with
+    // the reason only if the server refuses.
+    onMutate: () => {
+      if (!canDelete) return { rollback: () => {} };
       setConfirmOpen(false);
-      void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
-      toast.success(`“${name}” deleted.`);
+      const rollback = removeRoleOptimistically(queryClient, { orgId, positionId });
+      toast.loading(`Deleting “${name}”…`, { id: `role-delete-${positionId}` });
       onDeleted?.();
+      return { rollback };
     },
-    onError: (e: unknown) => {
+    onSuccess: () => {
+      toast.success(`“${name}” deleted.`, { id: `role-delete-${positionId}` });
+      void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
+    },
+    onError: (e: unknown, _vars, ctx) => {
       setConfirmOpen(false);
+      toast.dismiss(`role-delete-${positionId}`);
+      ctx?.rollback();
       const normalized = normalizeError(e, { tone: "client" });
       logTechnical(e, normalized, { surface: "role-delete" });
       toast.error(lifecycleFailureMessage(e, "delete", normalized.correlationId));

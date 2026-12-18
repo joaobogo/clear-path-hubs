@@ -1,5 +1,6 @@
 import { Fragment, type ComponentType } from "react";
 import { Markdown } from "@/components/marketing/markdown";
+import { BLOG_FAQ_HEADING, readBlogFaq, type BlogFaqItem } from "@/lib/marketing/blog-faq";
 import { ScorecardBuilder } from "@/components/marketing/scorecard-builder";
 import { InterviewFlowDiagram } from "@/components/marketing/interview-flow-diagram";
 
@@ -51,23 +52,8 @@ export function BlogBody({ markdown }: { markdown: string }) {
   );
 }
 
-export type BlogFaqItem = { q: string; a: string };
-
-/** The post's FAQ, if it declares one. Only well-formed pairs are kept. */
-export function readBlogFaq(entry: unknown): BlogFaqItem[] {
-  const raw = (entry as { faq?: unknown } | null)?.faq;
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (f): f is BlogFaqItem =>
-      !!f &&
-      typeof (f as BlogFaqItem).q === "string" &&
-      typeof (f as BlogFaqItem).a === "string" &&
-      (f as BlogFaqItem).q.trim().length > 0 &&
-      (f as BlogFaqItem).a.trim().length > 0,
-  );
-}
-
-export const BLOG_FAQ_HEADING = "Frequently asked questions";
+// Moved to a pure module so route head code can read it without this file.
+export { BLOG_FAQ_HEADING, readBlogFaq, type BlogFaqItem };
 
 /** Rendered from the same array as the FAQPage schema in the post head. */
 export function BlogFaq({ items, id }: { items: BlogFaqItem[]; id: string }) {

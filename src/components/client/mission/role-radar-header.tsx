@@ -20,6 +20,14 @@ export function LiveRoleRadarHeader(props: {
    * section drew, without its repeated summary sentence.
    */
   stage?: { index: number; count: number; inactive: boolean; caption?: string | null } | null;
+  /**
+   * QA 18 Dec round 3 (items 11/13): the role's few numbers as one compact
+   * strip ("13 in progress · 1 of 2 hired") and the search panel's sentence
+   * ("First candidates delivered 31 Jul…") as a plain line, instead of stat
+   * tiles and a second orb card under this one.
+   */
+  facts?: string[];
+  note?: string | null;
 }) {
   const stage = props.stage;
   return (
@@ -39,6 +47,16 @@ export function LiveRoleRadarHeader(props: {
               </p>
             ) : null}
           </div>
+        ) : null}
+        {props.facts && props.facts.length > 0 ? (
+          <p className="mt-3 text-sm font-medium tabular-nums" style={{ color: "var(--mc-text-2)" }} data-testid="role-radar-facts">
+            {props.facts.join(" · ")}
+          </p>
+        ) : null}
+        {props.note ? (
+          <p className="mt-1 text-sm" style={{ color: "var(--mc-muted)" }} data-testid="role-radar-note">
+            {props.note}
+          </p>
         ) : null}
       </div>
       {props.action ? <div className="flex flex-wrap gap-2">{props.action}</div> : null}

@@ -1,6 +1,7 @@
 // Runtime helpers to surface industry-specific blog posts on industry landing pages.
 // Reads the `industry` and `topic` fields written by the industry-blog generator.
-import { blog, estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+import { estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+import { blog } from "@/lib/marketing/content-blog";
 
 export type IndustryBlogRow = {
   slug: string;

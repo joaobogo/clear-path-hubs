@@ -84,8 +84,12 @@ const bodySchema = z
  */
 const MODEL = "google/gemini-2.5-flash";
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-/** Under the client's 25 s budget, so a slow gateway fails here, cleanly, first. */
-const MODEL_TIMEOUT_MS = 20_000;
+/**
+ * Under the New role page's 18 s budget (and the intake's 25 s), so a slow
+ * gateway fails here, cleanly, first, and a file's extracted text still comes
+ * back for the instant read (QA 18 Dec: "Reading…" stayed up past 20 s).
+ */
+const MODEL_TIMEOUT_MS = 14_000;
 const MODEL_MAX_TOKENS = 1_600;
 const MAX_REDIRECTS = 3;
 
@@ -214,7 +218,9 @@ const SYSTEM_PROMPT = [
   "requiresExistingWorkAuth: true only if the text says the employer will not sponsor, or requires existing authorisation to work.",
   "screeningQuestions: up to 8 short questions the description implies an employer would ask.",
   "",
-  'Reply with JSON only, in exactly this shape: {"requirements":[{"text":"...","tag":"must_have"}],"blueprint":{"title":{"value":"...","confidence":"high"},"seniority":{"value":"senior","confidence":"medium"}}}',
+  "Read the WHOLE text, prose included: a seniority word in the title or first sentence (Senior, Lead, Junior…), \"hybrid\", \"remote\" or \"on-site\" anywhere, a city named as where the role or office is, and an inline list such as \"Must-haves: a; b; c\" all count as stated.",
+  "Every blueprint field is an object with value and confidence, never a bare value. Vocabulary values are lower case exactly as listed.",
+  'Reply with JSON only, in exactly this shape (the values below are placeholders, never copy them; omit fields the text does not support): {"requirements":[{"text":"<requirement>","tag":"must_have"},{"text":"<requirement>","tag":"nice_to_have"}],"blueprint":{"title":{"value":"<title>","confidence":"high"},"seniority":{"value":"<seniority>","confidence":"high"},"workModel":{"value":"<workModel>","confidence":"high"},"location":{"value":"<city, country>","confidence":"high"},"employmentType":{"value":"<employmentType>","confidence":"medium"},"salaryMin":{"value":0,"confidence":"high"},"salaryMax":{"value":0,"confidence":"high"},"currency":{"value":"<currency>","confidence":"high"},"compensationPeriod":{"value":"<period>","confidence":"high"}}}',
 ].join(" ");
 
 function timing(ms: { extract: number; model: number; total: number }): string {

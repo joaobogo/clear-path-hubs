@@ -7,7 +7,8 @@
  * build time from the same robots-config.ts source.
  */
 import { isNoindexBlogSlug } from "@/lib/seo/blog-noindex";
-import { blog, getPage, listIndustrySlugs } from "@/lib/marketing/content";
+import { getPage, listIndustrySlugs } from "@/lib/marketing/content";
+import { blog } from "@/lib/marketing/content-blog";
 import { listAllBlogRows } from "@/lib/marketing/blog-catalog";
 import { toPublicSlug } from "@/lib/marketing/industry-slug-aliases";
 import { RESOURCE_GUIDES } from "@/content/resources";

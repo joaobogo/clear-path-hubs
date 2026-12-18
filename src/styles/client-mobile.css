@@ -207,3 +207,28 @@
   }
 }
 
+
+/* ── QA 18 Dec round 3 · phone: one back link, nothing under the action bar ──
+   The top bar shows "← Roles" on a detail page ([data-shell-back]); the page's
+   own "← All roles" / "All candidates" / "All conversations" link at the top
+   was a second one. Only the link that opens the page is hidden, and only
+   while the top bar's is showing (below the md breakpoint).
+   The sticky "+ New role" bar ([data-phone-action-bar]) covered whatever
+   scrolled under it: the page ends its height (plus the safe area) above
+   it, and focus and in-page jumps stop above it too. */
+@media (max-width: 767.98px) {
+  [data-workspace-role]:has([data-shell-back]) [data-client-workspace] a:has(> svg.lucide-arrow-left),
+  [data-workspace-role]:has([data-shell-back]) [data-client-workspace] > div > div:first-child:has(> a.text-muted-foreground:only-child) {
+    display: none;
+  }
+
+  [data-workspace-role]:has([data-phone-action-bar]) {
+    --ws-phone-bar-h: calc(69px + env(safe-area-inset-bottom, 0px));
+  }
+  [data-workspace-role]:has([data-phone-action-bar]) #workspace-main > div {
+    padding-bottom: calc(var(--ws-phone-bar-h) + 16px);
+  }
+  html:has([data-phone-action-bar]) {
+    scroll-padding-bottom: calc(69px + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+}

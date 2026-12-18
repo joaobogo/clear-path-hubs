@@ -96,6 +96,12 @@ export function PipelineBoard({
   }, [updateScrollCue, matches.length]);
   return (
     <section aria-label="Candidates by stage">
+      {/* Switch on (QA 18 Dec round 3, board): the page already has its
+          "Candidates" heading and total, and every column header carries its
+          own count, so this second heading is for screen readers only. */}
+      {experienceV2 ? (
+        <h2 className="sr-only">Candidates by stage, {plural(matches.length, "candidate")}</h2>
+      ) : (
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-lg font-semibold">Candidates by stage</h2>
         <div className="text-xs text-muted-foreground">
@@ -103,6 +109,7 @@ export function PipelineBoard({
           {plural(matches.length, "candidate")}
         </div>
       </div>
+      )}
       {/* Six columns side by side only with room for each (QA M4: at 1150px
           beside the sidebar they clipped "SHORTLISTE" and "Exceptiona"). From
           lg the columns keep a minimum width and the row scrolls sideways.

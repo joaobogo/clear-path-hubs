@@ -79,11 +79,37 @@ export const getAccountOverview = createServerFn({ method: "GET" })
     const ORG_COLUMNS =
       "id, name, industry, created_at, client_seat_limit, plan_name, billing_interval, billing_period_start, billing_period_end, renewal_date, pilot_status, pilot_ends_at";
 
-    const { data: org, error: orgErr } = await supabase
-      .from("organizations")
-      .select(ORG_COLUMNS)
-      .eq("id", data.orgId)
-      .maybeSingle();
+    // Every read below needs only the org id, so they run at once instead of
+    // one after the other (review 18 Dec: Account > Workspace took 5–7 s,
+    // most of it six round trips in a row). The memberships read (with a
+    // profile join) was dropped: nothing used its rows.
+    const { readAccountState } = await import("@/lib/account-state.server");
+    const [
+      { data: org, error: orgErr },
+      { data: positions },
+      { data: hires },
+      accountState,
+      seatCount,
+      positionRows,
+    ] = await Promise.all([
+      supabase.from("organizations").select(ORG_COLUMNS).eq("id", data.orgId).maybeSingle(),
+      supabase
+        .from("positions")
+        .select("id, status, title, is_test_record")
+        .eq("organization_id", data.orgId),
+      // R02: the canonical confirmed-hire selector, read exactly the way the
+      // per-role "N hired" badge reads it, so the tile and the badge below it
+      // can never print different numbers.
+      loadConfirmedHires(supabase, data.orgId).then((rows) => ({ data: rows })),
+      // One account-state reader for plan and seats, so the client Account page,
+      // the admin Overview and the admin Access tab print the same figures.
+      readAccountState(supabase, data.orgId),
+      readSeatsForOrg(supabase, data.orgId),
+      // One roles reader. Open roles leave out drafts, archived roles and test
+      // records; the total keeps drafts and archived roles, as the Roles page's
+      // "All" tab and the admin rollup do. Only test records are never counted.
+      countRolesForOrg(supabase, data.orgId),
+    ]);
     if (orgErr) throw new Error(orgErr.message);
 
     let resolved = org as AnyRow | null;
@@ -116,40 +142,9 @@ export const getAccountOverview = createServerFn({ method: "GET" })
     if (!resolved) throw new Error("not_found");
     const o = resolved as AnyRow;
 
-
-    const [
-      { data: members },
-      { data: positions },
-      { data: hires },
-    ] = await Promise.all([
-      supabase
-        .from("memberships")
-        .select("user_id, role, status, profiles:user_id(email)")
-        .eq("organization_id", data.orgId),
-      supabase
-        .from("positions")
-        .select("id, status, title, is_test_record")
-        .eq("organization_id", data.orgId),
-      // R02: the canonical confirmed-hire selector, read exactly the way the
-      // per-role "N hired" badge reads it, so the tile and the badge below it
-      // can never print different numbers.
-      loadConfirmedHires(supabase, data.orgId).then((rows) => ({ data: rows })),
-    ]);
-
-    const memberRows = (members as AnyRow[]) ?? [];
-    // One account-state reader for plan and seats, so the client Account page,
-    // the admin Overview and the admin Access tab print the same figures.
-    const { readAccountState } = await import("@/lib/account-state.server");
-    const accountState = await readAccountState(supabase, data.orgId);
-    const seatCount = await readSeatsForOrg(supabase, data.orgId);
     const activeSeats = seatCount.activeMembers;
     const invitedSeats = seatCount.pendingInvites;
     const limit = seatCount.seatLimit;
-
-    // One roles reader. Open roles leave out drafts, archived roles and test
-    // records; the total keeps drafts and archived roles, as the Roles page's
-    // "All" tab and the admin rollup do. Only test records are never counted.
-    const positionRows = await countRolesForOrg(supabase, data.orgId);
     const rolesOpen = positionRows.open;
 
     // One selector decides who is a confirmed hire (R02).

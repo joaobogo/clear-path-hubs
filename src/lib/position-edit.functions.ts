@@ -21,6 +21,7 @@ import { normalizeTravelExpectation } from "@/lib/requisition-schema";
 import { positionShapeFor } from "@/lib/positions/field-registry";
 import {
   analysisInputsChanged,
+  choiceList,
   editFormToPositionPatch,
   positionToEditForm,
   roleIntakeAnswersShape,
@@ -135,7 +136,7 @@ export async function getPositionForEditHandler({ data, context }: {
         .maybeSingle(),
       s
         .from("screening_questions")
-        .select("id,question,answer_type,required,dealbreaker,display_order,must_have,why_asked")
+        .select("id,question,answer_type,options,required,dealbreaker,display_order,must_have,why_asked")
         .eq("position_id", data.id)
         .order("display_order", { ascending: true }),
     ]);
@@ -186,6 +187,9 @@ const saveInput = z.object({
         dealbreaker: z.boolean().default(false),
         must_have: z.string().trim().max(160).default(""),
         why_asked: z.string().trim().max(200).default(""),
+        // A "Pick one" question's choices (test report 18 Dec). Left out by
+        // callers that never edit choices: the stored ones are then kept.
+        options: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
       }),
     )
     .max(SCREENING_MAX_QUESTIONS, {
@@ -317,8 +321,22 @@ export async function savePositionEditHandler({ data, context }: {
         .in("id", toDelete);
       if (dErr) throw new Error(dErr.message);
     }
+    // Choices are written only when they differ from the stored ones, so a
+    // question saved elsewhere with {label, value} choices keeps its values.
+    const storedChoices = new Map<string, string[]>();
+    if (data.screening_questions.some((q) => Array.isArray(q.options) && q.id)) {
+      const { data: rows } = await s
+        .from("screening_questions")
+        .select("id,options")
+        .eq("position_id", data.id);
+      for (const r of (rows ?? []) as AnyRow[]) storedChoices.set(String(r.id), choiceList(r.options));
+    }
     for (let i = 0; i < data.screening_questions.length; i++) {
       const q = data.screening_questions[i];
+      const choices = Array.isArray(q.options) ? q.options : null;
+      const choicesChanged =
+        choices !== null &&
+        (!q.id || JSON.stringify(storedChoices.get(q.id) ?? []) !== JSON.stringify(choices));
       const row = {
         position_id: data.id,
         question: q.question,
@@ -328,6 +346,7 @@ export async function savePositionEditHandler({ data, context }: {
         must_have: q.must_have || null,
         why_asked: q.why_asked || null,
         display_order: i,
+        ...(choicesChanged ? { options: choices } : {}),
       };
 
       if (q.id && existingIds.has(q.id)) {

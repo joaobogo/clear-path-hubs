@@ -50,6 +50,7 @@ import {
 } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
+import { AppFrameLoader } from "@/components/workspace/app-frame-loader";
 
 /**
  * A bad workspace id in the URL is a bad LINK, not a page failure.
@@ -289,25 +290,11 @@ function ClientLayout() {
     // with a placeholder so the page never feels frozen. Child routes render in
     // parallel and fetch their own data, so a slow overview never blocks the
     // entire workspace.
+    // The same app frame the server painted (QA 18 Dec round 3, 12c), so a
+    // cold load reads frame → workspace with no grey blocks and no second
+    // look in between.
     if (ctxIsFetching && data === undefined) {
-      return (
-        <WorkspaceShell
-          role="client"
-          contextKicker="Workspace"
-          contextLabel="Loading workspace…"
-          contextSubLabel="Resolving your account"
-          accountLabel="My account"
-          navItems={clientNavItems(false)}
-        >
-          <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-            <div className="space-y-6">
-              <div className="h-8 w-1/3 animate-pulse rounded bg-muted" />
-              <div className="h-40 w-full animate-pulse rounded bg-muted" />
-              <div className="h-40 w-full animate-pulse rounded bg-muted" />
-            </div>
-          </div>
-        </WorkspaceShell>
-      );
+      return <AppFrameLoader />;
     }
 
     // M7: the staff / unlinked-account shell keeps the app header and navigation,
@@ -476,28 +463,13 @@ function ClientLayout() {
 /**
  * Shown before the workspace's look is known (first visit on a device, and on
  * a hard reload before the browser has read the remembered answer: the server
- * cannot know it). QA 18 Dec round 2 (item 14): this used to be three big grey
- * blocks with no shell for 3–5 s. Now a neutral frame both looks share: the
- * shell background, the sidebar's footprint, and one quiet line with a soft
- * pulse in the primary colour. No grey blocks, nothing that has to swap style.
+ * cannot know it). The app frame both looks share (QA 18 Dec round 3, 12c):
+ * the same frame the server painted, so nothing swaps style on the way in.
  */
 function ExperienceLoadingSkeleton() {
   return (
-    <div
-      className="flex min-h-dvh w-full"
-      style={{ background: "var(--taas-shell-bg-gradient)" }}
-      aria-busy="true"
-      aria-live="polite"
-      data-testid="client-experience-loading"
-    >
-      <div className="hidden w-64 shrink-0 border-r border-border/60 bg-card/50 lg:block" aria-hidden="true" />
-      <div className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-        <span className="relative inline-flex h-10 w-10" aria-hidden="true">
-          <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
-          <span className="relative inline-flex h-10 w-10 rounded-full border-2 border-primary/30 bg-primary/10" />
-        </span>
-        <p className="text-sm font-medium text-muted-foreground">Opening your workspace…</p>
-      </div>
+    <div data-testid="client-experience-loading">
+      <AppFrameLoader />
     </div>
   );
 }

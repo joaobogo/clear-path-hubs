@@ -31,11 +31,11 @@ import { RoleStatusList } from "@/components/client/overview/role-status-list";
 import { SinceLastVisit } from "@/components/client/overview/activity-panels";
 import { EmptyWelcome } from "@/components/client/overview/section-primitives";
 import { CandidatesReleasedSection } from "@/components/client/overview/candidates-released-section";
-import { formatAction, relTime } from "@/components/client/overview/utils";
+import { relTime } from "@/components/client/overview/utils";
 import { useOverviewData } from "@/components/client/overview/use-overview-data";
 import { getOutreachSpine } from "@/lib/outreach.functions";
 import { withQueryTimeout } from "@/lib/client/query-timeout";
-import { buildRadarBriefing } from "@/lib/client/radar-briefing";
+import { briefingStatusWord, buildRadarBriefing } from "@/lib/client/radar-briefing";
 import { roleCardModel, rolesSummary, setupRoleCardModel } from "@/lib/client/mission-role-card";
 import { sentForReview } from "@/lib/client/roles-in-setup";
 import { PAYMENTS_ENABLED } from "@/config/commerce";
@@ -44,6 +44,14 @@ import { ActivityFeed, type ActivityItem } from "./activity-feed";
 import { RadarBriefingCard } from "./radar-briefing-card";
 import { MissionRoleCard } from "./role-card";
 import { StatTile } from "./stat-tile";
+import { WaitingStrip } from "./waiting-strip";
+import {
+  activityLookup,
+  describeActivity,
+  roleGridClass,
+  waitingStripModel,
+  type ActivityLookup,
+} from "./overview-model";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -155,6 +163,32 @@ export function MissionControlHome() {
   const underReviewCount = sentForReview(rolesInSetup).length;
   const draftCount = rolesInSetup.length - underReviewCount;
 
+  // Round 3 (report 18 Dec, item 6): the top candidates waiting on you, as
+  // chips under the hero, with the Overview's one waiting figure.
+  const waitingCount = kpis ? Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision) : null;
+  const strip = useMemo(
+    () =>
+      waitingStripModel(
+        (o.candidatesQuery.data ?? null) as ClientCandidateDTO[] | null,
+        waitingCount,
+        { positionId: selectedRole || null },
+      ),
+    [o.candidatesQuery.data, waitingCount, selectedRole],
+  );
+  // Names for the activity lines, from what this page already loaded.
+  const lookup: ActivityLookup = useMemo(
+    () =>
+      activityLookup((o.candidatesQuery.data ?? []) as ClientCandidateDTO[], [
+        ...(roles as Any[]),
+        ...(allRolesInSetup as Any[]),
+      ]),
+    [o.candidatesQuery.data, roles, allRolesInSetup],
+  );
+  // "LIVE" only while a search runs (round 3).
+  const searchLive = visibleRoles.length > 0 || (!selectedRole && (kpis?.active_positions ?? 0) > 0);
+  const statusWord = briefingStatusWord(briefing.rule, searchLive);
+  const showStrip = !showOnboarding && strip.count > 0;
+
   // The latest five things that happened, newest first: the same events the
   // Overview's "Since your last visit / Recent activity" panel shows.
   // Nothing this week: the latest events of any age, dated, so a workspace
@@ -166,9 +200,9 @@ export function MissionControlHome() {
     return [...source]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, 5)
-      .map((e) => ({ id: String(e.id), at: e.created_at, text: formatAction(String(e.action)) }));
+      .map((e) => ({ id: String(e.id), at: e.created_at, text: describeActivity(e, lookup) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [o.sinceLastVisit, o.activity, data]);
+  }, [o.sinceLastVisit, o.activity, data, lookup]);
 
   const loadingFirst = overviewPanel.loading && !data;
 
@@ -277,8 +311,16 @@ export function MissionControlHome() {
         !overviewPanel.isError) ? (
         <div className="mc-card h-48 animate-pulse" aria-busy="true" aria-label="Loading your overview" />
       ) : overviewPanel.isError && !data ? null : (
-        <RadarBriefingCard briefing={briefing} canCreateRoles={canSubmit} />
+        <RadarBriefingCard
+          briefing={briefing}
+          canCreateRoles={canSubmit}
+          statusWord={statusWord}
+          // The strip below carries the one "Review N" button.
+          hidePrimary={showStrip && (briefing.rule === 1 || briefing.rule === 2)}
+        />
       )}
+
+      {showStrip && !loadingFirst ? <WaitingStrip model={strip} positionId={selectedRole || null} /> : null}
 
       {/* Optional polish sits under the hero as one slim row, so the hero and
           the shortlist stay on the first screen (report 18 Dec). */}
@@ -326,13 +368,13 @@ export function MissionControlHome() {
             </span>
           </div>
           {loadingFirst ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={roleGridClass(3)}>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="mc-card h-56 animate-pulse" aria-hidden="true" />
               ))}
             </div>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className={roleGridClass(cards.length)} data-mc-role-count={cards.length}>
               {cards.map((m) => (
                 <li key={m.positionId}>
                   <MissionRoleCard model={m} />

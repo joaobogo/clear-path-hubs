@@ -1,8 +1,12 @@
 import { Toaster as Sonner } from "sonner";
+import { useToastSkin } from "./toast-skin";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  // A screen may lay its own look over the toaster while it is mounted
+  // (toast-skin.ts); its props win over the root's. None: unchanged.
+  const skin = useToastSkin();
   return (
     <Sonner
       className="toaster group"
@@ -21,6 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       richColors
       {...props}
+      {...(skin ?? {})}
     />
   );
 };

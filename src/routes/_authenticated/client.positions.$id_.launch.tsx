@@ -14,7 +14,9 @@ import { QueryErrorCard } from "@/components/client/query-error";
 import { LaunchSequence } from "@/components/client/mission/launch-sequence";
 import { SecondaryButton } from "@/components/client/mission/buttons";
 import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
-import { launchSequenceModel, REVIEW_STATUSES } from "@/lib/client/launch-sequence";
+import { launchSequenceModel, launchTimingLines, REVIEW_STATUSES } from "@/lib/client/launch-sequence";
+import { FIRST_SHORTLIST_BUSINESS_DAYS } from "@/config/offer-facts";
+import { Card } from "@/components/client/mission/card";
 import { blueprintSummary } from "@/lib/blueprint-summary";
 import {
   getDemoReplayRole,
@@ -150,6 +152,15 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
     [position, data?.launch, companyName, observed],
   );
 
+  // QA 18 Dec round 3 (part F): the page opened scrolled to its bottom. It
+  // opens at the top, once, and nothing here scrolls it afterwards.
+  const openedAtTop = useRef(false);
+  useEffect(() => {
+    if (openedAtTop.current || !model || typeof window === "undefined") return;
+    openedAtTop.current = true;
+    window.scrollTo({ top: 0, left: 0 });
+  }, [model]);
+
   useEffect(() => {
     if (model) setKeepPolling(model.shouldPoll);
   }, [model?.shouldPoll]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,9 +239,18 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
     ) : null;
 
   const needsConfirm = awaitingBlueprintConfirm(position as Any);
+  // The calm "what happens next" card (part F): the offer's own shortlist
+  // promise, no invented counts.
+  const timing = launchTimingLines({
+    model,
+    briefApproved: !!position.approved_at || String(position.status ?? "") === "active",
+    shortlistBusinessDays: FIRST_SHORTLIST_BUSINESS_DAYS,
+  });
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    // overflow-anchor: none — log lines and the brief arriving below never
+    // pull the page down with them.
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" style={{ overflowAnchor: "none" }}>
       {needsConfirm ? (
         <ConfirmBlueprintCard
           onConfirm={() => confirm.mutate()}
@@ -247,6 +267,20 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
         toolbar={toolbar}
         backTo={{ label: "Continue in the background", to: "/client/positions/$id", params: { id: positionId } }}
         dashboardLink
+        aside={
+          timing ? (
+            <Card className="p-4" aria-label="What happens next" data-testid="launch-timing-card">
+              <p className="text-sm font-semibold" style={{ color: "var(--mc-text)" }}>
+                {timing[0]}
+              </p>
+              {timing.slice(1).map((line) => (
+                <p key={line} className="mt-1 text-sm" style={{ color: "var(--mc-text-2)" }}>
+                  {line}
+                </p>
+              ))}
+            </Card>
+          ) : null
+        }
       />
       {/* Starts and watches the analysis exactly as the role page does, with
           its retry and edit controls; its step list is hidden (decision 10A). */}

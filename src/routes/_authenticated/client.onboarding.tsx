@@ -2,6 +2,7 @@ import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/component
 import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingWizard } from "@/components/client/onboarding/onboarding-wizard";
 import { SetupIntro } from "@/components/client/onboarding/setup-intro";
+import { AccountRadarHeader } from "@/components/client/mission/account-header";
 
 export const Route = createFileRoute("/_authenticated/client/onboarding")({
   head: () => ({
@@ -35,10 +36,22 @@ function OnboardingPage() {
     // (review 3, wave 2). data-mc-surface: the Radar checklist look with the
     // new look on (mission-control.css); inert with it off.
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="setup">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Set up your hiring system</h1>
-        <SetupIntro />
-      </header>
+      {/* Setup is the Account area's last tab: with the new look on it wears
+          the same header as the other tabs (it had none: review 18 Dec), and
+          its own title moves under it. Off: today's header. */}
+      <AccountRadarHeader
+        classic={
+          <header className="space-y-2">
+            <h1 className="text-3xl font-semibold tracking-tight">Set up your hiring system</h1>
+            <SetupIntro />
+          </header>
+        }
+      >
+        <div className="mt-4 space-y-2" data-setup-heading>
+          <h2 className="text-xl font-semibold tracking-tight">Set up your hiring system</h2>
+          <SetupIntro />
+        </div>
+      </AccountRadarHeader>
       <OnboardingWizard />
     </div>
   );

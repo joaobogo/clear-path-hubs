@@ -283,7 +283,7 @@ const ROLE_NOUNS = new Set(
   ).split(/\s+/),
 );
 
-function hasRoleNoun(s: string): boolean {
+export function hasRoleNoun(s: string): boolean {
   for (const w of fold(s).split(/[^a-z0-9]+/)) {
     if (!w) continue;
     if (ROLE_NOUNS.has(w)) return true;
@@ -593,6 +593,15 @@ function seniorityFromWords(textFolded: string): BlueprintSeniority | null {
   if (low.length === 1) return low[0]!;
   // "Senior Lead", "Senior Director": the higher rank is the role.
   return arr.sort((a, b) => SENIORITY_RANK.indexOf(b) - SENIORITY_RANK.indexOf(a))[0]!;
+}
+
+/**
+ * The seniority a short phrase names ("Senior Product Designer" → senior), or
+ * null when it names none or two that disagree. For titles and other short
+ * phrases only, never running text.
+ */
+export function seniorityFromPhrase(phrase: string): BlueprintSeniority | null {
+  return seniorityFromWords(fold(String(phrase ?? "")));
 }
 
 /* ---------------------------------------------------------- compensation */

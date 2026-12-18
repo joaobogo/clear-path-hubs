@@ -18,7 +18,10 @@ import {
 } from "@/components/workspace/workspace-shell";
 import { getClientContext } from "@/lib/client-context.functions";
 import { clientNavItems } from "@/config/client-nav";
-import { useClientExperienceV2QueryState } from "@/hooks/use-client-experience-v2";
+import {
+ ClientExperienceContext,
+ useClientExperienceV2QueryState,
+} from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
 import { DemoWorkspaceLabel } from "@/components/client/mission/demo-workspace-label";
@@ -179,7 +182,15 @@ function ClientPersonalShell({ email, children }: { email: string | null; childr
       {children}
     </WorkspaceShell>
   );
-  return v2 ? <MissionControlScope>{shell}</MissionControlScope> : shell;
+  // The pages below read the switch the same way the workspace's pages do, so
+  // My profile and Privacy can wear the Radar header with it on (round 3).
+  return v2 ? (
+    <ClientExperienceContext.Provider value={true}>
+      <MissionControlScope>{shell}</MissionControlScope>
+    </ClientExperienceContext.Provider>
+  ) : (
+    shell
+  );
 }
 
 /**

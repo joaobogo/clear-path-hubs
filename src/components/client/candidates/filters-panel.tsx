@@ -58,6 +58,7 @@ export function CandidatesFiltersPanel({
   resultCount,
   totalCount,
   compactOnPhone = false,
+  hideStage = false,
 }: {
   search: CandidatesFiltersState;
   setF: (patch: Partial<CandidatesFiltersState>) => void;
@@ -76,6 +77,8 @@ export function CandidatesFiltersPanel({
    * first candidate). Desktop is unchanged.
    */
   compactOnPhone?: boolean;
+  /** The page shows stage chips instead, so the stage menu would repeat them. */
+  hideStage?: boolean;
 }) {
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
@@ -132,6 +135,7 @@ export function CandidatesFiltersPanel({
             ))}
           </SelectContent>
         </Select>
+        {hideStage ? null : (
         <Select value={search.stage} onValueChange={(v) => setF({ stage: v })}>
           <SelectTrigger className="md:w-44" aria-label="Stage">
             <SelectValue />
@@ -144,10 +148,14 @@ export function CandidatesFiltersPanel({
             ))}
           </SelectContent>
         </Select>
-        <div className="flex flex-col gap-1">
+        )}
+        {/* Label beside the menu, not above it: stacked, it pushed the Sort
+            menu below the row's other controls (report 18 Dec: misaligned
+            filter row). */}
+        <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
           <label
             htmlFor="candidates-sort"
-            className="text-[11px] font-medium text-muted-foreground"
+            className="text-[11px] font-medium text-muted-foreground md:text-xs"
           >
             Sort
           </label>

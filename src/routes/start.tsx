@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { RadarOrb } from "@/components/client/mission/radar-orb";
@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { MIN_ACCOUNT_PASSWORD } from "@/lib/express-intake-schema";
 import { startWorkspace } from "@/lib/start-workspace.functions";
+import { checkCompanyWorkspace, requestToJoinWorkspace } from "@/lib/start/join-request.functions";
+import { DOMAIN_CHECK_DEBOUNCE_MS, domainToCheck } from "@/lib/start/join-request";
+import { WorkspaceExistsCard, type JoinRequestState } from "@/components/start/workspace-exists-card";
 import {
   START_REVIEW_LINE,
   carriedRoleTitle,
@@ -64,6 +67,8 @@ function StartPage() {
   const search = Route.useSearch();
   const role = search.role ?? "";
   const createWs = useServerFn(startWorkspace);
+  const checkDomainFn = useServerFn(checkCompanyWorkspace);
+  const requestJoinFn = useServerFn(requestToJoinWorkspace);
 
   const [phase, setPhase] = useState<Phase>("checking");
   const [progress, setProgress] = useState("");
@@ -77,6 +82,83 @@ function StartPage() {
   const [company, setCompany] = useState("");
   const [companyTouched, setCompanyTouched] = useState(false);
   const [terms, setTerms] = useState(false);
+
+  // The work email's company already has a workspace (QA review 18 Dec,
+  // item 8): checked as soon as the email is entered, not after the password.
+  const [workspaceExists, setWorkspaceExists] = useState(false);
+  const [joinState, setJoinState] = useState<JoinRequestState>("idle");
+  const domainCache = useRef(new Map<string, boolean>());
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  async function checkDomain(value: string) {
+    const domain = domainToCheck(value);
+    if (!domain) {
+      setWorkspaceExists(false);
+      return;
+    }
+    let exists = domainCache.current.get(domain);
+    if (exists === undefined) {
+      try {
+        exists = (await checkDomainFn({ data: { email: value.trim().toLowerCase() } })).exists;
+        domainCache.current.set(domain, exists);
+      } catch {
+        return; // A failed check never blocks: the submit path still refuses cleanly.
+      }
+    }
+    // Ignore an answer for an email that has since changed.
+    if (domainToCheck(emailRef.current?.value ?? value) !== domain) return;
+    setWorkspaceExists(exists);
+    if (!exists) setJoinState("idle");
+  }
+
+  useEffect(() => {
+    if (phase !== "form" || signInMode) return;
+    const domain = domainToCheck(email);
+    if (!domain) {
+      setWorkspaceExists(false);
+      return;
+    }
+    const t = window.setTimeout(() => void checkDomain(email), DOMAIN_CHECK_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [email, phase, signInMode]);
+
+  // Signed in with Google on a company address: say so before the company step.
+  useEffect(() => {
+    if (phase === "workspace" && email) void checkDomain(email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === "workspace", email]);
+
+  async function requestAccess() {
+    setJoinState("sending");
+    try {
+      await requestJoinFn({
+        data: {
+          email: email.trim().toLowerCase(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+        },
+      });
+      setJoinState("sent");
+    } catch {
+      setJoinState("failed");
+    }
+  }
+
+  async function chooseDifferentEmail() {
+    setWorkspaceExists(false);
+    setJoinState("idle");
+    setError(null);
+    if (phase === "workspace") {
+      // Signed in (Google) with the company address: sign out, back to the form.
+      await supabase.auth.signOut().catch(() => undefined);
+      setPhase("form");
+    }
+    setEmail("");
+    window.setTimeout(() => emailRef.current?.focus(), 0);
+  }
+
+  const showWorkspaceExists = workspaceExists && !signInMode;
 
   const guess = useMemo(() => companyGuessFromEmail(email), [email]);
   const suggested = guess.name;
@@ -142,8 +224,15 @@ function StartPage() {
       },
     });
     if (!res.ok) {
+      const nextPhase = signInMode || method === "google" ? "workspace" : "form";
+      if (res.error === "organization_exists" && domainToCheck(email)) {
+        // The company's domain has a workspace: the Request access card, not a dead end.
+        setWorkspaceExists(true);
+        setPhase(nextPhase);
+        return;
+      }
       setError(res.message);
-      setPhase(signInMode || method === "google" ? "workspace" : "form");
+      setPhase(nextPhase);
       return;
     }
     if (res.created) {
@@ -158,6 +247,7 @@ function StartPage() {
     e.preventDefault();
     setError(null);
     const mail = email.trim().toLowerCase();
+    if (!signInMode && workspaceExists) return;
     if (!signInMode) {
       if (!firstName.trim()) return setError("Add your first name.");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setError("Enter a valid work email.");
@@ -420,18 +510,29 @@ function StartPage() {
                     One last detail
                   </h2>
                   <p className="text-sm" style={{ color: "var(--mc-muted)" }}>
-                    Signed in as {email || "your account"}. Which company are you hiring for?
+                    Signed in as {email || "your account"}.
+                    {showWorkspaceExists ? null : " Which company are you hiring for?"}
                   </p>
-                  {companyField}
-                  {termsLine}
-                  {error ? (
-                    <p role="alert" className="text-sm text-destructive">
-                      {error}
-                    </p>
-                  ) : null}
-                  <PrimaryButton type="submit" className="w-full">
-                    Create my workspace
-                  </PrimaryButton>
+                  {showWorkspaceExists ? (
+                    <WorkspaceExistsCard
+                      state={joinState}
+                      onRequest={() => void requestAccess()}
+                      onDifferentEmail={() => void chooseDifferentEmail()}
+                    />
+                  ) : (
+                    <>
+                      {companyField}
+                      {termsLine}
+                      {error ? (
+                        <p role="alert" className="text-sm text-destructive">
+                          {error}
+                        </p>
+                      ) : null}
+                      <PrimaryButton type="submit" className="w-full">
+                        Create my workspace
+                      </PrimaryButton>
+                    </>
+                  )}
                 </form>
               ) : (
                 <form onSubmit={submit} className="space-y-3 sm:space-y-4" noValidate>
@@ -484,14 +585,25 @@ function StartPage() {
                     <Label htmlFor="start-email">Work email</Label>
                     <Input
                       id="start-email"
+                      ref={emailRef}
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      onBlur={() => {
+                        if (!signInMode) void checkDomain(email);
+                      }}
                       autoComplete="email"
                       inputMode="email"
                     />
                   </div>
-                  <div className="space-y-1.5">
+                  {showWorkspaceExists ? (
+                    <WorkspaceExistsCard
+                      state={joinState}
+                      onRequest={() => void requestAccess()}
+                      onDifferentEmail={() => void chooseDifferentEmail()}
+                    />
+                  ) : null}
+                  <div className="space-y-1.5" hidden={showWorkspaceExists}>
                     <Label htmlFor="start-password">Password</Label>
                     <Input
                       id="start-password"
@@ -506,25 +618,27 @@ function StartPage() {
                       </p>
                     ) : null}
                   </div>
-                  {!signInMode ? companyField : null}
-                  {!signInMode ? termsLine : null}
-                  {error ? (
+                  {!signInMode && !showWorkspaceExists ? companyField : null}
+                  {!signInMode && !showWorkspaceExists ? termsLine : null}
+                  {error && !showWorkspaceExists ? (
                     <p role="alert" className="text-sm text-destructive">
                       {error}
                     </p>
                   ) : null}
-                  <PrimaryButton
-                    type="submit"
-                    className="w-full"
-                    disabled={phase === "busy" || phase === "checking"}
-                    data-testid="start-submit"
-                  >
-                    {phase === "busy"
-                      ? progress || "Working…"
-                      : signInMode
-                        ? "Sign in and continue"
-                        : "Create my account"}
-                  </PrimaryButton>
+                  {showWorkspaceExists ? null : (
+                    <PrimaryButton
+                      type="submit"
+                      className="w-full"
+                      disabled={phase === "busy" || phase === "checking"}
+                      data-testid="start-submit"
+                    >
+                      {phase === "busy"
+                        ? progress || "Working…"
+                        : signInMode
+                          ? "Sign in and continue"
+                          : "Create my account"}
+                    </PrimaryButton>
+                  )}
                   <p aria-live="polite" className="sr-only">
                     {phase === "busy" ? progress : ""}
                   </p>

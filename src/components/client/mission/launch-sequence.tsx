@@ -49,6 +49,12 @@ export function LaunchSequence(props: {
   hideAction?: boolean;
   /** A clear way back to the dashboard (/client), always shown when set. */
   dashboardLink?: boolean;
+  /**
+   * Shown under the mission log, in the left column (QA 18 Dec round 3,
+   * part F: the calm "what happens next" card, which also fills the space
+   * beside the radar at 1440).
+   */
+  aside?: React.ReactNode;
 }) {
   const m = props.model;
   const [shown, setShown] = useState<number | null>(null); // null = live (everything)
@@ -139,7 +145,8 @@ export function LaunchSequence(props: {
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
-        <section className="mc-card order-2 p-4 lg:order-1" aria-labelledby="mission-log-title">
+        <div className="order-2 space-y-4 lg:order-1">
+        <section className="mc-card p-4" aria-labelledby="mission-log-title">
           <h2 id="mission-log-title" className="text-sm font-semibold" style={{ color: "var(--mc-text)" }}>
             Mission log
           </h2>
@@ -161,6 +168,8 @@ export function LaunchSequence(props: {
             ))}
           </ol>
         </section>
+        {props.aside}
+        </div>
 
         <div className="order-1 lg:order-2">
           <div className="mc-launch-stage" data-phase={m.phase} aria-hidden="true">
@@ -205,7 +214,9 @@ export function LaunchSequence(props: {
                     <span className="block font-semibold" style={{ color: "var(--mc-text)" }}>
                       {n.label}
                     </span>
-                    <span className="block text-[11px]">{hidden ? "…" : n.stateLabel}</span>
+                    <span className="block text-[11px]">
+                      {hidden ? "…" : n.countLine ? `${n.countLine} · ${n.stateLabel}` : n.stateLabel}
+                    </span>
                   </span>
                 </span>
               );
@@ -220,7 +231,9 @@ export function LaunchSequence(props: {
                   <span className="block font-semibold" style={{ color: "var(--mc-text)" }}>
                     {n.label}
                   </span>
-                  <span className="block text-[11px]">{n.stateLabel}</span>
+                  <span className="block text-[11px]">
+                    {n.countLine ? `${n.countLine} · ${n.stateLabel}` : n.stateLabel}
+                  </span>
                   <span className="sr-only">{n.evidence}</span>
                 </span>
               </li>

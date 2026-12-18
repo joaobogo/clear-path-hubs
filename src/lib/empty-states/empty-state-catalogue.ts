@@ -127,7 +127,8 @@ export function resolveNoRolesState(signals: {
       expected: EXPECTED_NEW,
       populates: "A role you start and save without submitting waits here until you submit it.",
       activity: NOTHING_RUNNING,
-      action: { label: "Open intake", to: "/intake" },
+      // A client starts a role in their workspace, not on the public intake.
+      action: { label: "Start a new role", to: "/client/positions/new" },
     };
   }
   // The tab must match its empty state: "Under review" never fell through to

@@ -80,7 +80,8 @@ describe("Messages Radar line", () => {
   it("the route stays free of the switch", () => {
     const route = src("src/routes/_authenticated/client.conversations.index.tsx");
     expect(route).not.toMatch(/useClientExperienceV2|tf-mc|MissionControlScope/);
-    expect(route).toContain("<MessagesRadarLine");
+    // Round 3: the count line lives in the Radar header (MessagesHeader).
+    expect(route).toContain("<MessagesHeader");
     expect(route).toContain("<MessageThreadList");
   });
 });

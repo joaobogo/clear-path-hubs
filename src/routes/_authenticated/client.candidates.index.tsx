@@ -2,6 +2,8 @@ import { handleListKey } from "@/lib/client/list-keyboard";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { ListeningStrip } from "@/components/client/mission/listening-strip";
 import { MissionCompareTray } from "@/components/client/mission/compare-tray";
+import { StageChips } from "@/components/client/mission/stage-chips";
+import { MissionCandidateRows } from "@/components/client/mission/candidate-rows";
 import { topTitle } from "@/lib/client/listening-strip";
 import { classifyBand } from "@/lib/scoring/bands";
 import {
@@ -194,6 +196,26 @@ function CandidatesPage() {
     enabled: !!orgId,
     placeholderData: (prev) => prev,
   });
+
+  // "Scored" on the Radar line is what the radar did for the role, so it must
+  // not follow the fit-band filter (known bug, report 18 Dec): the list query
+  // asks the server for one band only, so with a band chosen the line reads
+  // every band from its own query. Without a band it is the same rows.
+  const anyFitQuery = useQuery({
+    queryKey: ["client-candidates", orgId, search.position, "any-fit"],
+    queryFn: () =>
+      withQueryTimeout(
+        listFn({ data: { orgId: orgId!, positionId: search.position || undefined } }),
+      ),
+    enabled: !!orgId && experienceV2 && search.fit !== "all",
+    placeholderData: (prev) => prev,
+  });
+  const scoredRows: ClientCandidateDTO[] | null =
+    search.fit === "all"
+      ? rowsStatus === "success"
+        ? (rowsRaw as ClientCandidateDTO[])
+        : null
+      : ((anyFitQuery.data as ClientCandidateDTO[] | undefined) ?? null);
 
   // Tile counts come from the same rows the board and list render, so they update
   // the moment a candidate is moved — including the optimistic board update.
@@ -492,30 +514,24 @@ function CandidatesPage() {
 
   return (
     <div ref={listRef} className="mx-auto max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-28">
-      {/* Switch on: Deep Search Radar is listening (Screen 6). */}
-      {experienceV2 && orgId ? (
-        <ListeningStrip
-          orgId={orgId}
-          positionId={search.position || null}
-          // Every loaded candidate, not the filtered view: "Scored" is what
-          // the radar did, and typing in the search box must not change it
-          // (QA L3).
-          rows={rowsStatus === "success" ? (rowsRaw as ClientCandidateDTO[]) : null}
-        />
-      ) : null}
-
-      {/* Header */}
-      <header className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      {/* Header. Switch on (round 3): eyebrow → H1 → Radar line, the one
+          page-header pattern; the Radar line used to sit above the H1. */}
+      <header
+        className={`grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end ${experienceV2 ? "mb-4" : "mb-6"}`}
+      >
         <div className="min-w-0">
+          {experienceV2 ? <p className="mc-eyebrow">Deep Search Radar · candidates</p> : null}
           {experienceV2 && v2Title ? (
             <>
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{v2Title}</h1>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight">{v2Title}</h1>
               <p className="mt-1 text-sm" style={{ color: "var(--mc-muted)" }}>
                 Ranked, vetted and reviewed by senior recruiters. Tap a candidate to see the evidence.
               </p>
             </>
           ) : (
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Candidates</h1>
+            <h1 className={`${experienceV2 ? "mt-1 " : ""}text-2xl sm:text-3xl font-semibold tracking-tight`}>
+              Candidates
+            </h1>
           )}
 
           <VisibilityNote className="mt-2" />
@@ -554,6 +570,28 @@ function CandidatesPage() {
         </div>
       </header>
 
+      {/* Switch on: Deep Search Radar is listening (Screen 6), under the H1. */}
+      {experienceV2 && orgId ? (
+        <ListeningStrip
+          orgId={orgId}
+          positionId={search.position || null}
+          // Every loaded candidate, not the filtered view: "Scored" is what
+          // the radar did, and neither the search box (QA L3) nor the fit
+          // band (round 3) may change it.
+          rows={scoredRows}
+        />
+      ) : null}
+
+      {experienceV2 ? (
+        // Round 3: stage chips with counts that filter, instead of the
+        // spreadsheet strip of boxes.
+        <StageChips
+          kpis={rowKpis}
+          active={search.stage}
+          onSelect={(stage) => setF({ stage })}
+          loading={rowsStatus !== "success"}
+        />
+      ) : (
       <HiringSnapshot
         kpis={mergedKpis}
         loading={kpiPanel.loading || (rowsStatus !== "success" && !kpiPanel.isError)}
@@ -564,6 +602,7 @@ function CandidatesPage() {
         orgSearch={orgSearch}
         awaitingDecision={rowKpis?.awaiting_decision ?? overview?.kpis?.awaiting_decision}
       />
+      )}
 
       <CandidatesFiltersPanel
         search={search}
@@ -576,6 +615,7 @@ function CandidatesPage() {
         ctxRole={ctx?.active?.role}
         onApplySavedView={(f) => navigate({ search: { ...search, ...f } as never })}
         compactOnPhone={experienceV2}
+        hideStage={experienceV2}
         // No count until the list has arrived: "0 candidates" while loading
         // read as an empty workspace (audit 14 Dec, H3).
         resultCount={listPanel.loading || rowsStatus !== "success" ? undefined : filtered.length}
@@ -636,6 +676,14 @@ function CandidatesPage() {
           ]}
           canEdit={boardCanEdit}
           refetch={refetch}
+        />
+      ) : experienceV2 ? (
+        <MissionCandidateRows
+          rows={paged}
+          orgId={orgId}
+          orgSearch={orgSearch}
+          compareIds={compareIds}
+          onToggleCompare={toggleCompare}
         />
       ) : (
         <CompactList

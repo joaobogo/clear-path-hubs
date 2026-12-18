@@ -7,7 +7,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { blog, industries, pages } from "@/lib/marketing/content";
+import { industries, pages } from "@/lib/marketing/content";
+import { blog } from "@/lib/marketing/content-blog";
 import { DESCRIPTION_WARN_LENGTH, TITLE_WARN_LENGTH } from "@/lib/marketing/head";
 
 type Meta = Record<string, string | undefined>;

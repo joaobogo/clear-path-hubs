@@ -28,6 +28,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployerPreviewSheet } from "@/components/candidate/employer-preview-sheet";
+import {
+  PersonalPageFrame,
+  PersonalPageHeader,
+  profileRadarText,
+} from "@/components/client/mission/personal-pages";
 
 export const Route = createFileRoute("/_authenticated/me/profile")({
   head: () => ({
@@ -143,9 +148,17 @@ function ProfilePage() {
     );
 
   return (
-    // data-mc-surface: Wave 1 paint (mission-control.css). Only a client
-    // workspace with the new look wraps this page in it; elsewhere it is inert.
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8" data-mc-surface="profile">
+    // PersonalPageFrame carries data-mc-surface="profile" (Wave 1 paint) and,
+    // in a client workspace with the new look, the shared page frame.
+    <PersonalPageFrame surface="profile" classicClassName="mx-auto max-w-3xl px-4 sm:px-6 py-8">
+      <PersonalPageHeader
+        eyebrow="My profile"
+        title="Your profile"
+        line={profileRadarText({
+          email: (ctx?.email as string | null | undefined) ?? null,
+          name: (p?.full_name as string | undefined) ?? null,
+        })}
+        classic={
       <header className="mb-6">
         <h1 className="text-2xl font-semibold">Your profile</h1>
         <p className="text-sm text-muted-foreground">
@@ -186,6 +199,8 @@ function ProfilePage() {
           </div>
         )}
       </header>
+        }
+      />
 
       <div className="space-y-5">
         {/* Name. A candidate's lives on their candidate profile (with phone);
@@ -254,7 +269,10 @@ function ProfilePage() {
         {/* Email — confirmation flow, never a direct write */}
         <EmailChangeCard knownEmail={(ctx?.email as string | null | undefined) ?? null} />
 
-        {/* Location and time zone — every seat schedules, so this is not candidate-only */}
+        {/* Location and time zone live on the candidate profile. A client or
+            staff seat has none, so saving this card failed with "No profile"
+            (review 18 Dec); their time zone is set under Account > Workspace. */}
+        {ctx?.seat === "candidate" && (
         <ProfileSectionCard
             meta={meta("location")}
             initial={initial.location}
@@ -306,6 +324,7 @@ function ProfilePage() {
               return commit("location", parsed.data);
             }}
           />
+        )}
 
 
 
@@ -634,6 +653,6 @@ function ProfilePage() {
           />
         )}
       </div>
-    </div>
+    </PersonalPageFrame>
   );
 }

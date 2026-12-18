@@ -81,3 +81,90 @@ export function withMatchRoles<T extends Parameters<typeof notificationPositionI
     return pid ? { ...r, position_id: pid } : r;
   });
 }
+
+// ── Every alert names its role (review 18 Dec, item 7) ──────────────────────
+// "New message from TaaSFlow team" and "Interview scheduled" rows said nothing
+// about which role they were about. Their role is one lookup away: a message
+// links to its conversation (which carries the role), an interview or a
+// candidate names its match, an application names its role.
+
+const CONVERSATION_PATH = /\/conversations\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+
+/** The conversation a notification opens, from its link; null when none. */
+export function notificationConversationId(n: { link_path?: string | null }): string | null {
+  const m = CONVERSATION_PATH.exec(String(n.link_path ?? "").trim());
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+export type RoleSubjectKind = "candidate_match" | "application" | "interview" | "conversation";
+
+/** The record to look the role up from, when the notification does not name it. */
+function roleSubject(
+  r: Parameters<typeof notificationPositionId>[0],
+): { kind: RoleSubjectKind; id: string } | null {
+  if (notificationPositionId(r)) return null;
+  if (r.entity_id && (r.entity_type === "candidate_match" || r.entity_type === "application" || r.entity_type === "interview")) {
+    return { kind: r.entity_type, id: r.entity_id };
+  }
+  const conversation = notificationConversationId(r);
+  return conversation ? { kind: "conversation", id: conversation } : null;
+}
+
+/** Ids to look up, once each, grouped by the table that holds the role. */
+export function roleLookups(
+  rows: readonly Parameters<typeof notificationPositionId>[0][],
+): Record<RoleSubjectKind, string[]> {
+  const out: Record<RoleSubjectKind, Set<string>> = {
+    candidate_match: new Set(),
+    application: new Set(),
+    interview: new Set(),
+    conversation: new Set(),
+  };
+  for (const r of rows) {
+    const s = roleSubject(r);
+    if (s) out[s.kind].add(s.id);
+  }
+  return {
+    candidate_match: [...out.candidate_match],
+    application: [...out.application],
+    interview: [...out.interview],
+    conversation: [...out.conversation],
+  };
+}
+
+/** Key for `withSubjectRoles`' map: `${kind}:${id}`. */
+export const roleLookupKey = (kind: RoleSubjectKind, id: string) => `${kind}:${id.toLowerCase()}`;
+
+/** Adds the role id found for each notification's subject (see `roleLookups`). */
+export function withSubjectRoles<T extends Parameters<typeof notificationPositionId>[0]>(
+  rows: readonly T[],
+  positionBySubject: ReadonlyMap<string, string | null>,
+): T[] {
+  return rows.map((r) => {
+    const s = roleSubject(r);
+    if (!s) return r;
+    const pid = positionBySubject.get(roleLookupKey(s.kind, s.id));
+    return pid ? { ...r, position_id: pid } : r;
+  });
+}
+
+/**
+ * "New message" rows read the way Messages reads them (review 18 Dec, item 7):
+ * the bell said a message was unread while Messages said nothing was waiting,
+ * because Messages counts from the thread's last read time and the bell from
+ * the notification's own read flag, which opening the thread never set. A
+ * message notification whose thread was read after it arrived is read.
+ */
+export function withThreadReads<
+  T extends { event_type: string; read_at: string | null; created_at: string; link_path?: string | null },
+>(rows: readonly T[], lastReadByConversation: ReadonlyMap<string, string>): T[] {
+  return rows.map((r) => {
+    if (r.read_at || r.event_type !== "message_sent") return r;
+    const conversation = notificationConversationId(r);
+    const lastRead = conversation ? lastReadByConversation.get(conversation) : undefined;
+    if (!lastRead) return r;
+    return new Date(lastRead).getTime() >= new Date(r.created_at).getTime()
+      ? { ...r, read_at: lastRead }
+      : r;
+  });
+}

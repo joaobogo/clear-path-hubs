@@ -133,7 +133,15 @@ export function showRolesRefreshSkeleton(input: {
   isFetching: boolean;
   /** This tab showed rows earlier in this visit and has not settled empty since. */
   tabHadRows: boolean;
+  /**
+   * This tab already showed its settled empty state in this visit. A later
+   * refetch (the one after a delete or restore lands) keeps that state on
+   * screen instead of swapping it for the skeleton and back (QA 18 Dec round
+   * 3, item 20: the Draft tab flashed "Refreshing…" after deleting the last
+   * draft). A row that arrives still replaces it.
+   */
+  tabShownEmpty?: boolean;
 }): boolean {
   if (!input.hasRoleData) return true;
-  return input.rowCount === 0 && input.isFetching && !input.tabHadRows;
+  return input.rowCount === 0 && input.isFetching && !input.tabHadRows && !input.tabShownEmpty;
 }

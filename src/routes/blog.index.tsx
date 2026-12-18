@@ -8,6 +8,8 @@ import {
   BLOG_CATEGORIES,
   BLOG_CATEGORY_SLUGS,
 } from "@/lib/marketing/blog-manifest";
+// Read by the page component only (split out of the entry chunk); route code
+// counts the archive through a dynamic import (QA review 18 Dec, item 15c).
 import { listAllBlogRows } from "@/lib/marketing/blog-catalog";
 import {
   blogPageCount,
@@ -42,12 +44,20 @@ const validateSearch = (search: Record<string, unknown>): { page?: string | numb
     typeof search.page === "string" || typeof search.page === "number" ? search.page : undefined,
 });
 
-const ARCHIVE_PAGES = blogPageCount(listAllBlogRows().length);
+/** How many archive pages there are. Loads the posts on first use only. */
+let archivePagesMemo: number | null = null;
+async function archivePages(): Promise<number> {
+  if (archivePagesMemo === null) {
+    const { listAllBlogRows: rows } = await import("@/lib/marketing/blog-catalog");
+    archivePagesMemo = blogPageCount(rows().length);
+  }
+  return archivePagesMemo;
+}
 
 export const Route = createFileRoute("/blog/")({
   validateSearch,
-  beforeLoad: ({ search }) => {
-    const resolved = resolveBlogPage(search.page, ARCHIVE_PAGES);
+  beforeLoad: async ({ search }) => {
+    const resolved = resolveBlogPage(search.page, await archivePages());
     if (resolved.kind === "redirect") {
       throw redirect({
         to: "/blog",
@@ -57,13 +67,14 @@ export const Route = createFileRoute("/blog/")({
     }
   },
   loaderDeps: ({ search }) => ({ page: search.page }),
-  loader: ({ deps }) => {
-    const resolved = resolveBlogPage(deps.page, ARCHIVE_PAGES);
-    return { page: resolved.page, pages: ARCHIVE_PAGES };
+  loader: async ({ deps }) => {
+    const pages = await archivePages();
+    const resolved = resolveBlogPage(deps.page, pages);
+    return { page: resolved.page, pages };
   },
   head: ({ loaderData }) => {
     const page = loaderData?.page ?? 1;
-    const h = blogPageHead(page, loaderData?.pages ?? ARCHIVE_PAGES);
+    const h = blogPageHead(page, loaderData?.pages ?? archivePagesMemo ?? 1);
     // Page 1 uses the content entry; page 2+ get their own title and
     // description so archive pages are not duplicates of each other.
     return marketingHead(

@@ -187,6 +187,7 @@ describe("brief wording", () => {
   });
 
   it("New role: the submit button keeps its width while it reads", () => {
-    expect(src("src/routes/_authenticated/client.positions.new.tsx")).toMatch(/min-w-\[14rem\]/);
+    // Fixed widths since QA 18 Dec finding 5 (Cancel jumped 232 px): new-role-flow.test.ts.
+    expect(src("src/routes/_authenticated/client.positions.new.tsx")).toMatch(/sm:w-60 sm:flex-none/);
   });
 });

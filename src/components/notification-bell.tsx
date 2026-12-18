@@ -13,8 +13,10 @@ import {
   TIER_META,
   actorLabel,
   canDismiss,
+  groupContextLabel,
   groupHeadline,
   groupNotifications,
+  titleWithContext,
   relativeTime,
   type NotificationGroup,
   type NotificationRecord,
@@ -35,6 +37,7 @@ import { formatDateTime } from "@/lib/format/datetime";
 import { cn } from "@/lib/utils";
 import { isAdminPath, resolveClientNotificationLink, toRouterLink } from "@/lib/notifications/client-link";
 import { getWarmUser, readWarm, writeWarm } from "@/lib/client/warm-start";
+import { RadarNotificationRow } from "@/components/client/mission/bell-row";
 
 export const NOTIFICATIONS_QUERY_KEY = ["notifications", "mine"] as const;
 
@@ -64,12 +67,19 @@ export function NotificationBell({
   role = "client",
   panelClassName,
   collapseRuleDetails = false,
+  rowStyle = "classic",
 }: {
   role?: "admin" | "client" | "candidate";
   /** Extra classes for the portalled panel (the layout decides its look). */
   panelClassName?: string;
   /** Keep each card's "Affects / Why" lines behind a small "Details" toggle. */
   collapseRuleDetails?: boolean;
+  /**
+   * "radar": compact rows with a role avatar, the time on the right and a
+   * hover "Mark done" (the layout passes it with its panel look). Only the
+   * All / Unread filters are offered then.
+   */
+  rowStyle?: "classic" | "radar";
 }) {
   const list = useServerFn(listMyNotifications);
   const mark = useServerFn(markNotificationsRead);
@@ -109,6 +119,9 @@ export function NotificationBell({
   });
 
   const items = (data?.items ?? []) as NotificationRecord[];
+  // Alerts about no role name the workspace instead (review 18 Dec, item 7).
+  const workspaceName = (data as { workspace_name?: string | null } | undefined)?.workspace_name ?? null;
+  const radar = rowStyle === "radar";
   const groups = useMemo(() => groupNotifications(items), [items]);
   const unread = data?.unread ?? 0;
   // The badge marks that something arrived; the list marks which rows are new.
@@ -182,7 +195,7 @@ export function NotificationBell({
   // tier, so the chip would not narrow anything), fall back to "all" rather
   // than filtering by a control the user can no longer see or de-select.
   const effectiveFilter =
-    filter !== "all" && filter !== "unread" && counts[filter] >= totalRows ? "all" : filter;
+    filter !== "all" && filter !== "unread" && (radar || counts[filter] >= totalRows) ? "all" : filter;
 
   const visible = groups.filter((g) => {
     if (effectiveFilter === "all") return true;
@@ -285,7 +298,7 @@ export function NotificationBell({
                 one identical list, which reads as filtering being broken. A
                 tier chip appears only when choosing it would actually narrow
                 the list. */}
-            {NOTIFICATION_TIERS.filter((t) => counts[t] > 0 && counts[t] < totalRows).map((t) => (
+            {(radar ? [] : NOTIFICATION_TIERS).filter((t) => counts[t] > 0 && counts[t] < totalRows).map((t) => (
               <FilterChip key={t} active={filter === t} onClick={() => setFilter(t)}>
                 {TIER_META[t].label} ({counts[t]})
               </FilterChip>
@@ -355,12 +368,25 @@ export function NotificationBell({
                 : "Nothing in this view right now."}
             </div>
           ) : (
-            <ul className="divide-y motion-content-in">
-              {visible.map((group, i) => (
+            <ul className={radar ? "mc-bell-list motion-content-in" : "divide-y motion-content-in"}>
+              {visible.map((group, i) => radar ? (
+                <RadarRow
+                  key={group.key}
+                  group={group}
+                  role={role}
+                  workspaceName={workspaceName}
+                  isNew={group.items.some((n) => arrivals.has(n.id))}
+                  index={i}
+                  onRead={(ids) => markMutation.mutate(ids)}
+                  onDismiss={(ids) => dismissMutation.mutate(ids)}
+                  busy={dismissMutation.isPending}
+                />
+              ) : (
                 <NotificationRow
                   key={group.key}
                   group={group}
                   role={role}
+                  workspaceName={workspaceName}
                   isNew={group.items.some((n) => arrivals.has(n.id))}
                   showTierBadge={showTierBadge}
                   collapseRuleDetails={collapseRuleDetails}
@@ -406,6 +432,7 @@ function FilterChip({
 function NotificationRow({
   group,
   role,
+  workspaceName = null,
   onRead,
   onDismiss,
   busy,
@@ -416,6 +443,8 @@ function NotificationRow({
 }: {
   group: NotificationGroup;
   role?: "admin" | "client" | "candidate";
+  /** Named on rows about no role; see groupContextLabel. */
+  workspaceName?: string | null;
   onRead: (ids: string[]) => void;
   onDismiss: (ids: string[]) => void;
   busy: boolean;
@@ -483,7 +512,10 @@ function NotificationRow({
 
         {/* What happened */}
         <div className="mt-1 flex items-start gap-2">
-          <div className="min-w-0 flex-1 text-sm font-medium leading-snug">{headline.title}</div>
+          <div className="min-w-0 flex-1 text-sm font-medium leading-snug">
+            {/* Every alert names its role, or the workspace (review 18 Dec). */}
+            {titleWithContext(headline.title, groupContextLabel(group, workspaceName))}
+          </div>
           {headline.count != null && (
             <span
               data-notification-count
@@ -579,19 +611,7 @@ function NotificationRow({
   );
 
   const unreadIds = items.filter((i) => !i.read_at).map((i) => i.id);
-
-  // Client workspace must never render an /admin/ href. Map it onto the
-  // client-side page for the same record; if nothing safe exists, the row
-  // renders without a link rather than pointing at an unauthorized path.
-  const safePath =
-    role === "client"
-      ? isAdminPath(lead.link_path)
-        ? resolveClientNotificationLink(lead)
-        : lead.link_path
-      : lead.link_path;
-  const link = safePath && !(role === "client" && isAdminPath(safePath))
-    ? toRouterLink(safePath)
-    : null;
+  const link = rowLink(lead, role);
 
   return (
     <li
@@ -614,6 +634,68 @@ function NotificationRow({
         body
       )}
     </li>
+  );
+}
+
+/**
+ * Client workspace must never render an /admin/ href. Map it onto the
+ * client-side page for the same record; if nothing safe exists, the row
+ * renders without a link rather than pointing at an unauthorized path.
+ */
+function rowLink(lead: NotificationRecord, role: "admin" | "client" | "candidate" | undefined) {
+  const safePath =
+    role === "client"
+      ? isAdminPath(lead.link_path)
+        ? resolveClientNotificationLink(lead)
+        : lead.link_path
+      : lead.link_path;
+  return safePath && !(role === "client" && isAdminPath(safePath)) ? toRouterLink(safePath) : null;
+}
+
+/** The Radar row (see RadarNotificationRow), wired to this panel's actions. */
+function RadarRow({
+  group,
+  role,
+  workspaceName,
+  onRead,
+  onDismiss,
+  busy,
+  isNew,
+  index,
+}: {
+  group: NotificationGroup;
+  role: "admin" | "client" | "candidate";
+  workspaceName: string | null;
+  onRead: (ids: string[]) => void;
+  onDismiss: (ids: string[]) => void;
+  busy: boolean;
+  isNew: boolean;
+  index: number;
+}) {
+  const { lead, items } = group;
+  const unreadIds = items.filter((i) => !i.read_at).map((i) => i.id);
+  const rowState = worstDeliveryState(items.map((n) => n.delivery_state));
+  const delivery =
+    rowState === "suppressed" || rowState === "bounced" ? null : deliveryNotice(rowState);
+  return (
+    <RadarNotificationRow
+      group={group}
+      context={groupContextLabel(group, workspaceName)}
+      actor={actorLabel(lead.actor_label, lead.audience ?? (role === "client" ? "client" : null))}
+      link={rowLink(lead, role)}
+      notice={
+        delivery && delivery.prominent ? (
+          <p className={`mt-1.5 rounded-md border px-2 py-1 text-[11px] ${deliveryChipClass(delivery.tone)}`}>
+            <span className="font-semibold">{delivery.label}.</span> {delivery.detail}
+          </p>
+        ) : null
+      }
+      onOpen={() => unreadIds.length > 0 && onRead(unreadIds)}
+      onDone={() => onDismiss(group.ids)}
+      busy={busy}
+      className={isNew ? "motion-arrive" : undefined}
+      style={isNew ? staggerStyle(index) : undefined}
+    />
   );
 }
 

@@ -55,6 +55,14 @@ export interface LaunchChannel {
   /** What record backs this state, in plain client language. */
   evidence: string;
   at: string | null;
+  /**
+   * A real count behind the channel, when one exists (matched profiles,
+   * applications). Absent or null: there is no number to show, and none is
+   * made up (QA 18 Dec round 3, items 11/13 and part F).
+   */
+  count?: number | null;
+  /** What the count counts, e.g. "matched", "applications". */
+  countLabel?: string | null;
 }
 
 export const CHANNEL_STATE_LABEL: Record<ChannelState, string> = {

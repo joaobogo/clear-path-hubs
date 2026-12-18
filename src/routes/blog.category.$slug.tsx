@@ -2,7 +2,9 @@ import { useMemo } from "react";
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { SiteShell } from "@/components/marketing/site-shell";
-import { blog, estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+import { estimateReadMinutes, extractExcerpt } from "@/lib/marketing/content";
+// Read by the page component only, which is split out of the entry chunk.
+import { blog } from "@/lib/marketing/content-blog";
 import { marketingHead } from "@/lib/marketing/head";
 import {
   BLOG_CATEGORY_BY_SLUG,

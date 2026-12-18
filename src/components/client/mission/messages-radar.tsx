@@ -6,6 +6,7 @@ import { RadarLineView } from "@/components/client/mission/radar-line";
 import { RadarOrb } from "@/components/client/mission/radar-orb";
 import { StatusPill } from "@/components/client/mission/status-pill";
 import { messagesRadarText, type MessagesRadarThread } from "./messages-radar-text";
+import { RadarPageHeaderView } from "./radar-page-header";
 import { relTime } from "@/components/client/overview/utils";
 import { conversationSubtitle } from "@/lib/conversations/display";
 import type { SurfaceStateContent } from "@/lib/empty-states/empty-state-catalogue";
@@ -51,6 +52,116 @@ export function MessagesRadarLine({ threads }: { threads: readonly MessagesRadar
     <RadarLineView testId="messages-radar-line" state={waiting ? "attention" : "idle"}>
       {messagesRadarText(threads)}
     </RadarLineView>
+  );
+}
+
+/**
+ * The page header (review 18 Dec, item 15). With the new look on: the same
+ * pattern as the other Radar pages, eyebrow "DEEP SEARCH RADAR · MESSAGES",
+ * the H1 and one Radar line that now carries the count ("2 threads, 1 waiting
+ * on you", plus how many empty threads are hidden). `quiet` drops the line's
+ * orb when the page shows its own orb in an empty state (one orb a screen).
+ * With it off: `classic`, today's header.
+ */
+export function MessagesHeader({
+  threads,
+  hiddenEmpty,
+  quiet = false,
+  classic,
+}: {
+  threads: readonly MessagesRadarThread[] | null;
+  hiddenEmpty: number;
+  quiet?: boolean;
+  classic: ReactNode;
+}) {
+  const v2 = useClientExperienceV2();
+  if (!v2) return <>{classic}</>;
+  return <MessagesHeaderView threads={threads} hiddenEmpty={hiddenEmpty} quiet={quiet} />;
+}
+
+export function MessagesHeaderView({
+  threads,
+  hiddenEmpty,
+  quiet = false,
+}: {
+  threads: readonly MessagesRadarThread[] | null;
+  hiddenEmpty: number;
+  quiet?: boolean;
+}) {
+  const waiting = (threads ?? []).some((t) => t.unread > 0);
+  const line = threads
+    ? `${messagesRadarText(threads)}${
+        hiddenEmpty > 0
+          ? ` · ${hiddenEmpty} empty ${hiddenEmpty === 1 ? "thread" : "threads"} hidden`
+          : ""
+      }`
+    : null;
+  return (
+    <RadarPageHeaderView
+      eyebrow="Messages"
+      title="Messages"
+      line={line}
+      lineState={waiting ? "attention" : "idle"}
+      lineOrb={!quiet}
+      lineTestId="messages-radar-line"
+      testId="messages-header"
+    />
+  );
+}
+
+/**
+ * A small "nothing here" card for the filtered views (all caught up, every
+ * thread empty): the orb, one sentence and one action. `classic` with the new
+ * look off.
+ */
+export function MessagesQuietEmpty({
+  sentence,
+  action,
+  classic,
+}: {
+  sentence: string;
+  action: { label: string; onClick?: () => void; to?: string; search?: Record<string, unknown> };
+  classic: ReactNode;
+}) {
+  const v2 = useClientExperienceV2();
+  if (!v2) return <>{classic}</>;
+  return <RadarQuietEmptyCard sentence={sentence} action={action} />;
+}
+
+export function RadarQuietEmptyCard({
+  sentence,
+  action,
+}: {
+  sentence: string;
+  action: { label: string; onClick?: () => void; to?: string; search?: Record<string, unknown> };
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="mc-card mc-empty mx-auto flex w-full max-w-xl flex-col items-center px-6 py-8 text-center"
+      data-testid="radar-empty"
+    >
+      <RadarOrb size="M" state="idle" />
+      <p className="mt-4 text-[15px]" style={{ color: "var(--mc-text)" }}>
+        {sentence}
+      </p>
+      {action.to ? (
+        <Link
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          to={action.to as any}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          search={action.search as any}
+          className="mc-btn mc-btn--secondary mt-5"
+        >
+          {action.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={action.onClick} className="mc-btn mc-btn--secondary mt-5">
+          {action.label}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -153,21 +264,38 @@ export function RadarThreadCards({
 export function MessagesEmpty({
   content,
   classic,
+  fallbackAction,
 }: {
   content: SurfaceStateContent;
   classic: ReactNode;
+  fallbackAction?: { label: string; to: string; search?: Record<string, unknown> };
 }) {
   const v2 = useClientExperienceV2();
   if (!v2) return <>{classic}</>;
-  return <RadarEmptyCard content={content} />;
+  return <RadarEmptyCard content={content} fallbackAction={fallbackAction} />;
 }
 
-export function RadarEmptyCard({ content }: { content: SurfaceStateContent }) {
+/**
+ * Round 3 (review 18 Dec, item 15): the orb, a short heading with one
+ * sentence under it, and at most one action. The second "populates" sentence
+ * is gone; `fallbackAction` (e.g. "Show all threads" on a filtered view) is
+ * offered when the state itself has none.
+ */
+export function RadarEmptyCard({
+  content,
+  fallbackAction,
+}: {
+  content: SurfaceStateContent;
+  fallbackAction?: { label: string; to: string; search?: Record<string, unknown> };
+}) {
+  const action = content.action?.to
+    ? { label: content.action.label, to: content.action.to, search: content.action.search }
+    : fallbackAction;
   return (
     <div
       role="status"
       aria-live="polite"
-      className="mc-card mc-card--hero mx-auto flex w-full max-w-xl flex-col items-center px-6 py-8 text-center"
+      className="mc-card mc-empty mx-auto flex w-full max-w-xl flex-col items-center px-6 py-8 text-center"
       data-testid="radar-empty"
       data-radar-empty={content.id}
     >
@@ -176,15 +304,16 @@ export function RadarEmptyCard({ content }: { content: SurfaceStateContent }) {
         {content.title}
       </h2>
       <p className="mt-1 max-w-md text-sm" style={{ color: "var(--mc-text-2)" }}>
-        {content.why} {content.populates}
+        {content.why}
       </p>
-      {content.action?.to ? (
+      {action ? (
         <Link
-          to={content.action.to}
-          search={content.action.search as never}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          to={action.to as any}
+          search={action.search as never}
           className="mc-btn mc-btn--primary mt-5"
         >
-          {content.action.label}
+          {action.label}
         </Link>
       ) : null}
     </div>

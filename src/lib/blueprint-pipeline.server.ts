@@ -236,7 +236,7 @@ async function applyBlueprintToPosition(
     description: (current?.description ?? "").trim() || jdText.slice(0, 20000),
     department: bp.role.department || null,
     location: bp.role.location || null,
-    work_model: bp.role.work_model,
+    work_model: bp.role.work_model || null,
     employment_type: bp.role.employment_type || null,
     seniority: bp.role.seniority || null,
     openings: bp.role.headcount,

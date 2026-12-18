@@ -88,7 +88,7 @@ describe("role states (findings 1–3)", () => {
     expect(page).toContain("note={reviewV2 ? reviewNextLine(");
     expect(page).toContain("<SetupStepsDisclosure");
     expect(page).toContain("const quietV2 = draftV2 ||");
-    expect(page).toContain("{quietV2 ? null : (\n      <section aria-label=\"Role numbers\"");
+    expect(page).toContain("{quietV2 || liveV2 ? null : (\n      <section aria-label=\"Role numbers\"");
     expect(page).toContain("label={draftV2 || archivedV2 || liveV2 ? null :");
   });
 
@@ -269,7 +269,7 @@ describe("New role reading lines (finding 8)", () => {
   it("show only in the switch-on form, beside a button that stays disabled", () => {
     const newRole = src("src/routes/_authenticated/client.positions.new.tsx");
     const v2 = newRole.slice(newRole.indexOf("if (experienceV2) {"), newRole.indexOf("return (\n    <div className=\"mx-auto w-full max-w-xl p-6\">"));
-    expect(v2).toContain("{jd.reading ? <JdReadingProgress /> : null}");
+    expect(v2).toContain("{jd.reading ? <JdReadingProgress budgetMs={JD_QUICK_START_TIMEOUT_MS} /> : null}");
     expect(v2).toContain("disabled={!valid || busy}");
     expect(newRole.match(/<JdReadingProgress/g)?.length).toBe(1);
   });

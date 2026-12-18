@@ -88,7 +88,7 @@ export type WorkspaceShellProps = {
    * Look of the notifications panel. The layout that knows the workspace's
    * look passes it; omitted, the panel renders as it always has.
    */
-  notificationPanel?: { className?: string; collapseRuleDetails?: boolean };
+  notificationPanel?: { className?: string; collapseRuleDetails?: boolean; rows?: "classic" | "radar" };
   children: ReactNode;
 };
 
@@ -710,6 +710,9 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
               <Link
                 to={crumbs[0].to}
                 search={linkSearch ? (linkSearch as never) : undefined}
+                // Read by client-mobile.css: a page's own back link is hidden
+                // on phones while this one shows (QA 18 Dec round 3).
+                data-shell-back=""
                 className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden"
               >
                 <span aria-hidden>←</span>
@@ -806,6 +809,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             role={role ?? "client"}
             panelClassName={notificationPanel?.className}
             collapseRuleDetails={notificationPanel?.collapseRuleDetails}
+            rowStyle={notificationPanel?.rows}
           />
 
           <DropdownMenu>
@@ -874,6 +878,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
         {primaryAction && (
           <div
             data-consent-offset
+            data-phone-action-bar=""
             className="sticky bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:hidden"
             style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
           >

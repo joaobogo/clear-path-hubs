@@ -172,7 +172,11 @@ export function ConversationThread({
   useEffect(() => {
     if (!lastAt) return;
     readFn({ data: { conversationId } })
-      .then(() => qc.invalidateQueries({ queryKey: ["conversations"] }))
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ["conversations"] });
+        // The thread's "New message" alerts were read with it: refresh the bell.
+        qc.invalidateQueries({ queryKey: ["notifications"] });
+      })
       .catch(() => {});
   }, [conversationId, lastAt, readFn, qc]);
 

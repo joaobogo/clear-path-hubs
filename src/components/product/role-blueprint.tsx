@@ -9,6 +9,8 @@ import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate } from "@/lib/format/datetim
 import { formatEnumLabel } from "@/lib/human-labels";
 import { DEFAULT_CALIBRATION } from "@/lib/scoring/engine-calibration";
 import { InlineFormattedText } from "@/components/ui/inline-formatted-text";
+import { roleBriefStatus, sentenceCase } from "@/lib/client/role-brief-status";
+import { roleWorkArrangementLabel } from "@/lib/client/role-work-arrangement";
 
 
 
@@ -28,6 +30,12 @@ export interface RoleBlueprintProps {
   activity?: AnyRow[];
   /** Client role page keeps the blueprint collapsed by default. */
   defaultOpen?: boolean;
+  /**
+   * Editable "Key details" rows (QA 18 Dec round 3, item 2): for a draft with
+   * the Radar look on, they replace the static must-have / nice-to-have
+   * columns and the facts tiles. Null keeps the read-only brief.
+   */
+  keyDetails?: React.ReactNode;
 }
 
 // Mirrors DEFAULT_CALIBRATION so the preview never disagrees with candidate pages.
@@ -128,7 +136,7 @@ function titleCase(s: string): string {
     .join(" ");
 }
 
-export function RoleBlueprint({ position, activity = [], defaultOpen = true }: RoleBlueprintProps) {
+export function RoleBlueprint({ position, activity = [], defaultOpen = true, keyDetails = null }: RoleBlueprintProps) {
   const mustHaves = toLabelList(position.requirements);
   const nice = toLabelList(position.preferred_requirements);
   const dealbreakers = toLabelList(position.dealbreakers);
@@ -163,7 +171,11 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
     .filter((a: AnyRow) => String(a.action ?? "").startsWith("position."))
     .slice(0, 8);
 
-  const approved = !!position.approved_at;
+  // The badge and the line beside it follow the role's real status (a draft
+  // read "In review" and "Kept in sync with your approved brief").
+  const briefStatus = roleBriefStatus({ status: position.status, approvedAt: position.approved_at });
+  // Only an approved brief is "the approved brief"; a draft or one in review is not.
+  const briefApproved = !["draft", "in_review", "needs_input"].includes(briefStatus.key);
 
   return (
     <section
@@ -178,12 +190,14 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-muted-foreground" />
             <h2 className="text-base font-semibold">Role brief</h2>
-            {approved ? (
-              <Badge variant="secondary" className="gap-1">
-                <CheckCircle2 className="h-3 w-3" /> Approved
+            {briefStatus.key === "approved" || briefStatus.key === "live" ? (
+              <Badge variant="secondary" className="gap-1" data-qa="role-brief-status">
+                <CheckCircle2 className="h-3 w-3" /> {briefStatus.label}
               </Badge>
             ) : (
-              <Badge variant="outline">In review</Badge>
+              <Badge variant="outline" data-qa="role-brief-status">
+                {briefStatus.label}
+              </Badge>
             )}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -191,7 +205,7 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
           </p>
         </div>
         <div className="flex items-center gap-2 text-right text-[11px] text-muted-foreground">
-          Kept in sync with your approved brief
+          {briefStatus.note}
           <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
         </div>
       </CollapsibleTrigger>
@@ -209,7 +223,21 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
           </div>
         ) : null}
 
+        {keyDetails ? (
+          <div data-testid="role-brief-key-details">
+            <SectionLabel>Key details</SectionLabel>
+            {keyDetails}
+            {dealbreakers.length > 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Rules someone out: </span>
+                {dealbreakers.join(" · ")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* Requirements grid */}
+        {keyDetails ? null : (
         <div className="grid gap-4 md:grid-cols-3">
           <RequirementColumn
             title="Must-have"
@@ -230,10 +258,11 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
             emptyHint="No hard blockers set"
           />
         </div>
+        )}
         {/* This column is the intake's free-text list; the gates candidates
             actually face are the screening questions tagged as dealbreakers.
             Saying so keeps the brief honest when the two differ (audit S-16). */}
-        {dealbreakers.length > 0 && (
+        {dealbreakers.length > 0 && !keyDetails && (
           <p className="text-xs text-muted-foreground">
             Dealbreakers are enforced through the screening questions candidates
             answer when applying.
@@ -241,12 +270,13 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
         )}
 
         {/* Facts strip */}
+        {keyDetails ? null : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <FactTile
             icon={<MapPin className="h-4 w-4" />}
             label="Location & work model"
             primary={
-              [position.location, formatEnumLabel(position.work_model)]
+              [position.location, roleWorkArrangementLabel(position) || formatEnumLabel(position.work_model)]
                 .filter(Boolean)
                 .join(" · ") || "Not set"
             }
@@ -272,6 +302,7 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
           />
 
         </div>
+        )}
 
         {/* Scoring rubric preview — the same weighting candidate pages show */}
         <div>
@@ -374,7 +405,9 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
               <GitBranch className="mr-1.5 inline h-3.5 w-3.5" /> Change log
             </SectionLabel>
             {changeLog.length === 0 ? (
-              <div className="text-sm text-muted-foreground">No edits since approval.</div>
+              <div className="text-sm text-muted-foreground">
+                {briefApproved ? "No edits since approval." : "No edits yet."}
+              </div>
             ) : (
               <ul className="space-y-1.5 text-sm">
                 {changeLog.map((a: AnyRow) => (
@@ -393,11 +426,13 @@ export function RoleBlueprint({ position, activity = [], defaultOpen = true }: R
           </div>
         </div>
 
+        {briefApproved ? (
         <div className="rounded-lg border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
           Anchored to this brief: every candidate score, shortlist call, and AI recommendation in this
           workspace references the approved brief shown above. Requesting a change opens a new revision —
           earlier assessments stay tied to the brief they were made against.
         </div>
+        ) : null}
       </div>
       </CollapsibleContent>
     </Collapsible>
@@ -425,10 +460,12 @@ function RequirementColumn({
   items: string[];
   emptyHint: string;
 }) {
+  // A dealbreakers column with nothing in it is not an alarm: neutral, like
+  // nice-to-have (QA 18 Dec round 3, item 2: a pink "0" tile).
   const toneClass =
     tone === "must"
       ? "border-primary/40 bg-primary/5"
-      : tone === "nice"
+      : tone === "nice" || items.length === 0
         ? "border-border bg-background"
         : "border-destructive/30 bg-destructive/5";
   return (
@@ -449,9 +486,13 @@ function RequirementColumn({
           ))}
         </ul>
       )}
+      {tone === "must" && items.length > 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">Candidates are scored against these.</p>
+      ) : null}
     </div>
   );
 }
+
 
 function FactTile({
   icon,
@@ -469,8 +510,10 @@ function FactTile({
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {icon} {label}
       </div>
-      <div className="mt-1 text-sm font-medium capitalize">{primary}</div>
-      {secondary ? <div className="text-xs text-muted-foreground capitalize">{secondary}</div> : null}
+      {/* Sentence case, never title case ("As per local law", not "As Per
+          Local Law"): values read as they were written. */}
+      <div className="mt-1 text-sm font-medium">{sentenceCase(primary)}</div>
+      {secondary ? <div className="text-xs text-muted-foreground">{sentenceCase(secondary)}</div> : null}
     </div>
   );
 }

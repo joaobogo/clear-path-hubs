@@ -1,5 +1,5 @@
 import { Check, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   INLINE_CURRENCIES,
   INLINE_KIND,
@@ -16,11 +16,23 @@ import {
   type InlineRowKey,
   type InlineValues,
 } from "@/lib/positions/role-inline-edit";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DayMonthYearInput } from "@/components/positions/day-month-year-input";
 
 /**
  * Edit in place (test report 18 Dec, "Intake editing is not in place").
  * "Change", or the value itself, turns the row into its control right there;
  * ✓ Save writes it, Esc puts it back. A small tick says it was saved.
+ *
+ * Nothing here moves the page (test report 18 Dec: rows scrolled it
+ * 200–270px): focus never scrolls (preventScroll), "Change" keeps its place
+ * while the row is open, and the tick sits beside it on the same line.
  *
  * onSave answers "saved" when the role was written, "kept" when the change is
  * in the form and is saved with the role (the role still misses something it
@@ -28,7 +40,10 @@ import {
  * open with the message.
  */
 export type InlineSaveResult = "saved" | "kept";
-export type InlineSave = (key: InlineRowKey, patch: Partial<InlineValues>) => Promise<InlineSaveResult>;
+export type InlineSave = (
+  key: InlineRowKey,
+  patch: Partial<InlineValues>,
+) => Promise<InlineSaveResult>;
 
 export function InlineSummaryRows({
   rows,
@@ -37,6 +52,7 @@ export function InlineSummaryRows({
   onAdvanced,
   disabled = false,
   labels,
+  scoredNote = false,
 }: {
   rows: readonly InlineRowKey[];
   values: InlineValues;
@@ -47,23 +63,31 @@ export function InlineSummaryRows({
   disabled?: boolean;
   /** Row labels to use instead of the defaults. */
   labels?: Partial<Record<InlineRowKey, string>>;
+  /** Say under the must-haves that candidates are scored against them (QA 18 Dec round 3, item 3). */
+  scoredNote?: boolean;
 }) {
   const [open, setOpen] = useState<InlineRowKey | null>(null);
   return (
     <dl className="divide-y divide-border/60 text-sm" data-testid="inline-summary-rows">
       {rows.map((k) => (
-        <InlineRow
-          key={k}
-          rowKey={k}
-          label={labels?.[k] ?? INLINE_LABEL[k]}
-          values={values}
-          open={open === k}
-          onOpen={() => setOpen(k)}
-          onClose={() => setOpen((cur) => (cur === k ? null : cur))}
-          onSave={onSave}
-          onAdvanced={onAdvanced}
-          disabled={disabled}
-        />
+        <Fragment key={k}>
+          <InlineRow
+            rowKey={k}
+            label={labels?.[k] ?? INLINE_LABEL[k]}
+            values={values}
+            open={open === k}
+            onOpen={() => setOpen(k)}
+            onClose={() => setOpen((cur) => (cur === k ? null : cur))}
+            onSave={onSave}
+            onAdvanced={onAdvanced}
+            disabled={disabled}
+          />
+          {scoredNote && k === "must_have_skills" ? (
+            <div className="pb-2 text-xs text-muted-foreground" data-testid="must-have-scored-note">
+              Candidates are scored against these.
+            </div>
+          ) : null}
+        </Fragment>
       ))}
     </dl>
   );
@@ -104,15 +128,17 @@ function InlineRow({
     return () => window.clearTimeout(t);
   }, [tick]);
 
-  // Opening puts the cursor in the row's first control.
+  // Opening puts the cursor in the row's first control, without scrolling.
   useEffect(() => {
     if (!open) return;
     const root = editRef.current;
     const el =
       root?.querySelector<HTMLElement>("[aria-pressed='true']") ??
-      root?.querySelector<HTMLElement>("input, select, button[aria-pressed]");
-    el?.focus();
+      root?.querySelector<HTMLElement>("input, [role='combobox'], button[aria-pressed]");
+    el?.focus({ preventScroll: true });
   }, [open]);
+  const refocusChange = () =>
+    window.setTimeout(() => changeRef.current?.focus({ preventScroll: true }), 0);
 
   const start = () => {
     if (disabled) return;
@@ -129,7 +155,7 @@ function InlineRow({
     setDraft(null);
     setError(null);
     onClose();
-    window.setTimeout(() => changeRef.current?.focus(), 0);
+    refocusChange();
   };
   const commit = async () => {
     if (!draft || !onSave || saving) return;
@@ -145,7 +171,7 @@ function InlineRow({
       setTick(res);
       setDraft(null);
       onClose();
-      window.setTimeout(() => changeRef.current?.focus(), 0);
+      refocusChange();
     } catch (e) {
       const msg = e instanceof Error ? e.message.replace(/^Error: /, "") : "";
       setError(msg && msg.length < 200 ? msg : "We couldn't save that. Try again.");
@@ -154,7 +180,9 @@ function InlineRow({
     }
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
+    // Esc inside an open list (currency, pay period) closes that list only:
+    // its keys reach here through the portal, from outside this box.
+    if (e.key === "Escape" && editRef.current?.contains(e.target as Node)) {
       e.preventDefault();
       e.stopPropagation();
       cancel();
@@ -167,7 +195,9 @@ function InlineRow({
   return (
     <div className="py-2" data-row={rowKey} data-state={editing ? "editing" : "view"}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+        <dt className="w-32 shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </dt>
         <dd className="min-w-0 flex-1 break-words">
           {editing ? (
             <span className="sr-only">{display}</span>
@@ -184,27 +214,35 @@ function InlineRow({
             display
           )}
         </dd>
-        {tick ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-            data-testid="inline-saved"
-          >
-            <Check className="h-3.5 w-3.5" aria-hidden />
-            {tick === "saved" ? "Saved" : "Updated · saved with the role"}
-          </span>
-        ) : null}
-        {editing ? null : (
+        {/* One line that never wraps: the tick and "Change" keep their
+            place, and "Change" stays (hidden) while the row is open so the
+            line keeps its height. */}
+        <span className="ml-auto inline-flex shrink-0 items-baseline gap-3 whitespace-nowrap">
+          {tick ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+              data-testid="inline-saved"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden />
+              {tick === "saved" ? "Saved" : "Updated · saved with the role"}
+            </span>
+          ) : null}
           <button
             ref={changeRef}
             type="button"
             onClick={start}
-            disabled={disabled}
-            className="text-xs text-primary hover:underline disabled:opacity-50"
+            disabled={disabled || !!editing}
+            aria-hidden={editing ? true : undefined}
+            tabIndex={editing ? -1 : undefined}
+            className={
+              "text-xs text-primary hover:underline disabled:opacity-50" +
+              (editing ? " invisible" : "")
+            }
           >
             Change
           </button>
-        )}
+        </span>
       </div>
       {editing ? (
         <div
@@ -214,7 +252,13 @@ function InlineRow({
           role="group"
           aria-label={`Change ${label.toLowerCase()}`}
         >
-          <RowControl rowKey={rowKey} label={label} draft={draft} setDraft={setDraft} onEnter={() => void commit()} />
+          <RowControl
+            rowKey={rowKey}
+            label={label}
+            draft={draft}
+            setDraft={setDraft}
+            onEnter={() => void commit()}
+          />
           {error ? (
             <p className="text-xs text-destructive" role="alert">
               {error}
@@ -283,18 +327,21 @@ function RowControl({
   if (draft.kind === "salary") {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Currency"
-          className={inputCls}
-          value={draft.currency}
-          onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
+        <Select
+          value={draft.currency || undefined}
+          onValueChange={(v) => setDraft({ ...draft, currency: v })}
         >
-          {INLINE_CURRENCIES.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Currency" className="h-9 w-auto min-w-[5.5rem] md:h-9">
+            <SelectValue placeholder="Currency" />
+          </SelectTrigger>
+          <SelectContent>
+            {INLINE_CURRENCIES.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <input
           aria-label="Salary from"
           inputMode="numeric"
@@ -316,22 +363,26 @@ function RowControl({
           onChange={(e) => setDraft({ ...draft, max: e.target.value.replace(/[^\d.]/g, "") })}
           onKeyDown={enter}
         />
-        <select
-          aria-label="Pay period"
-          className={inputCls}
-          value={draft.period}
-          onChange={(e) => setDraft({ ...draft, period: e.target.value })}
+        <Select
+          value={draft.period || undefined}
+          onValueChange={(v) => setDraft({ ...draft, period: v })}
         >
-          {INLINE_PERIODS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Pay period" className="h-9 w-auto min-w-[7.5rem] md:h-9">
+            <SelectValue placeholder="Per…" />
+          </SelectTrigger>
+          <SelectContent>
+            {INLINE_PERIODS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     );
   }
-  if (draft.kind === "chips") return <ChipsControl label={label} draft={draft} setDraft={setDraft} />;
+  if (draft.kind === "chips")
+    return <ChipsControl label={label} draft={draft} setDraft={setDraft} />;
   if (draft.kind === "pills") {
     const options = inlinePillOptions(rowKey);
     return (
@@ -358,10 +409,21 @@ function RowControl({
       </div>
     );
   }
+  if (draft.kind === "date") {
+    // Day, month, year in that order, whatever the browser's language.
+    return (
+      <DayMonthYearInput
+        label={label}
+        value={draft.value}
+        onChange={(iso) => setDraft({ ...draft, value: iso })}
+        onEnter={onEnter}
+      />
+    );
+  }
   return (
     <input
       aria-label={label}
-      type={draft.kind === "date" ? "date" : "text"}
+      type="text"
       className={`${inputCls} w-full max-w-md`}
       value={draft.value}
       maxLength={200}

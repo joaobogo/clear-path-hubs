@@ -9,6 +9,7 @@ import { getRequisitionQuality } from "@/lib/requisition.functions";
 import { assessJobQuality, isDraftLikeStatus } from "@/lib/requisition-schema";
 import type { QualityGap, QualityInput } from "@/lib/requisition-schema";
 import { fixActionLabel } from "@/lib/positions/fix-label";
+import { ReadinessChecklist } from "@/components/client/mission/readiness-checklist";
 
 const TONE: Record<string, string> = {
   not_scoreable: "border-destructive/40 bg-destructive/5",
@@ -70,6 +71,8 @@ export function JobQualityPanel({
   draft,
   onReadiness,
   quiet,
+  variant = "panel",
+  onFixGap,
 }: {
   positionId: string;
   onJumpToStep?: (step: number) => void;
@@ -92,6 +95,14 @@ export function JobQualityPanel({
    * they press Continue or Deploy (QA 17 Dec: red box on an untouched step 1).
    */
   quiet?: boolean;
+  /**
+   * "checklist": the calm readiness list (one line per missing item, a "Fix"
+   * link each) the client experience switch shows instead of the tinted
+   * panel (test report 18 Dec, item 4). Same assessment, same gating.
+   */
+  variant?: "panel" | "checklist";
+  /** Checklist "Fix": the item whose field to open. Falls back to onJumpToStep. */
+  onFixGap?: (gap: QualityGap) => void;
 }) {
   const load = useServerFn(getRequisitionQuality);
   const { data, isLoading } = useQuery({
@@ -119,6 +130,20 @@ export function JobQualityPanel({
 
   if (isLoading || !view) {
     return <p className="text-sm text-muted-foreground">Checking job quality…</p>;
+  }
+
+  if (variant === "checklist") {
+    return (
+      <ReadinessChecklist
+        blocking={view.blocking}
+        summary={view.summary}
+        quiet={quiet && view.readiness === "not_scoreable"}
+        live={!isDraftLikeStatus(view.input.status)}
+        onFix={
+          onFixGap ?? (onJumpToStep ? (g) => (g.step ? onJumpToStep(g.step) : undefined) : undefined)
+        }
+      />
+    );
   }
 
   return (

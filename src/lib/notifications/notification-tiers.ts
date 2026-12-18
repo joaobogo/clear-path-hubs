@@ -650,6 +650,41 @@ export function groupHeadline(group: Pick<NotificationGroup, "rule" | "lead" | "
   };
 }
 
+/**
+ * What every alert row names: its role, or the workspace when the alert is
+ * about no role at all (review 18 Dec, item 7: "New message from TaaSFlow
+ * team" and "Interview scheduled" said nothing about which role). Null only
+ * when neither is known (a candidate's own bell, for one).
+ */
+export function groupContextLabel(
+  group: Pick<NotificationGroup, "items">,
+  workspaceName: string | null | undefined,
+): string | null {
+  return groupRoleTitle(group) ?? (workspaceName?.trim() || null);
+}
+
+/**
+ * The row's title with its role, for the classic list: role groups already
+ * say it ("6 new candidates for Senior Full-Stack Engineer"), anything else
+ * gets " · <role or workspace>" unless the title already contains it.
+ */
+export function titleWithContext(title: string, context: string | null): string {
+  if (!context) return title;
+  return title.toLowerCase().includes(context.toLowerCase()) ? title : `${title} · ${context}`;
+}
+
+const INITIALS_SKIP = new Set(["a", "an", "and", "the", "of", "for", "to", "in", "at", "&", "-", "·"]);
+
+/** Up to two letters for the small role avatar: "Senior Full-Stack Engineer" → "SF". */
+export function contextInitials(label: string | null | undefined): string {
+  const words = String(label ?? "")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter((w) => w && !INITIALS_SKIP.has(w.toLowerCase()));
+  const letters = words.slice(0, 2).map((w) => w[0]!.toUpperCase());
+  return letters.join("") || "•";
+}
+
 /** Critical items are never clearable from the inbox — only resolvable. */
 export function canDismiss(tier: NotificationTier): boolean {
   return tier !== "critical";

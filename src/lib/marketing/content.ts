@@ -1,4 +1,7 @@
 // Loads scraped source content bundled at build time.
+//
+// Pages and industries only: the blog posts live in ./content-blog.ts, so they
+// stay out of the app's entry chunk (QA review 18 Dec, item 15c).
 import { INDUSTRY_ENTRIES } from "@/content/industries-v2";
 export type ContentEntry = {
   url: string;
@@ -18,10 +21,6 @@ const pagesMap = import.meta.glob<ContentEntry>("../../content/pages/*.json", {
   eager: true,
   import: "default",
 });
-const blogMap = import.meta.glob<ContentEntry>("../../content/blog/*.json", {
-  eager: true,
-  import: "default",
-});
 const industriesMap = import.meta.glob<ContentEntry>("../../content/industries/*.json", {
   eager: true,
   import: "default",
@@ -37,22 +36,15 @@ function toRecord(map: Record<string, ContentEntry>): Record<string, ContentEntr
 }
 
 export const pages = toRecord(pagesMap);
-export const blog = toRecord(blogMap);
 export const industries = toRecord(industriesMap);
 
 export function getPage(slug: string): ContentEntry | undefined {
   return pages[slug];
 }
-export function getBlogPost(slug: string): ContentEntry | undefined {
-  return blog[slug];
-}
 export function getIndustry(slug: string): ContentEntry | undefined {
   return industries[slug];
 }
 
-export function listBlogSlugs(): string[] {
-  return Object.keys(blog).sort();
-}
 export function listIndustrySlugs(): string[] {
   return INDUSTRY_ENTRIES.map((e) => e.slug).sort();
 }

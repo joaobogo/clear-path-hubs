@@ -37,6 +37,10 @@ export const PUBLIC_FN_LIMITS = {
   inquiry_submit: { max: 6, windowMs: 60_000 },
   /** One-time prefill token exchange. Throttled against token guessing. */
   lead_prefill: { max: 12, windowMs: 60_000 },
+  /** /start: does this email's company already have a workspace? (Boolean only.) */
+  start_domain_check: { max: 20, windowMs: 60_000 },
+  /** /start: ask a workspace's admins for access. In-app notification fan-out. */
+  start_join_request: { max: 5, windowMs: 60_000 },
 } as const;
 
 export type PublicFnScope = keyof typeof PUBLIC_FN_LIMITS;

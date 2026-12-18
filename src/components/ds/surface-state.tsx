@@ -1,3 +1,4 @@
+import { createContext, useContext, type ComponentType } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -84,19 +85,7 @@ function ActionBtn({
   );
 }
 
-/**
- * The single presentation for every "nothing to show" state in the product.
- * It always answers: why it's empty, whether that's expected, what will fill it,
- * what the system is doing right now, and the one next action.
- */
-export function SurfaceState({
-  content,
-  onAction,
-  onSecondaryAction,
-  compact = false,
-  hideStatus = false,
-  className,
-}: {
+export type SurfaceStateProps = {
   content: SurfaceStateContent;
   /** Provide when the primary action is a callback rather than a route. */
   onAction?: () => void;
@@ -109,7 +98,35 @@ export function SurfaceState({
    */
   hideStatus?: boolean;
   className?: string;
-}) {
+};
+
+/**
+ * Another presentation for SurfaceState, provided by a wrapper around a
+ * screen (the client area's new look supplies one: an orb, one sentence and
+ * one action, QA 18 Dec round 3, item 14). No provider: the boxed card below,
+ * unchanged.
+ */
+export const SurfaceStateViewContext = createContext<ComponentType<SurfaceStateProps> | null>(null);
+
+/**
+ * The single presentation for every "nothing to show" state in the product.
+ * It always answers: why it's empty, whether that's expected, what will fill it,
+ * what the system is doing right now, and the one next action.
+ */
+export function SurfaceState(props: SurfaceStateProps) {
+  const View = useContext(SurfaceStateViewContext);
+  if (View) return <View {...props} />;
+  return <ClassicSurfaceState {...props} />;
+}
+
+function ClassicSurfaceState({
+  content,
+  onAction,
+  onSecondaryAction,
+  compact = false,
+  hideStatus = false,
+  className,
+}: SurfaceStateProps) {
   const Icon = ICONS[content.icon];
   const tone = TONE[content.tone];
   const ToneIcon = tone.Icon;

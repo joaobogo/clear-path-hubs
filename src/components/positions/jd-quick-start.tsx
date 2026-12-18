@@ -3,25 +3,37 @@ import { FileText, X } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { requestJdParse } from "@/lib/jd-parse-client";
-import { quickReadJd } from "@/lib/jd-quick-read";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { JD_INTERACTIVE_TIMEOUT_MS, requestJdParse } from "@/lib/jd-parse-client";
 import { JD_ACCEPT_ATTR } from "@/lib/express-intake-schema";
-import { blueprintToPrefill, withTypedBasics, type JdPrefill } from "@/lib/positions/jd-prefill";
+import { prefillFromRead, withTypedBasics, type JdPrefill } from "@/lib/positions/jd-prefill";
 
 /**
  * The New role page's "paste it and we fill it" block: the role basics, the
  * job description (pasted or uploaded), and the read that turns them into a
- * filled role. The read is the public intake's own reader; when it fails on
- * pasted text the instant in-browser reader is used instead, so a client is
- * never stuck.
+ * filled role. The read is the public intake's own reader; whatever it
+ * leaves empty (or all of it, when it fails or runs out of time) comes from
+ * the instant in-browser reader and the plain facts the description states
+ * (prefillFromRead), so a client is never stuck and the summary is never
+ * nearly empty (QA 18 Dec, finding 1a).
  */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/**
+ * The whole read, model included, gives up after this and fills the role
+ * from the instant read instead (QA 18 Dec: "Reading…" stayed up past 20 s).
+ */
+export const JD_QUICK_START_TIMEOUT_MS = JD_INTERACTIVE_TIMEOUT_MS;
+/** Radix Select cannot hold "" as a value: "Not sure" is this, stored as "". */
+const NOT_SURE = "unsure";
 const WORK = [
-  ["", "Not sure"],
+  [NOT_SURE, "Not sure"],
   ["remote", "Remote"],
   ["hybrid", "Hybrid"],
   ["onsite", "On-site"],
 ] as const;
+
+/** What a read gives the page: the role to prefill, and whether the full read finished. */
+export type JdReadResult = { prefill: JdPrefill; partial: boolean };
 
 async function fileToBase64(file: File): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -44,8 +56,12 @@ export function useJdQuickStart() {
 
   const hasDescription = text.trim().length >= 40 || file !== null;
 
-  /** Read the description. Resolves the prefill, or null with `error` set. */
-  async function read(title: string): Promise<JdPrefill | null> {
+  /**
+   * Read the description. Resolves the prefill, or null with `error` set:
+   * every way this can end without a role shows a message (QA 18 Dec: a
+   * failed read once came back with nothing on screen).
+   */
+  async function read(title: string): Promise<JdReadResult | null> {
     setError(null);
     setReading(true);
     try {
@@ -62,27 +78,43 @@ export function useJdQuickStart() {
         }
         payload = { filename: file.name, mime: file.type, base64: await fileToBase64(file) };
       }
-      const outcome = await requestJdParse({
-        roleTitle: title,
-        jobDescriptionText: payload ? undefined : text.trim(),
-        file: payload,
-      });
+      const outcome = await requestJdParse(
+        {
+          roleTitle: title,
+          jobDescriptionText: payload ? undefined : text.trim(),
+          file: payload,
+        },
+        { timeoutMs: JD_QUICK_START_TIMEOUT_MS },
+      );
       if (outcome.kind === "ok") {
         const source = outcome.data.text ?? text;
-        return withTypedBasics(
-          blueprintToPrefill(outcome.data.blueprint, outcome.data.suggestions, source),
-          typed,
-        );
+        return {
+          prefill: withTypedBasics(
+            prefillFromRead(
+              { blueprint: outcome.data.blueprint, requirements: outcome.data.suggestions },
+              source,
+              { title: title || null },
+            ),
+            typed,
+          ),
+          partial: false,
+        };
       }
-      if (outcome.kind === "aborted") return null;
-      // The reader is down or busy: the instant reader still gets the basics
-      // out of pasted text. A file we could not read has no text to fall back on.
+      // The reader is down, busy or out of time: the instant reader and the
+      // plain facts still get the basics out of pasted text. A file we could
+      // not read has no text to fall back on.
       const fallbackText = outcome.kind === "failed" && outcome.text ? outcome.text : payload ? "" : text;
       if (fallbackText.trim()) {
-        const quick = quickReadJd(fallbackText);
-        return withTypedBasics(blueprintToPrefill(quick.blueprint, quick.requirements, fallbackText), typed);
+        return {
+          prefill: withTypedBasics(prefillFromRead(null, fallbackText, { title: title || null }), typed),
+          partial: true,
+        };
       }
-      setError("We couldn't read that file. Paste the description as text instead.");
+      setError(
+        outcome.kind === "failed" && outcome.message
+          ? outcome.message
+          : "We couldn't read that file. Paste the description as text instead.",
+      );
       return null;
     } catch {
       setError("We couldn't read the description. Try again, or paste it as text.");
@@ -126,19 +158,24 @@ export function JdQuickStartFields({ jd, disabled }: { jd: JdQuickStart; disable
         </div>
         <div className="space-y-2">
           <Label htmlFor="new-role-work">Work arrangement (optional)</Label>
-          <select
-            id="new-role-work"
-            value={jd.workModel}
-            onChange={(e) => jd.setWorkModel(e.target.value)}
+          {/* The app's own Select (Radar-skinned inside the switch-on look),
+              never the browser's own select box (round 3 design rules). */}
+          <Select
+            value={jd.workModel || NOT_SURE}
+            onValueChange={(v) => jd.setWorkModel(v === NOT_SURE ? "" : v)}
             disabled={disabled}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            {WORK.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="new-role-work" data-qa-action="client-new-role-work">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WORK.map(([v, l]) => (
+                <SelectItem key={v} value={v}>
+                  {l}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

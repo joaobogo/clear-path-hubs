@@ -20,6 +20,13 @@ import type { RequirementItem } from "@/lib/express-intake-schema";
 import { normalizeJdText } from "@/lib/jd-quick-read";
 
 export const JD_PARSE_TIMEOUT_MS = 25_000;
+/**
+ * The budget where a person waits on the read (New role, the role editor's
+ * paste): past it the role is filled from the instant read instead, so
+ * "Reading…" never stays up past 20 s (QA 18 Dec, finding 1a). The server's
+ * model call gives up first, so a file's extracted text still comes back.
+ */
+export const JD_INTERACTIVE_TIMEOUT_MS = 18_000;
 const CACHE_PREFIX = "jdread:v1:";
 const CACHE_INDEX = "jdread:v1:index";
 const CACHE_MAX = 12;

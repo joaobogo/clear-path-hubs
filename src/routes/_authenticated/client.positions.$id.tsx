@@ -46,12 +46,14 @@ import { ArchivedRoleCard, DraftRoleCard, LiveRoleRadarHeader } from "@/componen
 import { ButtonLink } from "@/components/client/mission/buttons";
 import { SetupStepsDisclosure } from "@/components/client/mission/launch-panel";
 import { RadarLoading, RoleNotFoundCard } from "@/components/client/mission/radar-loading";
+import { DraftBriefKeyDetails, draftBriefKeyDetailsShown } from "@/components/client/mission/role-brief-key-details";
 import {
   isArchivedRole,
   isDraftRole,
   isLiveRole,
   isUnderReviewRole,
   launchSetupComplete,
+  liveRoleFacts,
   liveRoleRadarHeader,
   liveRolePrimaryAction,
   reviewNextLine,
@@ -275,6 +277,23 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         pipelineLine: summary.pipeline_line ?? null,
       })
     : null;
+  // Live role (QA 18 Dec round 3, items 11/13): the search panel's status
+  // heading and second orb card fold into the Radar card. A late first
+  // shortlist keeps its own card ("Message us").
+  const launchModel =
+    experienceV2 && setupBlocksV2 && (data as AnyRow).launch
+      ? withoutRepeatedNextStep(
+          missionLaunchModel((data as AnyRow).launch, {
+            positionStatus: position.status as string | null,
+            hasCandidates: inProgress + Number(summary.hires ?? 0) > 0,
+          }),
+          liveV2,
+        )
+      : null;
+  const launchUnderRadar = !!liveRadar && !!launchModel && !launchModel.delayed;
+  const liveFacts = liveRadar
+    ? liveRoleFacts({ line: liveRadar.line, inProgress, hires: summary.hires, openings: summary.openings })
+    : [];
   const livePrimary = liveV2
     ? liveRolePrimaryAction({
         waitingOnYou,
@@ -310,6 +329,14 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         clientStatus={data?.summary?.client_status}
         candidateCount={summary.delivered}
         hideRestore={archivedV2}
+        // Nothing to share on a draft or a role under review with no
+        // candidates yet (QA 18 Dec round 3): no "Share shortlist" at all.
+        hideShare={
+          noCandidatesYet &&
+          (isDraftRole(position.status as string | null) ||
+            isUnderReviewRole(position.status as string | null) ||
+            position.status === "needs_clarification")
+        }
       />
 
       {/* Switch on only: Deep Search Radar preparing the role, shown exactly
@@ -326,6 +353,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       {liveRadar ? (
         <LiveRoleRadarHeader
           model={liveRadar}
+          facts={liveFacts}
+          note={launchUnderRadar ? launchModel?.expectedLine : null}
           // QA 18 Dec round 2 (live role overview): the radar card is the one
           // place that says what is waiting, with ONE primary button (it
           // replaces the "Next step" row), and "Where we are" folds into a
@@ -407,17 +436,12 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       {/* Switch on: Deep Search Radar leads the role page (QA: it sat halfway
           down). Role setup, search channels and the radar's next action,
           every word from computeRoleLaunchState. */}
-      {experienceV2 && setupBlocksV2 && (data as AnyRow).launch ? (
+      {experienceV2 && launchModel ? (
         <MissionLaunchPanel
-          model={withoutRepeatedNextStep(
-            missionLaunchModel((data as AnyRow).launch, {
-              positionStatus: position.status as string | null,
-              hasCandidates: inProgress + Number(summary.hires ?? 0) > 0,
-            }),
-            liveV2,
-          )}
+          model={launchModel}
           roleTitle={String(position.title ?? "")}
           positionId={id}
+          underRadar={launchUnderRadar}
           collapseSetup={
             liveV2 ? { complete: launchSetupComplete((data as AnyRow).launch?.stages) } : undefined
           }
@@ -460,7 +484,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       )}
 
-      {quietV2 ? null : (
+      {/* Live role, switch on: the numbers are one strip in the Radar card. */}
+      {quietV2 || liveV2 ? null : (
       <section aria-label="Role numbers" className={`grid gap-3 ${liveV2 ? "grid-cols-2" : "grid-cols-3"}`}>
         {/* Live role, switch on: the radar card already says what waits on you. */}
         {liveV2 ? null : (
@@ -530,7 +555,18 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           />
         </summary>
         <div className="space-y-4 border-t px-4 py-4">
-          <RoleBlueprint position={position} activity={activity} defaultOpen />
+          <RoleBlueprint
+            position={position}
+            activity={activity}
+            defaultOpen
+            // Switch on, a draft: the static tiles become the editor's own
+            // in-place "Key details" rows (QA 18 Dec round 3, item 2).
+            keyDetails={
+              draftBriefKeyDetailsShown({ draftV2, canEdit, position })
+                ? <DraftBriefKeyDetails position={position} positionId={id} />
+                : null
+            }
+          />
           {data.story && (
             <RoleStoryPanel story={data.story} positionId={id} org={orgSearchParam} hideCoverage />
           )}

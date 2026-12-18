@@ -28,6 +28,7 @@ import { TrackingRouteObserver } from "@/components/analytics/tracking-route-obs
 import { ConsentBanner } from "@/components/analytics/consent-banner";
 import { GlobalRouteError } from "@/components/global-error";
 import { PublicNotFound } from "@/components/marketing/site-shell";
+import { radarFontPreloadLinks } from "@/components/client/mission/radar-fonts";
 import "@/styles.css";
 import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
 
@@ -118,6 +119,9 @@ export const Route = createRootRouteWithContext<{
       // order, so the preload starts the vendor fetch while the CSS is still
       // in flight instead of after it.
       ...rb2bHeadLinks(pathname),
+      // Client pages: the display face's heading weights, so a page title
+      // never paints in the fallback and then swaps (QA 18 Dec round 3).
+      ...radarFontPreloadLinks(pathname),
       {
         rel: "preconnect",
         href: "https://fonts.googleapis.com",

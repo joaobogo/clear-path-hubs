@@ -1,0 +1,72 @@
+import type { QualityGap } from "@/lib/requisition-schema";
+
+/**
+ * What still stands between a role and Deploy, as a calm checklist
+ * (client experience switch; test report 18 Dec, item 4): one line per
+ * missing item with a "Fix" link that puts the cursor in that field. It
+ * replaces the pink "REQUIRED TO SUBMIT" panel: no tinted box, no uppercase
+ * heading. Nothing missing reads as one quiet line.
+ */
+export type ReadinessLine = { id: string; label: string; why: string; fixable: boolean };
+
+export function readinessLines(blocking: readonly QualityGap[]): ReadinessLine[] {
+  return blocking.map((g) => ({ id: g.id, label: g.label, why: g.why, fixable: typeof g.step === "number" }));
+}
+
+export function readinessHeading(count: number, opts: { quiet?: boolean; live?: boolean } = {}): string {
+  if (count === 0) return opts.live ? "Nothing is missing." : "Ready to deploy.";
+  if (opts.quiet) return "Before you deploy";
+  if (opts.live) return count === 1 ? "1 thing to add to keep sourcing" : `${count} things to add to keep sourcing`;
+  return count === 1 ? "1 thing to add before you deploy" : `${count} things to add before you deploy`;
+}
+
+export function ReadinessChecklist({
+  blocking,
+  summary,
+  quiet,
+  live,
+  onFix,
+}: {
+  blocking: readonly QualityGap[];
+  /** The assessment's own one-line summary, shown when nothing blocks. */
+  summary: string;
+  /** A role being created that the client has not tried to move on from yet. */
+  quiet?: boolean;
+  /** The role is past review: the items keep it sourcing. */
+  live?: boolean;
+  onFix?: (gap: QualityGap) => void;
+}) {
+  const lines = readinessLines(blocking);
+  return (
+    <section className="mc-readiness" aria-labelledby="mc-readiness-heading" data-testid="readiness-checklist">
+      <h2 id="mc-readiness-heading" className="mc-readiness__heading">
+        {readinessHeading(lines.length, { quiet, live })}
+      </h2>
+      {lines.length === 0 ? (
+        <p className="mc-readiness__note">{summary}</p>
+      ) : (
+        <ul className="mc-readiness__list">
+          {lines.map((l, i) => (
+            <li key={l.id} className="mc-readiness__item">
+              <span className="mc-readiness__dot" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="mc-readiness__label">{l.label}</span>
+                <span className="mc-readiness__why">{l.why}</span>
+              </span>
+              {l.fixable && onFix ? (
+                <button
+                  type="button"
+                  className="mc-readiness__fix"
+                  aria-label={`Fix: ${l.label}`}
+                  onClick={() => onFix(blocking[i]!)}
+                >
+                  Fix
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

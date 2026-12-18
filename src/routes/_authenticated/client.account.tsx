@@ -33,6 +33,7 @@ import { PlanTab } from "@/components/client/account/plan-tab";
 import { NotificationsTab } from "@/components/client/account/notifications-tab";
 import { BrandingTab } from "@/components/client/account/branding-tab";
 import { WorkspaceRadarLine } from "@/components/client/mission/account-radar-lines";
+import { AccountRadarHeader } from "@/components/client/mission/account-header";
 import { parseSeatUpgradeSearch, type SeatUpgradeSearch } from "@/lib/seat-upgrade";
 
 import { Badge } from "@/components/ui/badge";
@@ -130,7 +131,9 @@ function AccountPage() {
   if (!orgId) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <SkeletonStats tiles={4} />
+        {/* Three tiles: the renewal tile only appears when a renewal date is
+            on file, so the skeleton no longer shrinks from 4 to 3 on load. */}
+        <SkeletonStats tiles={3} />
       </div>
     );
   }
@@ -139,14 +142,20 @@ function AccountPage() {
     // data-mc-surface: Wave 1 paint for every Account tab (mission-control.css);
     // inert with the new look off.
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="account">
-      <header className="min-w-0">
-        <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          Account
-        </div>
-        <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">
-          {ctx?.active?.name ?? "Your account"}
-        </h1>
-      </header>
+      {/* The same header on every tab, Setup included (AccountRadarHeader);
+          with the new look off, today's header. */}
+      <AccountRadarHeader
+        classic={
+          <header className="min-w-0">
+            <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Account
+            </div>
+            <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight">
+              {ctx?.active?.name ?? "Your account"}
+            </h1>
+          </header>
+        }
+      />
 
       {tab === "workspace" && (
         <div className="space-y-8">
@@ -195,19 +204,15 @@ function AccountPage() {
  */
 export function WorkspaceKpiTiles({ orgId }: { orgId: string }) {
   const overviewFn = useServerFn(getAccountOverview);
-  const positionsFn = useServerFn(getClientPositions);
 
+  // The tiles read only the account overview. They used to start the full
+  // roles list as well (getClientPositions) without using it, which made the
+  // first paint of this tab wait on the heaviest query of the page (review
+  // 18 Dec: Account workspace 5–7 s). The panel that lists the roles loads it
+  // when it opens; the Radar line loads it with the new look on.
   const overview = useQuery({
     queryKey: ["client-account", orgId],
     queryFn: () => overviewFn({ data: { orgId } }),
-    placeholderData: (prev) => prev,
-  });
-  // The role figures come from the same roles query the Roles page and the
-  // "Roles and where they are" panel use, so the two counts on this page can
-  // never disagree.
-  const positions = useQuery({
-    queryKey: ["client-positions", orgId, "account"],
-    queryFn: () => positionsFn({ data: { orgId } }),
     placeholderData: (prev) => prev,
   });
 
@@ -231,7 +236,8 @@ export function WorkspaceKpiTiles({ orgId }: { orgId: string }) {
   }
 
   if (overview.isLoading && !data) {
-    return <SkeletonStats tiles={4} />;
+    // Three: the renewal tile is only there when a renewal date is on file.
+    return <SkeletonStats tiles={3} />;
   }
 
   return (
@@ -398,7 +404,7 @@ export function WorkspaceRolesAndStarts({ orgId }: { orgId: string }) {
       {/* Upcoming starts */}
       {(data?.hires.upcoming_starts.length ?? 0) > 0 && (
         <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground" data-micro-label>
             Upcoming start dates
           </h2>
           <ul className="mt-3 space-y-2">

@@ -221,15 +221,15 @@ export function TeamTab() {
 
  if (!isAdmin) {
  return (
- <div className="mx-auto max-w-3xl px-6 py-10 space-y-6">
+ <div className="space-y-6">
  <div className="rounded-xl border bg-card p-8 text-center">
  <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground">
  <Users className="h-5 w-5" />
  </div>
- <h1 className="mt-4 text-lg font-semibold">Only an Admin can manage the team</h1>
+ {/* An h2: the Account page's h1 (the workspace name) is the page's only one. */}
+ <h2 className="mt-4 text-lg font-semibold">Only an Admin can manage the team</h2>
  <p className="mt-1 text-sm text-muted-foreground">
- Ask a workspace Admin to invite teammates or change a role. The same rule applies to
- the server, not just this page.
+ Ask a workspace Admin to invite teammates or change a role.
  </p>
  </div>
  <RoleLegend />
@@ -258,13 +258,16 @@ export function TeamTab() {
     seatLimit && seatLimit > 0 ? Math.min(100, Math.round((seatsUsed / seatLimit) * 100)) : null;
 
   return (
-  <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 space-y-6">
-  {/* Header */}
+  // No container of its own: the tab sits in the Account page's column, so
+  // it lines up with the other tabs instead of a narrower centred one.
+  <div className="space-y-6" data-mc-surface="team">
+  {/* Header. An h2 under the Account page's h1 (the workspace name): the tab
+      had a second h1 (review 18 Dec, round 3). */}
   <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
   <div className="min-w-0">
-  <h1 className="truncate text-2xl font-semibold tracking-tight">
+  <h2 className="truncate text-xl font-semibold tracking-tight">
   Workspace access
-  </h1>
+  </h2>
   {seatsIsError ? (
   <p className="mt-1 text-sm text-destructive">Seat usage failed to load.</p>
   ) : (
@@ -423,7 +426,7 @@ function RoleLegend() {
           type="button"
           className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground" data-micro-label>
             What each role can do
           </span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">

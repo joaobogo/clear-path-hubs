@@ -644,6 +644,16 @@ export const markConversationRead = createServerFn({ method: "POST" })
       { onConflict: "conversation_id,user_id" },
     );
     if (error) throw new Error(error.message);
+    // Reading the thread reads its "New message" alerts too, so the bell and
+    // Messages never disagree about what is waiting (review 18 Dec, item 7).
+    // The caller's own rows only; a failure here leaves the thread read.
+    await context.supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("recipient_user_id", context.userId)
+      .eq("event_type", "message_sent")
+      .is("read_at", null)
+      .like("link_path", `%/conversations/${data.conversationId}%`);
     return { ok: true };
   });
 

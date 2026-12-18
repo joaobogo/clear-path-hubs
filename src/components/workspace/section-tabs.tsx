@@ -107,7 +107,10 @@ export function SectionTabs({
   const current = activeTab(pathname, group.tabs, currentSearch);
 
   return (
-    <div className="mb-5 border-b border-border">
+    // data-section-tabs: with a workspace's new look on, these read as the
+    // same pill tabs as the Roles page (mission-control.css, round 3); inert
+    // with it off.
+    <div className="mb-5 border-b border-border" data-section-tabs={group.id}>
       <nav
         aria-label={`${group.label} sections`}
         className="-mb-px flex flex-wrap items-center gap-1 overflow-x-auto"

@@ -47,12 +47,19 @@ export function MissionLaunchPanel(props: {
    * complete · show steps") so the search numbers lead (QA review 3).
    */
   collapseSetup?: { complete: boolean };
+  /**
+   * A live role (QA 18 Dec round 3, items 11/13): the Radar card above
+   * already says the status, so the panel's own headline ("New candidates
+   * require review.") and its second orb card are not drawn; the page folds
+   * that card's sentence into the Radar card.
+   */
+  underRadar?: boolean;
 }) {
   const m = props.model;
   const steps = <SetupStepList stages={m.stages} />;
   const hasStages = (m.stages?.length ?? 0) > 0;
   const hasChannels = (m.channels?.length ?? 0) > 0;
-  const hasNextCard = !!(m.nextAction || m.expectedLine || m.delayed || m.seeCandidates);
+  const hasNextCard = !props.underRadar && !!(m.nextAction || m.expectedLine || m.delayed || m.seeCandidates);
   const setupDisclosure = (label: string) => (
     <details className="group">
       <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
@@ -72,11 +79,17 @@ export function MissionLaunchPanel(props: {
     <section id="search-channels" className="scroll-mt-24 space-y-4" aria-labelledby="launch-headline">
       <div>
         <p className="mc-eyebrow">ROLE SETUP · SEARCH CHANNELS</p>
-        <h2 id="launch-headline" className="mt-1 text-xl font-semibold sm:text-2xl">
-          {m.headline}
-        </h2>
+        {props.underRadar ? (
+          <h2 id="launch-headline" className="sr-only">
+            Search channels
+          </h2>
+        ) : (
+          <h2 id="launch-headline" className="mt-1 text-xl font-semibold sm:text-2xl">
+            {m.headline}
+          </h2>
+        )}
         <p className="flex flex-wrap items-baseline gap-x-3 text-sm" style={{ color: "var(--mc-muted)" }}>
-          <span>{props.roleTitle}</span>
+          {props.underRadar ? null : <span>{props.roleTitle}</span>}
           {/* The launch sequence (spec 9C), replayable from the role. */}
           <Link
             to="/client/positions/$id/launch"

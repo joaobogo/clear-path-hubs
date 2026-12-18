@@ -13,6 +13,7 @@ import { MemorySheet } from "@/components/client/talent-memory/memory-sheet";
 import { PoolFilters, type PoolFilterState } from "@/components/client/talent-memory/pool-filters";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { TalentPoolFilters, TalentPoolHeader } from "@/components/client/mission/talent-pool-radar";
 
 const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
@@ -99,6 +100,10 @@ function TalentPoolPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <TalentPoolHeader
+        rows={pool && !poolError ? allMemories : null}
+        status={search.status}
+        classic={
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Talent pool</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -113,6 +118,8 @@ function TalentPoolPage() {
           current role. Your full shortlists are under Candidates.
         </p>
       </header>
+        }
+      />
 
       {ctxError || poolError ? (
         <ErrorState
@@ -135,12 +142,21 @@ function TalentPoolPage() {
         </div>
       ) : hasAnyEntries ? (
         <>
-          <PoolFilters
+          <TalentPoolFilters
             filters={search}
             setF={setF}
             skillOptions={skillOptions}
             resultCount={filtered.length}
             totalCount={allMemories.length}
+            classic={
+              <PoolFilters
+                filters={search}
+                setF={setF}
+                skillOptions={skillOptions}
+                resultCount={filtered.length}
+                totalCount={allMemories.length}
+              />
+            }
           />
 
           {/* A filtered-to-empty pool is not an empty pool. Saying so, and

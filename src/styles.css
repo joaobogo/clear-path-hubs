@@ -13,6 +13,7 @@
 @import "./styles/run.css";
 @import "./styles/savings.css";
 @import "./styles/run-to-start.css";
+@import "./styles/app-frame.css";
 @import "./styles/mission-control.css";
 
 @custom-variant dark (&:is(.dark *));

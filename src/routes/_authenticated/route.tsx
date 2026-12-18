@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
 import { ensureFreshSession, useSessionKeepAlive } from "@/lib/auth/session-keepalive";
+import { AppFramePending } from "@/components/workspace/app-frame-loader";
 
 /**
  * Protected-route gate.
@@ -18,6 +19,11 @@ import { ensureFreshSession, useSessionKeepAlive } from "@/lib/auth/session-keep
  */
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
+  // What the server sends for this client-only subtree, and what stays up
+  // while the session is checked: the app's frame with "Opening your
+  // workspace…", never the router's bare grey blocks (QA 18 Dec round 3,
+  // 12c). Bounded: AppFramePending wraps it in SkeletonTimeout.
+  pendingComponent: AppFramePending,
   head: () => ({
     meta: [{ name: "robots", content: "noindex, nofollow" }],
   }),
