@@ -1,0 +1,23 @@
+/* ============================================================
+ * Homepage "Run this role" -> /start hand-over (18 Dec).
+ * The small Radar ball that appears in the Run button and the big one on
+ * /start share the view-transition name "tf-radar", so the browser grows one
+ * into the other; the rest of the page cross-fades. Browsers without View
+ * Transitions simply navigate. Reduced motion: no animation at all.
+ * ============================================================ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-group(tf-radar) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

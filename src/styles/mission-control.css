@@ -831,3 +831,28 @@
 @media print {
   .tf-mc.mc-compare-sheet { background: #fff; border-radius: 0; }
 }
+
+/* /start entrance (18 Dec): the words settle first, the account card follows.
+   The orb itself is not animated here: it arrives through the view transition. */
+@keyframes tf-mc-start-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.tf-mc .mc-start-intro > :not(.mc-start-orb) { animation: tf-mc-start-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tf-mc .mc-start-card { animation: tf-mc-start-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both; }
+.tf-mc .mc-start-orb { display: inline-block; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-mc .mc-start-intro > :not(.mc-start-orb),
+  .tf-mc .mc-start-card { animation: none; }
+}
+
+/* The small ball inside the homepage "Run this role" button while activating. */
+@keyframes tf-mc-run-orb-in {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+.tf-mc.tf-run-orb { background: transparent; color: inherit; min-height: 0; overflow: visible; animation: tf-mc-run-orb-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tf-mc.tf-run-orb .mc-orb { width: 26px !important; height: 26px !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-mc.tf-run-orb { animation: none; }
+}

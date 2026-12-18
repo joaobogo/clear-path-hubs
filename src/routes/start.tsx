@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { RadarOrb } from "@/components/client/mission/radar-orb";
 import { PrimaryButton, SecondaryButton } from "@/components/client/mission/buttons";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,17 @@ export const Route = createFileRoute("/start")({
     ],
   }),
   component: StartPage,
+  // Never flash the workspace skeleton between the homepage and sign-up.
+  pendingComponent: () => (
+    <MissionControlScope>
+      <div className="min-h-dvh" style={{ background: "var(--mc-bg)" }} aria-busy="true">
+        {/* Bounded: after 10 s it offers a reload instead of a blank page. */}
+        <SkeletonTimeout timeoutMs={10_000} onRetry={() => window.location.reload()}>
+          <span className="sr-only">Loading…</span>
+        </SkeletonTimeout>
+      </div>
+    </MissionControlScope>
+  ),
 });
 
 type Phase = "checking" | "form" | "workspace" | "busy";
@@ -352,8 +364,10 @@ function StartPage() {
         </header>
         <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
           <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-            <section className="flex flex-col items-center text-center md:items-start md:text-left">
-              <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+            <section className="mc-start-intro flex flex-col items-center text-center md:items-start md:text-left">
+              <span className="mc-start-orb" style={{ viewTransitionName: "tf-radar" }}>
+                <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+              </span>
               <p className="mc-eyebrow mt-5">
                 {role ? "Deep Search Radar · activating" : "Deep Search Radar"}
               </p>
@@ -386,14 +400,8 @@ function StartPage() {
               </p>
             </section>
 
-            <section className="mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
-              {phase === "checking" ? (
-                <div className="space-y-3" aria-busy="true">
-                  <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
-                  <div className="h-10 w-full animate-pulse rounded bg-muted" />
-                  <div className="h-10 w-full animate-pulse rounded bg-muted" />
-                </div>
-              ) : phase === "workspace" ? (
+            <section className="mc-start-card mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
+              {phase === "workspace" ? (
                 <form onSubmit={submitWorkspace} className="space-y-4" noValidate>
                   <h2
                     id="start-form-heading"
@@ -431,7 +439,7 @@ function StartPage() {
                         type="button"
                         className="w-full"
                         onClick={() => void google()}
-                        disabled={phase === "busy"}
+                        disabled={phase === "busy" || phase === "checking"}
                       >
                         Continue with Google
                       </SecondaryButton>
@@ -499,7 +507,7 @@ function StartPage() {
                   <PrimaryButton
                     type="submit"
                     className="w-full"
-                    disabled={phase === "busy"}
+                    disabled={phase === "busy" || phase === "checking"}
                     data-testid="start-submit"
                   >
                     {phase === "busy"
