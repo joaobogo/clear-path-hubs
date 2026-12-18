@@ -27,7 +27,10 @@ describe("client top bar names the Account section like the menu", () => {
     expect(crumbsFor("client", "/client/positions")).toEqual(["Roles"]);
     expect(crumbsFor("client", "/client/conversations")).toEqual(["Messages"]);
     expect(crumbsFor("client", "/client/talent-pool")).toEqual(["Talent pool"]);
-    expect(crumbsFor("client", "/client/onboarding")).toEqual(["Setup"]);
+  });
+
+  it("Setup sits in the Account tab row, so it reads under Account (wave 2)", () => {
+    expect(crumbsFor("client", "/client/onboarding")).toEqual(["Account", "Setup"]);
   });
 
   it("the menu label is Account", () => {

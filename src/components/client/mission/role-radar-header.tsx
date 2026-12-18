@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { DRAFT_ROLE_LINE, type LiveRadarHeader } from "@/lib/client/role-radar-header";
+import { ARCHIVED_ROLE_LINE, DRAFT_ROLE_LINE, type LiveRadarHeader } from "@/lib/client/role-radar-header";
+import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { Card } from "./card";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
@@ -39,6 +40,32 @@ export function DraftRoleCard(props: { positionId: string; canEdit: boolean }) {
         <ButtonLink variant="primary" to="/client/positions/$id/edit" params={{ id: props.positionId }}>
           Finish role
         </ButtonLink>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * An archived role says one thing (QA 18 Dec, finding 2): nothing runs, and
+ * Restore brings it back. The setup, launch and timeline blocks are not shown.
+ */
+export function ArchivedRoleCard(props: {
+  orgId: string;
+  positionId: string;
+  title?: string | null;
+  canEdit: boolean;
+}) {
+  return (
+    <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-6" aria-labelledby="archived-role-line" data-role-state="archived">
+      <RadarOrb size="M" state="idle" />
+      <div className="min-w-0 flex-1">
+        <p className="mc-eyebrow">DEEP SEARCH RADAR</p>
+        <p id="archived-role-line" className="mt-1 text-base font-semibold leading-snug sm:text-lg">
+          {ARCHIVED_ROLE_LINE}
+        </p>
+      </div>
+      {props.canEdit ? (
+        <RestoreRoleButton orgId={props.orgId} positionId={props.positionId} title={props.title} variant="default" />
       ) : null}
     </Card>
   );

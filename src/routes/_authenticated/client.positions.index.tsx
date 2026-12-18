@@ -339,9 +339,11 @@ function PositionsPage() {
           onRetry={() => refetch()}
           retrying={isFetching}
         />
-      ) : !hasRoleData ? (
+      ) : !hasRoleData || (rows.length === 0 && isFetching) ? (
         // Never flash an empty state mid-load: skeletons hold the layout until the
-        // roles list has actually resolved once.
+        // roles list has actually resolved once, and while an empty tab is being
+        // refreshed (QA: right after an archive the Archived tab said nothing
+        // was archived while the refetch that brought the role was running).
         <WorkspaceRowsSkeleton rows={5} />
       ) : rows.length === 0 ? (
         <EmptyState

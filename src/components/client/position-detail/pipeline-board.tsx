@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { plural } from "@/lib/format/plural";
 import { CandidateScoreBadge } from "@/components/client/candidate-score-badge";
 import { DealbreakerWarnings } from "@/components/client/dealbreaker-warning";
@@ -41,6 +42,11 @@ function cardHeadline(m: AnyRow): string {
   });
 }
 
+/** True while a scroll row has content past its right edge (2px slack for rounding). Pure, for tests. */
+export function hasMoreToRight(el: { scrollLeft: number; scrollWidth: number; clientWidth: number }): boolean {
+  return el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+}
+
 export function PipelineBoard({
   matches,
   byStage,
@@ -71,6 +77,23 @@ export function PipelineBoard({
   emptyHint?: string;
 }) {
   const experienceV2 = useClientExperienceV2();
+  // Sideways scroll cue (switch on): shown only while columns sit past the
+  // right edge, so a board that fits carries no fade.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [moreToRight, setMoreToRight] = useState(false);
+  const updateScrollCue = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setMoreToRight(hasMoreToRight(el));
+  }, []);
+  useEffect(() => {
+    updateScrollCue();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updateScrollCue);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [updateScrollCue, matches.length]);
   return (
     <section aria-label="Candidates by stage">
       <div className="flex items-center justify-between mb-2">
@@ -82,9 +105,14 @@ export function PipelineBoard({
       </div>
       {/* Six columns side by side only with room for each (QA M4: at 1150px
           beside the sidebar they clipped "SHORTLISTE" and "Exceptiona"). From
-          lg the columns keep a minimum width and the row scrolls sideways. */}
+          lg the columns keep a minimum width and the row scrolls sideways.
+          QA 18 Dec (finding 4): 11rem fits all six in the role page's column
+          at 1456px; narrower, a fade on the right edge says there is more. */}
+      <div className="relative">
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(13rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
+        ref={scrollRef}
+        onScroll={updateScrollCue}
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(11rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
         role="list"
         aria-label="Candidates by stage"
       >
@@ -200,6 +228,7 @@ export function PipelineBoard({
                             hired: m.stage === "hired",
                           })}
                           hideEvidenceChip
+                          compact={experienceV2}
                         />
                         {/* Switch on (Screen 8): the intro video chip. */}
                         {experienceV2 && m.has_intro_video ? (
@@ -255,6 +284,14 @@ export function PipelineBoard({
             </div>
           );
         })}
+      </div>
+      {experienceV2 && moreToRight ? (
+        <div
+          aria-hidden="true"
+          data-testid="board-scroll-cue"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-12 bg-gradient-to-l from-background to-transparent lg:block"
+        />
+      ) : null}
       </div>
     </section>
   );

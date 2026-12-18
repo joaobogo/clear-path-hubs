@@ -12,11 +12,14 @@ export function SkeletonTimeout({
   timeoutMs = 10_000,
   onRetry,
   label = "Loading…",
+  bare = false,
 }: {
   children?: ReactNode;
   timeoutMs?: number;
   onRetry?: () => void;
   label?: string;
+  /** Children only, no spinner or label: for a loader that carries its own line. */
+  bare?: boolean;
 }) {
   const [timedOut, setTimedOut] = useState(false);
 
@@ -50,6 +53,8 @@ export function SkeletonTimeout({
       </div>
     );
   }
+
+  if (bare) return <>{children}</>;
 
   return (
     <div className="flex min-h-[12rem] flex-col items-center justify-center gap-4">

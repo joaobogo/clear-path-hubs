@@ -16,7 +16,7 @@
  */
 import type { ChannelState, LaunchChannel, LaunchStage, RoleLaunchState } from "@/lib/role-launch";
 import { CHANNEL_STATE_LABEL } from "@/lib/role-launch";
-import { formatShortDayMonth, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
+import { formatShortDayMonth, formatTime, formatWeekday, getWorkspaceTimezone } from "@/lib/format/datetime";
 import type { BlueprintSummary } from "@/lib/blueprint-summary";
 import { REVIEW_SENTENCE } from "@/config/cta";
 
@@ -59,9 +59,10 @@ export type LaunchLogLine = {
   /** "00:09" since the role was received; null when `at` is null. */
   elapsed: string | null;
   /**
-   * What the log's time column shows: the elapsed time while the whole launch
-   * fits in an hour, otherwise the date of every timed line ("27 Jul"), so the
-   * column never mixes "00:00" with "2d 23h". Null when no time was recorded.
+   * What the log's time column shows: the clock time ("14:05", workspace
+   * timezone) while the whole launch fits in an hour, otherwise the date of
+   * every timed line ("27 Jul"), so the column never mixes kinds of time.
+   * Null when no time was recorded.
    */
   stamp: string | null;
   text: string;
@@ -284,7 +285,9 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
   const longRun = ordered.some((l) => l.at && Number.isFinite(createdMs) && Date.parse(l.at) - createdMs >= 3600_000);
   const log: LaunchLogLine[] = ordered.map((l) => ({
     ...l,
-    stamp: !l.at ? null : longRun ? formatShortDayMonth(l.at, "", zoneForStamp) || null : l.elapsed,
+    // A clock time like every other log ("14:05"), not seconds since the
+    // start ("00:31" read as a timer; QA 18 Dec, finding 6).
+    stamp: !l.at ? null : longRun ? formatShortDayMonth(l.at, "", zoneForStamp) || null : formatTime(l.at, "", zoneForStamp) || null,
   }));
 
   // ── Headline, action, expected ───────────────────────────────────────────

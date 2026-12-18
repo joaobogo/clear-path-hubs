@@ -114,7 +114,7 @@ describe("roleTabFromParam (QA M2)", () => {
         hasAnyRole: true,
         pendingSetup: 2,
       }).title,
-    ).toBe("No archived roles yet");
+    ).toBe("Nothing archived");
   });
 });
 

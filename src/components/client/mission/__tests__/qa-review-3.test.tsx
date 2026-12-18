@@ -44,9 +44,12 @@ describe("H3 · a draft says one thing", () => {
 
   it("the role page hides the radar scan, launch panel and Briefed tracker for a draft", () => {
     const page = src("src/routes/_authenticated/client.positions.$id.tsx");
-    expect(page).toContain("{experienceV2 && !draftV2 ? (\n          <RadarScan");
-    expect(page).toContain("experienceV2 && !draftV2 && (data as AnyRow).launch");
-    expect(page).toContain("{draftV2 ? null : (\n        <RoleStatusSection");
+    // QA 18 Dec: the radar's condition and the setup blocks' both exclude a draft.
+    expect(page).toContain("{experienceV2 && radarScanShown ? (\n          <RadarScan");
+    expect(page).toContain("const radarScanShown = experienceV2 && !draftV2 &&");
+    expect(page).toContain("experienceV2 && setupBlocksV2 && (data as AnyRow).launch");
+    expect(page).toContain("const setupBlocksV2 = experienceV2 && !draftV2 && !archivedV2 && !reviewV2;");
+    expect(page).toContain("{draftV2 || archivedV2 || reviewV2 ? null : (\n        <RoleStatusSection");
     expect(page).toContain("hideClientNotes={draftV2}");
   });
 
@@ -104,7 +107,8 @@ describe("M5 · stage labels never break inside a word", () => {
 describe("M4 · the board scrolls instead of clipping", () => {
   it("gives columns a minimum width from lg", () => {
     const board = src("src/components/client/position-detail/pipeline-board.tsx");
-    expect(board).toContain("lg:auto-cols-[minmax(13rem,1fr)]");
+    // QA 18 Dec (finding 4): 11rem lets all six fit beside the sidebar at 1456px.
+    expect(board).toContain("lg:auto-cols-[minmax(11rem,1fr)]");
     expect(board).toContain("lg:overflow-x-auto");
     expect(board).not.toContain("lg:grid-cols-6");
   });

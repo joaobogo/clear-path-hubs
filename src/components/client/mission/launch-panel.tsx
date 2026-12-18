@@ -7,6 +7,33 @@ import { StatTile } from "./stat-tile";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
 
+function SetupStepList(props: { stages: MissionLaunchModel["stages"] }) {
+  return (
+    <ol className="mt-2">
+      {(props.stages ?? []).map((s) => (
+        <TimelineStep key={s.key} stage={s} />
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * A role under review (QA 18 Dec, finding 3): the setup checklist folds into
+ * one "Show setup steps" line under the radar instead of a full panel.
+ */
+export function SetupStepsDisclosure(props: { stages: MissionLaunchModel["stages"] }) {
+  if (!props.stages || props.stages.length === 0) return null;
+  return (
+    <details className="group mc-card px-4 py-2 sm:px-5" data-testid="setup-steps-disclosure">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center text-sm font-semibold" style={{ color: "var(--mc-link)" }}>
+        <span className="group-open:hidden">Show setup steps</span>
+        <span className="hidden group-open:inline">Hide setup steps</span>
+      </summary>
+      <SetupStepList stages={props.stages} />
+    </details>
+  );
+}
+
 /**
  * Screen 5 · Role setup and search channels (spec section 7). Renders only
  * what missionLaunchModel took from computeRoleLaunchState.
@@ -22,12 +49,24 @@ export function MissionLaunchPanel(props: {
   collapseSetup?: { complete: boolean };
 }) {
   const m = props.model;
-  const steps = (
-    <ol className="mt-2">
-      {m.stages.map((s) => (
-        <TimelineStep key={s.key} stage={s} />
-      ))}
-    </ol>
+  const steps = <SetupStepList stages={m.stages} />;
+  const hasStages = (m.stages?.length ?? 0) > 0;
+  const hasChannels = (m.channels?.length ?? 0) > 0;
+  const hasNextCard = !!(m.nextAction || m.expectedLine || m.delayed || m.seeCandidates);
+  const setupDisclosure = (label: string) => (
+    <details className="group">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+        <span id="launch-setup">
+          {label}
+          <span className="font-medium" style={{ color: "var(--mc-link)" }}>
+            {" · "}
+            <span className="group-open:hidden">show steps</span>
+            <span className="hidden group-open:inline">hide steps</span>
+          </span>
+        </span>
+      </summary>
+      {steps}
+    </details>
   );
   return (
     <section id="search-channels" className="scroll-mt-24 space-y-4" aria-labelledby="launch-headline">
@@ -50,49 +89,48 @@ export function MissionLaunchPanel(props: {
         </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <Card className="p-4 sm:p-5" aria-labelledby="launch-setup">
-          {props.collapseSetup ? (
-            <details className="group">
-              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
-                <span id="launch-setup">
-                  {props.collapseSetup.complete ? "Setup complete" : "Role setup"}
-                  <span className="font-medium" style={{ color: "var(--mc-link)" }}>
-                    {" · "}
-                    <span className="group-open:hidden">show steps</span>
-                    <span className="hidden group-open:inline">hide steps</span>
-                  </span>
-                </span>
-              </summary>
-              {steps}
-            </details>
-          ) : (
-            <>
+      {/* QA 18 Dec, finding 9: no empty cards. A folded setup is one line,
+          not a card with nothing in it; a list with nothing to list is not drawn. */}
+      {props.collapseSetup && hasStages ? (
+        <div className="mc-card px-4 py-2 sm:px-5" aria-labelledby="launch-setup">
+          {setupDisclosure(props.collapseSetup.complete ? "Setup complete" : "Role setup")}
+        </div>
+      ) : null}
+
+      {(hasStages && !props.collapseSetup) || hasChannels ? (
+        <div className={hasStages && !props.collapseSetup && hasChannels ? "grid gap-4 lg:grid-cols-[1.2fr_1fr]" : "grid gap-4"}>
+          {hasStages && !props.collapseSetup ? (
+            <Card className="p-4 sm:p-5" aria-labelledby="launch-setup">
               <h3 id="launch-setup" className="text-sm font-semibold">
                 Role setup
               </h3>
               {steps}
-            </>
-          )}
-        </Card>
-        <Card className="p-4 sm:p-5" aria-labelledby="launch-channels">
-          <h3 id="launch-channels" className="text-sm font-semibold">
-            Search channels
-          </h3>
-          <ul className="mt-3 space-y-2">
-            {m.channels.map((c) => (
-              <ChannelRow key={c.key} channel={c} />
-            ))}
-          </ul>
-        </Card>
-      </div>
+            </Card>
+          ) : null}
+          {hasChannels ? (
+            <Card className="p-4 sm:p-5" aria-labelledby="launch-channels">
+              <h3 id="launch-channels" className="text-sm font-semibold">
+                Search channels
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {m.channels.map((c) => (
+                  <ChannelRow key={c.key} channel={c} />
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Search numbers">
-        {m.metrics.map((x) => (
-          <StatTile key={x.key} label={x.label} value={x.value} />
-        ))}
-      </div>
+      {m.showFunnel !== false && m.metrics.length > 0 ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Search numbers">
+          {m.metrics.map((x) => (
+            <StatTile key={x.key} label={x.label} value={x.value} />
+          ))}
+        </div>
+      ) : null}
 
+      {hasNextCard ? (
       <Card emphasis={m.delayed ? "attention" : "default"} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
         <RadarOrb size="M" state={m.orb} />
         <div className="min-w-0 flex-1">
@@ -121,6 +159,7 @@ export function MissionLaunchPanel(props: {
           </div>
         ) : null}
       </Card>
+      ) : null}
     </section>
   );
 }

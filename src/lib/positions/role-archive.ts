@@ -89,6 +89,9 @@ export function roleRestoredMessage(target: string): string {
 
 export const SUBMITTED_ROLE_DELETE_EXPLANATION =
   "This role has already been submitted, so it can only be archived, not deleted.";
+/** An archived role that was sent for review: archive only, TaaSFlow removes it. */
+export const REVIEWED_ROLE_DELETE_EXPLANATION =
+  "This role was sent for review, so it can only be archived. Contact us if it needs removing.";
 export const LIVE_ROLE_DELETE_EXPLANATION =
   "This role went live, so only TaaSFlow can remove it. Contact us and we'll take care of it.";
 export const CANDIDATES_ROLE_DELETE_EXPLANATION =
@@ -96,8 +99,10 @@ export const CANDIDATES_ROLE_DELETE_EXPLANATION =
 
 /**
  * What "Delete" does for a role. Mirrors hard_delete_position for a workspace
- * editor: a draft, or an archived role that never went live, with no
- * candidates attached, can be deleted permanently. Anything else either gets
+ * editor: a draft, or an archived role that was never sent for review
+ * (submitted_at and approved_at both empty), with no candidates attached, can
+ * be deleted permanently. Unknown timestamps count as empty here, so callers
+ * must pass submittedAt / approvedAt; the server re-reads them either way. Anything else either gets
  * archived instead (a role still in play) or needs TaaSFlow (an archived role
  * that went live or holds candidates).
  */
@@ -108,6 +113,7 @@ export type RoleDeleteEligibility =
 
 export function roleDeleteEligibility(role: {
   status: string | null | undefined;
+  submittedAt?: string | null;
   approvedAt?: string | null;
   /** Candidates on the role, when known. Unknown counts as none: the server checks. */
   candidateCount?: number | null;
@@ -117,11 +123,16 @@ export function roleDeleteEligibility(role: {
   if (status === "archived") {
     if (present(role.approvedAt))
       return { kind: "contact_us", explanation: LIVE_ROLE_DELETE_EXPLANATION };
+    if (present(role.submittedAt))
+      return { kind: "contact_us", explanation: REVIEWED_ROLE_DELETE_EXPLANATION };
     if (hasCandidates)
       return { kind: "contact_us", explanation: CANDIDATES_ROLE_DELETE_EXPLANATION };
     return { kind: "delete" };
   }
   if (status === "draft") {
+    // A draft that went back from review (sent before) is not a fresh draft.
+    if (present(role.submittedAt) || present(role.approvedAt))
+      return { kind: "archive_instead", explanation: SUBMITTED_ROLE_DELETE_EXPLANATION };
     if (hasCandidates)
       return {
         kind: "archive_instead",
@@ -229,20 +240,29 @@ export function withoutRole<T>(data: T, positionId: string): T {
 }
 
 /**
- * Caches that read this role's status. The role page and the editor load
- * through ensureQueryData, which hands back whatever is cached even when it is
- * marked stale, so their entries are dropped when nothing is showing them (the
- * next visit fetches fresh) and refetched when something is. The lists and
- * summaries are invalidated and refetch.
+ * Caches that read this role's status.
+ *
+ * - `detail`: the role page payload ({ position, summary }). A page showing it
+ *   gets the new status patched in at once; an unused copy is dropped.
+ * - `edit`: the role editor's payload. It is never patched: the editor seeds
+ *   its form from it, so it is only ever the full saved role or absent. It is
+ *   dropped, and the next "Edit role" reads the role again (QA: after Restore
+ *   the editor opened with every field empty).
+ * - `list` / `summaries`: invalidated and refetched.
  */
 export function roleLifecycleCaches(orgId: string, positionId: string) {
+  const detail = [
+    ["client-position", orgId, positionId],
+    ["client-position", positionId],
+  ] as const;
+  const edit = [
+    ["client-position-edit", positionId],
+    ["position-edit", positionId],
+  ] as const;
   return {
-    role: [
-      ["client-position", orgId, positionId],
-      ["client-position", positionId],
-      ["client-position-edit", positionId],
-      ["position-edit", positionId],
-    ] as const,
+    detail,
+    edit,
+    role: [...detail, ...edit] as const,
     list: ["client-positions", orgId] as const,
     summaries: [
       ["client-positions", orgId],
@@ -255,9 +275,10 @@ export function roleLifecycleCaches(orgId: string, positionId: string) {
 
 /**
  * Bring every cache in line with a role's new status: the cached list shows it
- * at once, the role page and editor read fresh on their next load, and the
- * lists and summaries refetch. The list patch and the removals happen before
- * this returns its promise, so callers need not wait for the refetches.
+ * at once, the role page reads the new status, the editor's copy is dropped so
+ * it loads the full role again, and the lists and summaries refetch. The list
+ * patch and the removals happen before this returns its promise, so callers
+ * need not wait for the refetches.
  */
 export async function applyRoleStatusChange(
   qc: QueryClient,
@@ -277,13 +298,20 @@ export async function applyRoleStatusChange(
     status === null ? withoutRole(data, positionId) : withRoleStatus(data, positionId, status),
   );
   if (status !== null) {
-    for (const queryKey of caches.role)
+    for (const queryKey of caches.detail)
       qc.setQueriesData({ queryKey, type: "active" }, (data: unknown) =>
         withDetailStatus(data, positionId, status),
       );
   }
-  for (const queryKey of caches.role) qc.removeQueries({ queryKey, type: "inactive" });
-  await Promise.all(
-    [...caches.role, ...caches.summaries].map((queryKey) => qc.invalidateQueries({ queryKey })),
-  );
+  for (const queryKey of caches.detail) qc.removeQueries({ queryKey, type: "inactive" });
+  // The editor's payload goes whatever its state: the edit route reads it
+  // through its loader (no observer), and a copy with a patched or missing
+  // field must never seed the form.
+  for (const queryKey of caches.edit) qc.removeQueries({ queryKey });
+  await Promise.all([
+    // The roles list refetches even when no page shows it yet: the archive
+    // and delete flows land on it next, and its tab must not open empty.
+    qc.invalidateQueries({ queryKey: caches.list, refetchType: "all" }),
+    ...[...caches.detail, ...caches.summaries].map((queryKey) => qc.invalidateQueries({ queryKey })),
+  ]);
 }

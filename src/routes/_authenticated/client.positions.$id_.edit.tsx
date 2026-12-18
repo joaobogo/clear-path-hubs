@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PositionEditWizard } from "@/components/positions/PositionEditWizard";
 import { getPositionForEdit } from "@/lib/position-edit.functions";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
+import { isCompleteEditPayload } from "@/lib/positions/editor-baseline";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id_/edit")({
@@ -19,10 +20,21 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id_/edit
  loader: async ({ context, params, location }) => {
  let d;
  try {
-  d = await context.queryClient.ensureQueryData({
-   queryKey: ["client-position-edit", params.id],
-   queryFn: () => getPositionForEdit({ data: { id: params.id } }),
-  });
+  // Always the full saved role. ensureQueryData handed back whatever was
+ // cached under this key, even stale, so the editor could open on an old or
+ // incomplete copy (QA: after Restore, "Edit role" showed every field empty).
+ // A cached payload is used only when it is the complete one for this role.
+ const queryKey = ["client-position-edit", params.id] as const;
+ const queryFn = () => getPositionForEdit({ data: { id: params.id } });
+ const cached = context.queryClient.getQueryData(queryKey);
+ if (!isCompleteEditPayload(cached, params.id)) context.queryClient.removeQueries({ queryKey, exact: true });
+ // A copy fetched in the last few seconds (the hover preload just before the
+ // click) is reused; anything older is read again.
+ d = await context.queryClient.fetchQuery({ queryKey, queryFn, staleTime: 5_000 });
+ if (d && !isCompleteEditPayload(d, params.id)) {
+  context.queryClient.removeQueries({ queryKey, exact: true });
+  d = await queryFn();
+ }
  } catch (e) {
   // A seat without edit rights should still be able to open its own role:
   // fall back to the read-only role page instead of a permission wall.

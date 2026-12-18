@@ -21,6 +21,7 @@ import { clientNavItems } from "@/config/client-nav";
 import { useClientExperienceV2QueryState } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
+import { DemoWorkspaceLabel } from "@/components/client/mission/demo-workspace-label";
 
 const CANDIDATE_REFRESH_KEYS = [
  ["me-context"],
@@ -170,6 +171,10 @@ function ClientPersonalShell({ email, children }: { email: string | null; childr
       accountSubLabel={email ?? undefined}
       navItems={[...clientNavItems(canManage), ...PERSONAL_NAV]}
       notificationPanel={v2 ? MISSION_BELL_PANEL : undefined}
+      // The same demo workspace bar as every other client page (the client
+      // layout shows it with the new look on), so My profile and Privacy in
+      // the demo workspace never read as a real client's (review 3, wave 2).
+      topBanner={v2 ? <DemoWorkspaceLabel orgId={active?.organization_id ?? null} /> : undefined}
     >
       {children}
     </WorkspaceShell>

@@ -63,6 +63,17 @@ export interface GeneratedBlueprintPanelProps {
    * page says one thing: nothing is running until the role is sent (QA H3).
    */
   hideClientNotes?: boolean;
+  /**
+   * Presentational only (QA 18 Dec, findings 1 and 3): show the panel only
+   * once the brief is ready. While it is prepared the radar above says so;
+   * starting and polling still run exactly as without it.
+   */
+  onlyWhenReady?: boolean;
+  /**
+   * Presentational only: the brief without its confirm button. A draft's next
+   * step is "Finish role", never "Looks right, start sourcing" (QA 18 Dec, finding 1).
+   */
+  readOnly?: boolean;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -152,6 +163,8 @@ export function GeneratedBlueprintPanel({
   confirming,
   hideStageList = false,
   hideClientNotes = false,
+  onlyWhenReady = false,
+  readOnly = false,
 }: GeneratedBlueprintPanelProps) {
   const router = useRouter();
   const retry = useServerFn(retryBlueprintAnalysis);
@@ -212,6 +225,8 @@ export function GeneratedBlueprintPanel({
 
   // If the search is closed, we don't show the builder widget.
   if (positionStatus === "closed") return null;
+  // Effects above keep running; only the "being built" view is skipped.
+  if (onlyWhenReady && !ready) return null;
 
   // A drafted blueprint the client has not confirmed yet is SHOWN, read-only,
   // with the confirm button under it (QA F-35: the panel used to hide itself
@@ -531,7 +546,7 @@ export function GeneratedBlueprintPanel({
           </footer>
 
           {/* The one confirmation, directly under what it confirms (QA F-35). */}
-          {awaitingReview && onConfirm && (
+          {awaitingReview && onConfirm && !readOnly && (
             <div
               className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
               data-testid="blueprint-confirm-row"

@@ -20,6 +20,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/client/mission/butt
 import { NEW_ROLE_RADAR_LINE, REVIEW_LINE } from "@/lib/client/intake-v2";
 import { carriedRoleTitle } from "@/lib/start/start-flow";
 import { JdQuickStartFields, useJdQuickStart } from "@/components/positions/jd-quick-start";
+import { JdReadingProgress } from "@/components/client/mission/jd-reading-progress";
 import { storeJdPrefill, type JdPrefill } from "@/lib/positions/jd-prefill";
 
 /**
@@ -191,11 +192,13 @@ function NewRolePage() {
               With a job description we fill the role for you: {ESSENTIALS.slice(0, 5).join(", ").toLowerCase()}. You check it, then deploy.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              {jd.reading ? <JdReadingProgress /> : null}
               <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={busy}>
                 Cancel
               </SecondaryButton>
               <PrimaryButton disabled={!valid || busy} onClick={() => void startRole()} data-qa-action="client-new-role-submit">
-                {submitLabel}
+                {/* The radar line beside it says what is being read. */}
+                {jd.reading ? "Reading…" : submitLabel}
               </PrimaryButton>
             </div>
           </section>

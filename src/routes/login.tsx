@@ -1,8 +1,11 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { makeRouteNotFoundComponent } from "@/components/workspace/route-states";
-import { FormShell } from "@/components/marketing/form-shell";
-import { useState, useEffect } from "react";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { RadarOrb } from "@/components/client/mission/radar-orb";
+import { brand } from "@/config/brand";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { createExplicitSubmitGate } from "@/lib/auth/explicit-submit";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -74,8 +77,8 @@ export const Route = createFileRoute("/login")({
  */
 export function LoginFallback() {
   return (
-    <FormShell exitTo="/" exitLabel="Exit" width="sm">
-      <Card className="w-full space-y-3 p-6">
+    <LoginFrame>
+      <section className="mc-card w-full space-y-3 p-5 sm:p-6">
         <h1 className="text-xl font-semibold">Sign in to TaaSFlow</h1>
         <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
           Loading the sign-in form…
@@ -89,8 +92,85 @@ export function LoginFallback() {
         >
           ← Back home
         </Link>
-      </Card>
-    </FormShell>
+      </section>
+    </LoginFrame>
+  );
+}
+
+/**
+ * The sign-in page wears the same look as /start (review 3, wave 2): the
+ * soft-blue background, the logo bar, the Radar ball beside one welcome line,
+ * and the form in a rounded card. Public, so it never reads a workspace's
+ * switch: MissionControlScope here is for the look only, as on /start. Layout
+ * only; every field, link and handler is unchanged.
+ */
+function LoginFrame({ children }: { children: ReactNode }) {
+  return (
+    <MissionControlScope>
+      <div className="flex min-h-dvh flex-col">
+        <a
+          href="#form-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+          style={{ background: "var(--mc-blue)" }}
+        >
+          Skip to form
+        </a>
+        <header className="w-full border-b" style={{ borderColor: "var(--mc-border)" }}>
+          <div className="mx-auto flex h-[60px] w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+            <Link
+              to="/"
+              aria-label="TaaSFlow — Home"
+              className="inline-flex min-h-11 shrink-0 items-center"
+            >
+              <img
+                src={brand.logos.primary}
+                alt="TaaSFlow"
+                width={116}
+                height={28}
+                className="h-7 w-auto max-w-none shrink-0"
+              />
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+              style={{ color: "var(--mc-link)" }}
+            >
+              Exit
+            </Link>
+          </div>
+        </header>
+        <main
+          id="form-main"
+          className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-5 sm:px-6 sm:py-10"
+        >
+          <div className="grid items-center gap-5 sm:gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <section className="mc-start-intro flex flex-col items-center text-center md:items-start md:text-left">
+              <span className="mc-start-orb">
+                <span className="inline-block sm:hidden">
+                  <RadarOrb size="M" />
+                </span>
+                <span className="hidden sm:inline-block">
+                  <RadarOrb size="L" />
+                </span>
+              </span>
+              <p className="mc-eyebrow mt-3 sm:mt-5">Deep Search Radar</p>
+              <p
+                className="mc-display mt-1.5 text-2xl font-semibold leading-tight sm:mt-2 sm:text-4xl"
+                style={{ color: "var(--mc-text)" }}
+              >
+                Welcome back.
+              </p>
+              <p className="mt-2 text-sm sm:mt-3 sm:text-base" style={{ color: "var(--mc-muted)" }}>
+                Deep Search Radar kept working while you were away.
+              </p>
+            </section>
+            <div className="mc-start-card mx-auto w-full max-w-md md:mx-0" data-mc-surface="login">
+              {children}
+            </div>
+          </div>
+        </main>
+      </div>
+    </MissionControlScope>
   );
 }
 
@@ -274,8 +354,12 @@ function LoginPage() {
     window.location.assign(landingPathForRole(primary));
   }
 
+  // Sign in only on a real click or Enter, never because the browser or a
+  // password manager filled (and submitted) the form (QA Review 3).
+  const submitGate = useRef(createExplicitSubmitGate()).current;
   const onSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!submitGate.consume()) return;
     const next = collectErrors({
       email: emailText(email),
       password: requiredText(password),
@@ -372,9 +456,9 @@ function LoginPage() {
   };
 
   return (
-    <FormShell exitTo="/" exitLabel="Exit" width="sm">
+    <LoginFrame>
       <div className="w-full space-y-4">
-        <Card className="p-6 space-y-4">
+        <section className="mc-card space-y-4 p-5 sm:p-6">
           <div>
             <h1 className="text-xl font-semibold">
               {mode === "signin"
@@ -460,7 +544,12 @@ function LoginPage() {
                 </span>
                 <span className="h-px flex-1 bg-border" />
               </div>
-              <form noValidate onSubmit={onSignIn} className="space-y-3">
+              <form
+                noValidate
+                onSubmit={onSignIn}
+                onKeyDown={(e) => submitGate.noteKey(e.key, e.nativeEvent.isTrusted)}
+                className="space-y-3"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -497,7 +586,12 @@ function LoginPage() {
                   </div>
                   <FieldError message={fieldErrors.password} />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={loading}
+                  onClick={(e) => submitGate.noteClick(e.nativeEvent.isTrusted)}
+                >
                   {loading ? "Signing in…" : "Sign in"}
                 </Button>
                 <div className="flex items-center justify-between">
@@ -595,7 +689,7 @@ function LoginPage() {
           >
             ← Back home
           </Link>
-        </Card>
+        </section>
 
         {qa.enabled && qa.personas.length > 0 && (
           <Card className="p-4 border-dashed">
@@ -628,6 +722,6 @@ function LoginPage() {
           </Card>
         )}
       </div>
-    </FormShell>
+    </LoginFrame>
   );
 }

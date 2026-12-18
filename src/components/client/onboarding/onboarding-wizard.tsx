@@ -57,6 +57,8 @@ import {
 import { ensureRoleAnalysis, retryBlueprintAnalysis } from "@/lib/blueprint.functions";
 import { setRoleIntensity } from "@/lib/control-room.functions";
 import { EmptyState, ErrorState, PermissionDenied, SkeletonRows } from "@/components/client/states";
+import { RadarLine } from "@/components/client/mission/radar-line";
+import { setupRadarText } from "@/components/client/mission/account-radar-text";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDate, formatDateTime } from "@/lib/format/datetime";
 
 /**
@@ -172,9 +174,21 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
     );
   }
 
+  const live =
+    deriveOnboardingState({
+      storedStatus: state.workspace?.onboarding_status ?? null,
+      stepsComplete: state.complete.length,
+      stepsTotal: ONBOARDING_STEPS.length,
+    }).status === "live";
+
   return (
+    <>
+    {/* Switch on only (renders nothing with the new look off). */}
+    <RadarLine state={live ? "done" : "idle"} testId="setup-radar-line">
+      {setupRadarText({ complete: state.complete, live })}
+    </RadarLine>
     <div id="ob-wizard" className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+      <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start" data-setup-checklist>
         {/* The admin client record reads "Setup complete" through
             deriveOnboardingState, which treats a stored "live" as finished.
             This panel counted ticked steps instead, so Northwind — active
@@ -184,12 +198,11 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
             progress bar implying their account is unfinished
             (audit 1 Sep, F38). The steps stay: they sharpen what we send. They
             stop reading as outstanding work. */}
-        {deriveOnboardingState({
-          storedStatus: state.workspace?.onboarding_status ?? null,
-          stepsComplete: state.complete.length,
-          stepsTotal: ONBOARDING_STEPS.length,
-        }).status === "live" ? (
-          <div className="rounded-lg border taas-bd-success taas-bg-success-soft p-3 text-sm">
+        {live ? (
+          <div
+            className="rounded-lg border taas-bd-success taas-bg-success-soft p-3 text-sm"
+            data-setup-live
+          >
             <p className="font-medium">Your workspace is live</p>
             <p className="mt-1 text-muted-foreground">
               Anything below that is not ticked is optional — it sharpens what we send you,
@@ -235,6 +248,7 @@ export function OnboardingWizard({ orgId }: { orgId?: string }) {
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }
 

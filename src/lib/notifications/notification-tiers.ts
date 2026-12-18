@@ -15,6 +15,7 @@
  * channel — including ones where we cannot be certain who is reading.
  */
 
+import { notificationPositionId } from "@/lib/notifications/notification-position";
 import type { Audience, EventType } from "@/lib/events";
 import { formatRelative } from "@/lib/format/datetime";
 
@@ -559,7 +560,10 @@ export function groupNotifications(
 
   for (const item of [...items].sort(compareByUrgency)) {
     const rule = ruleFor(item.event_type);
-    const subject = item.entity_id ?? "workspace";
+    // A notification that names its role only in its link still groups by
+    // that role, so repeats about one role read as one row and different
+    // roles stay apart.
+    const subject = item.entity_id ?? notificationPositionId(item) ?? "workspace";
     const key = `${rule.tier}:${rule.group}:${subject}`;
     const existing = buckets.get(key);
     if (existing) {

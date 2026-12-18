@@ -154,6 +154,9 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       // workspace's switch is on (paint only; routes and settings unchanged).
       "src/routes/_authenticated/me.tsx",
       "src/routes/intake.tsx",
+      // Wave 2 (review 3, 18 Dec): the public sign-in page wears the scope for
+      // its look only, like /start; it never reads a workspace's switch.
+      "src/routes/login.tsx",
       "src/routes/share.$token.tsx",
       // First-time flow (17 Dec): the public account step wears the scope
       // for its look only; it never reads a workspace's switch.

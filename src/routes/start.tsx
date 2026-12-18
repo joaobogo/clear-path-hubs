@@ -362,17 +362,26 @@ function StartPage() {
             </Link>
           </div>
         </header>
-        <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-          <div className="grid items-center gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        {/* Phone (under 640px): a 64px ball and tighter spacing, so "First name"
+            is on screen without scrolling on a 390×844 phone (review 3, wave 2). */}
+        <main className="mc-start mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-5 sm:px-6 sm:py-10">
+          <div className="grid items-center gap-5 sm:gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <section className="mc-start-intro flex flex-col items-center text-center md:items-start md:text-left">
+              {/* The wrapper keeps the view-transition name the homepage's
+                  "Run this role" ball hands over to; only one ball shows. */}
               <span className="mc-start-orb" style={{ viewTransitionName: "tf-radar" }}>
-                <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+                <span className="inline-block sm:hidden">
+                  <RadarOrb size="M" state={phase === "busy" || role ? "working" : "idle"} />
+                </span>
+                <span className="hidden sm:inline-block">
+                  <RadarOrb size="L" state={phase === "busy" || role ? "working" : "idle"} />
+                </span>
               </span>
-              <p className="mc-eyebrow mt-5">
+              <p className="mc-eyebrow mt-3 sm:mt-5">
                 {role ? "Deep Search Radar · activating" : "Deep Search Radar"}
               </p>
               <h1
-                className="mt-2 text-3xl font-semibold leading-tight sm:text-4xl"
+                className="mt-1.5 text-2xl font-semibold leading-tight sm:mt-2 sm:text-4xl"
                 style={{ color: "var(--mc-text)" }}
               >
                 {role ? (
@@ -384,7 +393,7 @@ function StartPage() {
                   <>Create your account. Your role is next.</>
                 )}
               </h1>
-              <p className="mt-3 text-base" style={{ color: "var(--mc-muted)" }}>
+              <p className="mt-2 text-sm sm:mt-3 sm:text-base" style={{ color: "var(--mc-muted)" }}>
                 {role ? (
                   <>
                     Create your account below, then paste the job description for{" "}
@@ -394,13 +403,13 @@ function StartPage() {
                   <>Next, paste the job description and we build the role. {START_REVIEW_LINE}</>
                 )}
               </p>
-              <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }}>
+              <p className="mt-1.5 text-sm sm:mt-2" style={{ color: "var(--mc-muted)" }}>
                 Nothing to pay today. We confirm the brief and the price with you before the search
                 starts.
               </p>
             </section>
 
-            <section className="mc-start-card mc-card p-5 sm:p-6" aria-labelledby="start-form-heading">
+            <section className="mc-start-card mc-card p-4 sm:p-6" aria-labelledby="start-form-heading">
               {phase === "workspace" ? (
                 <form onSubmit={submitWorkspace} className="space-y-4" noValidate>
                   <h2
@@ -425,7 +434,7 @@ function StartPage() {
                   </PrimaryButton>
                 </form>
               ) : (
-                <form onSubmit={submit} className="space-y-4" noValidate>
+                <form onSubmit={submit} className="space-y-3 sm:space-y-4" noValidate>
                   <h2
                     id="start-form-heading"
                     className="text-lg font-semibold"

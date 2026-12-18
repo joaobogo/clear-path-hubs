@@ -24,6 +24,7 @@ import { CompactList } from "@/components/client/candidates/compact-list";
 import { CandidatesBoardView } from "@/components/client/candidates/board-view";
 import { CompareSheet } from "@/components/client/candidate-comparison";
 import { QueryErrorCard } from "@/components/client/query-error";
+import { setRoleSelection } from "@/lib/client/role-selection";
 
 type View = "list" | "board";
 
@@ -85,6 +86,14 @@ export function RoleCandidates({
     );
     setAutoSeed(null);
   }, [experienceV2, autoSeed]);
+
+  // Switch on (QA 18 Dec, finding 5): the ticks are the client's own choice
+  // (nothing is pre-ticked), so "Share shortlist" shares exactly those. Off,
+  // the top three are ticked for Compare only and the share is unchanged.
+  useEffect(() => {
+    setRoleSelection(positionId, experienceV2 ? compareIds : []);
+  }, [positionId, experienceV2, compareIds]);
+  useEffect(() => () => setRoleSelection(positionId, []), [positionId]);
 
   const toggle = (id: string) =>
     setCompareIds((prev) =>

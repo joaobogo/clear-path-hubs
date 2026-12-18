@@ -207,6 +207,15 @@
   overflow-wrap: break-word;
 }
 
+/* The page scrollbar's space is always kept while a workspace is open, so a
+ * short page (Account > Workspace) and a long one (Account > Setup) put the
+ * centred content, and the tab row above it, at the same x. Without it the
+ * row jumped sideways by half a scrollbar width between tabs on wide
+ * screens (review 3, wave 2). Overlay scrollbars are unaffected. */
+html:has([data-workspace-role]) {
+  scrollbar-gutter: stable;
+}
+
 /* ─── Motion: explains state, never decorates ──────────────── */
 
 .ws-enter {

@@ -971,3 +971,132 @@
   /* Section chips wrap instead of hiding "Pay and availability" off-screen. */
   .tf-mc [data-candidate-sections] > [role="tablist"] { flex-wrap: wrap; overflow-x: visible; }
 }
+
+/* ── Wave 2 · the last old-style account screens (review 3, 18 Dec 2026) ──
+   Account > Setup, Plan & billing and Notifications, plus the shared Radar
+   line. Every rule starts at .tf-mc, which only the switch adds: with it off
+   the data-mc-surface attributes on these pages style nothing. */
+.tf-mc .mc-radar-line { border-radius: 999px; padding-block: 8px; }
+.tf-mc .mc-radar-line > p { font-family: var(--mc-font-body); }
+@media (max-width: 640px) {
+  .tf-mc .mc-radar-line { border-radius: var(--mc-radius-card); }
+}
+
+/* Setup: the step list is a Radar checklist in one rounded card. */
+.tf-mc [data-mc-surface="setup"] > header h1 { font-family: var(--mc-font-display); color: var(--mc-text); }
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] {
+  background: var(--mc-panel);
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+  padding: 14px;
+}
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button { border-radius: 14px; color: var(--mc-text-2); }
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button:hover { background: var(--mc-bg-deep); color: var(--mc-text); }
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button[aria-current="step"] {
+  background: var(--mc-nav-active);
+  color: var(--mc-text);
+}
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button > span:first-child { border-color: var(--mc-border-2); }
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button > span:first-child.bg-primary {
+  background: var(--mc-blue);
+  border-color: var(--mc-blue);
+  color: #FFFFFF;
+}
+.tf-mc [data-mc-surface="setup"] [data-setup-checklist] ol button[aria-current="step"] > span:first-child:not(.bg-primary) {
+  border-color: var(--mc-blue);
+  color: var(--mc-blue);
+}
+.tf-mc [data-mc-surface="setup"] [role="progressbar"] { background: var(--mc-track); height: 6px; border-radius: 999px; }
+.tf-mc [data-mc-surface="setup"] [role="progressbar"] > div {
+  background: linear-gradient(90deg, var(--mc-glow-a), var(--mc-glow-b));
+}
+/* "Your workspace is live": the same soft card, not a green box. */
+.tf-mc [data-mc-surface="setup"] [data-setup-live] {
+  background:
+    radial-gradient(320px 160px at 50% -30%, rgba(47, 123, 255, 0.08), transparent 70%),
+    var(--mc-bg);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  color: var(--mc-text);
+}
+.tf-mc [data-mc-surface="setup"] [data-setup-live] > p:first-child { font-family: var(--mc-font-display); }
+.tf-mc [data-mc-surface="setup"] [data-setup-live] > p + p { color: var(--mc-muted); }
+/* The step panel and its inner boxes. */
+.tf-mc [data-mc-surface="setup"] #ob-wizard [data-slot="card"] { border-radius: var(--mc-radius-hero); }
+.tf-mc [data-mc-surface="setup"] #ob-wizard :is(.rounded-lg.border, .rounded-lg.bg-muted\/40) {
+  border-radius: 14px;
+  border-color: var(--mc-border);
+}
+.tf-mc [data-mc-surface="setup"] #ob-wizard .rounded-lg.bg-muted\/40 { background: var(--mc-bg); }
+
+/* Plan & billing: the plan's figures and the service commitments as cards. */
+.tf-mc [data-mc-surface="plan"] h1 { font-family: var(--mc-font-display); color: var(--mc-text); }
+.tf-mc [data-mc-surface="plan"] #plan-panel > .grid > div {
+  background: var(--mc-bg);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.tf-mc [data-mc-surface="plan"] #plan-panel :is(li.rounded-lg.border, .rounded-lg.border) {
+  border-radius: 16px;
+  border-color: var(--mc-border);
+}
+.tf-mc [data-mc-surface="plan"] section[aria-label="Service commitments"] {
+  background: var(--mc-panel);
+  border-color: var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc [data-mc-surface="plan"] .taas-stack-table,
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody,
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr > :is(th, td) {
+  display: block;
+  width: 100%;
+}
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > thead { display: none; }
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--mc-bg);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 0;
+}
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr > :is(th, td) {
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr > th { font-family: var(--mc-font-display); color: var(--mc-text); }
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr > td[data-label] { display: block; }
+.tf-mc [data-mc-surface="plan"] .taas-stack-table > tbody > tr > td[data-label]::before {
+  content: attr(data-label);
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mc-muted);
+}
+
+/* Notification settings: each setting is its own small card. */
+.tf-mc [data-mc-surface="notifications"] section > div > ul.divide-y {
+  display: grid;
+  gap: 10px;
+}
+.tf-mc [data-mc-surface="notifications"] section > div > ul.divide-y > li {
+  background: var(--mc-bg);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.tf-mc [data-mc-surface="notifications"] section > header { border-color: var(--mc-border); }
+.tf-mc [data-mc-surface="notifications"] section > header h2 { font-family: var(--mc-font-display); }

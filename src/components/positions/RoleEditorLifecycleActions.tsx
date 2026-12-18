@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,17 +39,23 @@ export function RoleEditorLifecycleActions({
   positionId,
   title,
   status,
+  submittedAt,
   approvedAt,
   disabled,
+  onLeaving,
 }: {
   orgId: string;
   positionId: string;
   title: string;
   status: string;
+  /** When the role was sent for review: a submitted role can only be archived. */
+  submittedAt?: string | null;
   /** When the role was first approved (went live): decides Delete on an archived role. */
   approvedAt?: string | null;
   /** True while the editor is saving or submitting. */
   disabled?: boolean;
+  /** Called just before an archive or delete leaves the editor on purpose. */
+  onLeaving?: () => void;
 }) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
@@ -72,7 +78,8 @@ export function RoleEditorLifecycleActions({
   // Delete on a role that is no longer a draft: explains why it can only be
   // archived instead of offering a delete the server would refuse.
   const [explainOpen, setExplainOpen] = useState(false);
-  const deleteVerdict = roleDeleteEligibility({ status, approvedAt });
+  const deleteVerdict = roleDeleteEligibility({ status, submittedAt, approvedAt });
+  const canDelete = deleteVerdict.kind === "delete";
   const isArchived = isRoleArchived(status);
 
   // Undo from the toast: the editor has been left by then, so nothing reloads.
@@ -99,6 +106,7 @@ export function RoleEditorLifecycleActions({
             }
           : undefined,
       });
+      onLeaving?.();
       void navigate({ to: "/client/positions", search: { status: "closed" } as never });
     },
     onError: (e: unknown) => {
@@ -109,11 +117,16 @@ export function RoleEditorLifecycleActions({
   });
 
   const remove = useMutation({
-    mutationFn: () => deleteFn({ data: { orgId, positionId } }),
+    mutationFn: () => {
+      // Never ask the server to delete a role the rules say can't be deleted.
+      if (!canDelete) throw new Error(deleteVerdict.explanation);
+      return deleteFn({ data: { orgId, positionId } });
+    },
     onSuccess: () => {
       setConfirmOpen(false);
       void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
       toast.success(`“${title || "Untitled role"}” deleted.`);
+      onLeaving?.();
       void navigate({ to: "/client/positions", search: { status: "draft" } as never });
     },
     onError: (e: unknown) => {
@@ -143,11 +156,13 @@ export function RoleEditorLifecycleActions({
           positionId={positionId}
           title={title}
           status={status}
+          submittedAt={submittedAt ?? null}
           approvedAt={approvedAt ?? null}
           size="default"
-          onDeleted={() =>
-            void navigate({ to: "/client/positions", search: { status: "closed" } as never })
-          }
+          onDeleted={() => {
+            onLeaving?.();
+            void navigate({ to: "/client/positions", search: { status: "closed" } as never });
+          }}
         />
       </>
     );
@@ -164,10 +179,11 @@ export function RoleEditorLifecycleActions({
       </Button>
       <Button
         variant="ghost"
-        className="text-destructive hover:text-destructive"
-        onClick={() =>
-          deleteVerdict.kind === "delete" ? setConfirmOpen(true) : setExplainOpen(true)
-        }
+        // Red only when Delete really deletes; on a role sent for review it
+        // just explains, so it must not look destructive.
+        className={canDelete ? "text-destructive hover:text-destructive" : "text-muted-foreground"}
+        data-qa-action={canDelete ? "role-delete" : "role-delete-explain"}
+        onClick={() => (canDelete ? setConfirmOpen(true) : setExplainOpen(true))}
         disabled={!hydrated || busy}
       >
         Delete
@@ -191,6 +207,7 @@ export function RoleEditorLifecycleActions({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>Keep the draft</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
               onClick={(e) => {
                 e.preventDefault();
                 remove.mutate();

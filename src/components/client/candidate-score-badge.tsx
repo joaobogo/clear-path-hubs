@@ -63,7 +63,18 @@ type Props = {
   hideEvidenceChip?: boolean;
   hideScore?: boolean;
   hideBand?: boolean;
+  /**
+   * Narrow surfaces (the stage board): the pill stays on one line and the
+   * longest band word is shortened (QA 18 Dec, finding 4). The full wording
+   * stays in the title and the accessible name.
+   */
+  compact?: boolean;
 };
+
+/** Band words for a narrow pill. Only the long one changes. Pure, for tests. */
+export function compactBandHeadline(headline: string): string {
+  return headline === "Not recommended" ? "Low fit" : headline;
+}
 
 // One badge style (fix brief B2): colour marks only the Exceptional/Top
 // bands; every other band is neutral and told apart by its word and dot shape.
@@ -97,6 +108,7 @@ export function CandidateScoreBadge({
   hideEvidenceChip = false,
   hideScore = false,
   hideBand = false,
+  compact = false,
 }: Props) {
   const hasBand = fitLabel != null || score != null;
   if (!hasBand) return null;
@@ -120,7 +132,7 @@ export function CandidateScoreBadge({
         const tone = fit ? ACCENT_CLASSES[fit.accent] : NEUTRAL;
         return (
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium ${tone} ${rechecking ? "opacity-70" : ""}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium${compact ? " whitespace-nowrap" : ""} ${tone} ${rechecking ? "opacity-70" : ""}`}
             title={
               fit
                 ? rechecking
@@ -146,7 +158,7 @@ export function CandidateScoreBadge({
                 ·
               </span>
             )}
-            {showBand && fit!.headline}
+            {showBand && (compact ? compactBandHeadline(fit!.headline) : fit!.headline)}
             {showBand && support && <span className="ml-0.5 opacity-70">· {support}</span>}
           </span>
         );

@@ -22,6 +22,33 @@ export function isLiveRole(status: string | null | undefined): boolean {
 
 export const DRAFT_ROLE_LINE = "Draft — nothing is running yet. Finish the role and deploy when ready.";
 
+/** An archived role: nothing runs until the client restores it (QA 18 Dec, finding 2). */
+export function isArchivedRole(status: string | null | undefined): boolean {
+  return String(status ?? "").trim().toLowerCase() === "archived";
+}
+
+export const ARCHIVED_ROLE_LINE = "Archived — nothing is running. Restore it to pick up where you left off.";
+
+/**
+ * A role the client sent and TaaSFlow has not yet reviewed (QA 18 Dec,
+ * finding 3). Approved and needs-clarification roles say their own thing.
+ */
+export function isUnderReviewRole(status: string | null | undefined): boolean {
+  const s = String(status ?? "").trim().toLowerCase();
+  return s === "submitted" || s === "under_review";
+}
+
+/**
+ * The one line under the radar while a role is under review: what happens
+ * next. Once the blueprint is ready the email promise is already kept, so it
+ * is not repeated.
+ */
+export function reviewNextLine(blueprintReady: boolean): string {
+  return blueprintReady
+    ? "We review your role within 1 business day, then sourcing starts."
+    : "We review your role within 1 business day. You'll get an email when the blueprint is ready.";
+}
+
 export type LiveRadarInput = {
   /** The page's own "Waiting on you" number. */
   waitingOnYou: number | null | undefined;

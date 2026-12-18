@@ -27,7 +27,17 @@ export type MissionLaunchModel = {
   delayed: boolean;
   orb: OrbState;
   seeCandidates: boolean;
+  /**
+   * False when only one funnel stage carries a figure (QA 18 Dec, finding 9:
+   * a lone "Qualified" tile reads as a broken funnel). The tiles then hide.
+   */
+  showFunnel: boolean;
 };
+
+/** A funnel needs at least two stages with a figure; none at all still says "No verified data yet". */
+export function funnelWorthShowing(metrics: ReadonlyArray<{ value: number | null }>): boolean {
+  return metrics.filter((x) => x.value !== null && x.value !== undefined).length !== 1;
+}
 
 export function missionLaunchModel(
   launch: RoleLaunchState,
@@ -70,5 +80,6 @@ export function missionLaunchModel(
     delayed: !!launch.delayed,
     orb: closed ? "idle" : paused || launch.delayed ? "attention" : "working",
     seeCandidates: opts.hasCandidates,
+    showFunnel: funnelWorthShowing(shownMetrics),
   };
 }

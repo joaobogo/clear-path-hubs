@@ -439,7 +439,29 @@ export const listMyNotifications = createServerFn({ method: "GET" })
       .limit(50);
     if (error) throw error;
 
-    const rows = data ?? [];
+    // A notification about a role that has since been deleted leads nowhere:
+    // drop it here, by checking the roles it names still exist (QA: "Role
+    // blueprint ready" rows stayed for roles deleted from the workspace).
+    // Only ids already on the caller's own notifications are looked up.
+    const {
+      referencedPositionIds,
+      withoutDeletedRoles,
+    } = await import("./notifications/notification-position");
+    let rows = (data ?? []) as any[];
+    const namedRoles = referencedPositionIds(rows);
+    if (namedRoles.length > 0) {
+      const { data: liveRoles, error: rolesError } = await supabaseAdmin
+        .from("positions")
+        .select("id")
+        .in("id", namedRoles);
+      // On a failed read nothing is hidden: better a stale row than a lost one.
+      if (!rolesError) {
+        rows = withoutDeletedRoles(
+          rows,
+          new Set(((liveRoles ?? []) as { id: string }[]).map((p) => p.id)),
+        );
+      }
+    }
 
     // Actor enrichment. Read through the caller's own client so RLS decides
     // what they may see; when an event row is not readable we simply fall back

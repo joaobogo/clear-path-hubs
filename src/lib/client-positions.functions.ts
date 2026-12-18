@@ -887,7 +887,7 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
       assertEditor(context.supabase, context.userId, data.orgId),
       context.supabase
         .from("positions")
-        .select("id, title, status, approved_at")
+        .select("id, title, status, submitted_at, approved_at")
         .eq("id", data.positionId)
         .eq("organization_id", data.orgId)
         .maybeSingle(),
@@ -899,8 +899,12 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
     ]);
     const before = beforeRes.data as AnyRow | null;
     if (!before) throw new Error("We couldn't find that role in your workspace.");
+    // submitted_at is re-read here, whatever the page that asked believed:
+    // a role that was ever sent for review is never deleted by the workspace
+    // (QA: an archived role that had been under review was deleted).
     const verdict = roleDeleteEligibility({
       status: before.status as string,
+      submittedAt: (before.submitted_at as string | null) ?? null,
       approvedAt: (before.approved_at as string | null) ?? null,
       candidateCount: ((matchRes.data as AnyRow[] | null) ?? []).length,
     });

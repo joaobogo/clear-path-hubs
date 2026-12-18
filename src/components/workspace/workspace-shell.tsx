@@ -144,9 +144,11 @@ export function sectionTabsAsCrumbSources(
  * Client top bar: a panel that shares its section's landing URL (the Account
  * page's tabs, addressed by ?tab=) is named under its section, so the top bar
  * reads "Account / Workspace" beside a menu entry named "Account" instead of
- * a lone "Workspace" (review 3, 18 Dec 2026). A tab with its own URL (Talent
- * pool, Setup) and every admin screen keep their single crumb; the last crumb
- * is always the tab's own label.
+ * a lone "Workspace" (review 3, 18 Dec 2026). Setup has its own URL but sits
+ * in the Account tab row and has no menu entry of its own, so it reads
+ * "Account / Setup" too (wave 2). Other tabs with their own URL (Talent pool)
+ * and every admin screen keep their single crumb; the last crumb is always
+ * the tab's own label.
  */
 export function withSectionGroupCrumb(
   role: WorkspaceRole,
@@ -159,7 +161,9 @@ export function withSectionGroupCrumb(
     const tab = activeTab(pathname, group.tabs, search);
     if (!tab) continue;
     const landing = group.tabs[0];
-    if (!landing || tab.to !== landing.to || tab.label === group.label) return crumbs;
+    if (!landing || tab.label === group.label) return crumbs;
+    // Account is the one group whose own-URL tab (Setup) is named under it.
+    if (tab.to !== landing.to && group.id !== "account") return crumbs;
     if (crumbs[0]?.label !== tab.label) return crumbs;
     return [{ label: group.label, to: landing.to }, crumbs[0]];
   }
@@ -305,9 +309,9 @@ function NavList({
                         ? "font-semibold text-[color:var(--brand-navy)]"
                         : active
                           ? "text-[color:var(--taas-shell-nav-active-fg)] bg-[color:var(--taas-shell-nav-active-bg)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--taas-brand-primary)_18%,transparent)]"
-                          : item.subdued
-                            ? "text-muted-foreground/75 hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground"
-                            : "text-muted-foreground hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground",
+                          : // Subdued items (My profile, Privacy) are smaller, not
+                            // fainter: at 75% they read as disabled (review 3, wave 2).
+                            "text-muted-foreground hover:bg-[color:var(--taas-shell-nav-hover-bg)] hover:text-foreground",
                       collapsed && "justify-center px-2",
                     )}
                   >

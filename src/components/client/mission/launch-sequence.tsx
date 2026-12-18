@@ -145,7 +145,7 @@ export function LaunchSequence(props: {
           <ol className="mt-3 space-y-2" aria-live="polite" aria-relevant="additions">
             {visible.map((l) => (
               <li key={l.key} className="mc-rise grid grid-cols-[3.25rem_0.75rem_1fr] items-baseline gap-1 text-[13px]">
-                {/* One kind of time per log (elapsed, or dates for a long
+                {/* One kind of time per log (clock time, or dates for a long
                     launch); a line with no recorded time leaves it blank. */}
                 <span className="mc-num text-xs" style={{ color: "var(--mc-faint)" }}>
                   {l.stamp ?? ""}
@@ -234,7 +234,7 @@ export function LaunchSequence(props: {
             <li key={s.label} className="min-w-0" data-state={s.state}>
               <span className="mc-launch-bar" data-state={s.state} aria-hidden="true" />
               <span
-                className="mt-1 block truncate text-[11px]"
+                className="mt-1 block text-[11px] leading-tight [overflow-wrap:normal]"
                 style={{ color: s.state === "pending" ? "var(--mc-faint)" : "var(--mc-text-2)" }}
               >
                 {s.label}

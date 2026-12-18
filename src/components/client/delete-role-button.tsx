@@ -1,13 +1,13 @@
-// "Delete permanently" for an archived role that never went live: the archived
-// cards on the Roles list, the role page and the role editor. An archived role
-// that went live or holds candidates gets the same button, but it opens an
-// explanation (only TaaSFlow can remove it) and never calls the server.
+// "Delete permanently" for an archived role that was never sent for review:
+// the archived cards on the Roles list, the role page and the role editor. An
+// archived role that was submitted, went live or holds candidates gets a plain
+// "Delete" that only opens an explanation and never calls the server.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +29,7 @@ export function DeleteRoleButton({
   positionId,
   title,
   status,
+  submittedAt,
   approvedAt,
   candidateCount,
   size = "sm",
@@ -39,6 +40,8 @@ export function DeleteRoleButton({
   positionId: string;
   title?: string | null;
   status: string;
+  /** When the role was sent for review; a submitted role is never deleted here. */
+  submittedAt?: string | null;
   approvedAt?: string | null;
   /** Candidates on the role, when known; the server checks again. */
   candidateCount?: number | null;
@@ -51,11 +54,17 @@ export function DeleteRoleButton({
   const deleteFn = useServerFn(deleteWorkspacePosition);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
-  const verdict = roleDeleteEligibility({ status, approvedAt, candidateCount });
+  const verdict = roleDeleteEligibility({ status, submittedAt, approvedAt, candidateCount });
+  const canDelete = verdict.kind === "delete";
   const name = title || "Untitled role";
 
   const remove = useMutation({
-    mutationFn: () => deleteFn({ data: { orgId, positionId } }),
+    mutationFn: () => {
+      // Belt and braces: the server refuses too, but a role that is not
+      // eligible never even asks it.
+      if (!canDelete) throw new Error(verdict.explanation);
+      return deleteFn({ data: { orgId, positionId } });
+    },
     onSuccess: () => {
       setConfirmOpen(false);
       void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
@@ -76,22 +85,21 @@ export function DeleteRoleButton({
         type="button"
         size={size}
         variant="ghost"
-        className={`text-destructive hover:text-destructive${className ? ` ${className}` : ""}`}
+        // Only a delete that will really happen looks destructive; the
+        // explanation variant is a quiet button (QA: a red Delete on a role
+        // under review).
+        className={`${canDelete ? "text-destructive hover:text-destructive" : "text-muted-foreground"}${className ? ` ${className}` : ""}`}
         disabled={!hydrated || remove.isPending}
-        aria-label={title ? `Delete ${title} permanently` : undefined}
-        data-qa-action="role-delete"
+        aria-label={title ? (canDelete ? `Delete ${title} permanently` : `Delete ${title}`) : undefined}
+        data-qa-action={canDelete ? "role-delete" : "role-delete-explain"}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (verdict.kind === "delete") setConfirmOpen(true);
+          if (canDelete) setConfirmOpen(true);
           else setExplainOpen(true);
         }}
       >
-        {remove.isPending
-          ? "Deleting…"
-          : verdict.kind === "delete"
-            ? "Delete permanently"
-            : "Delete"}
+        {remove.isPending ? "Deleting…" : canDelete ? "Delete permanently" : "Delete"}
       </Button>
       <AlertDialog
         open={confirmOpen}
@@ -110,6 +118,7 @@ export function DeleteRoleButton({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>Keep it archived</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
               onClick={(e) => {
                 e.preventDefault();
                 remove.mutate();

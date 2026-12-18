@@ -34,7 +34,11 @@ export const Route = createFileRoute("/_authenticated/client/onboarding")({
 
 function OnboardingPage() {
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
+    // Same container as the Account page (max-w-6xl, same padding), so moving
+    // between the Account tabs and Setup does not shift the page sideways
+    // (review 3, wave 2). data-mc-surface: the Radar checklist look with the
+    // new look on (mission-control.css); inert with it off.
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="setup">
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">Set up your hiring system</h1>
         <p className="max-w-2xl text-muted-foreground">

@@ -22,9 +22,14 @@ describe("role page: Phase 3 additions only behind the switch", () => {
     expect(src).toMatch(/const radarOwnsPreparation = experienceV2 && isPreparingOnRolePage\(position\);/);
     const uses = [...src.matchAll(/<GeneratedBlueprintPanel\b/g)].map((m) => m.index!);
     expect(uses.length).toBe(2);
-    // Under the radar: inside the switch-on branch, with the step list hidden.
-    const radarBranch = src.slice(src.indexOf("{experienceV2 && radarOwnsPreparation ? ("), uses[0] + 400);
-    expect(radarBranch).toContain("<RadarScan");
+    // Under the radar: the radar leads (it also shows for a role under
+    // review, QA 18 Dec finding 3), then the switch-on branch holds the
+    // panel with the step list hidden.
+    const branchAt = src.indexOf("{experienceV2 && radarOwnsPreparation ? (");
+    expect(branchAt).toBeGreaterThan(0);
+    expect(src.indexOf("<RadarScan")).toBeLessThan(branchAt);
+    expect(src).toMatch(/const radarScanShown = experienceV2 && !draftV2 && \(radarOwnsPreparation \|\| reviewV2\);/);
+    const radarBranch = src.slice(branchAt, uses[0] + 400);
     expect(radarBranch).toContain("hideStageList");
     // Today's place: skipped only when the radar branch shows it.
     const before = src.slice(uses[1] - 200, uses[1]);

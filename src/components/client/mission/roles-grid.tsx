@@ -48,7 +48,13 @@ export function MissionRolesGrid({
             )}
             extraAction={
               restoreOrgId && isRoleArchived(r.status) ? (
-                <div className="flex w-full items-center gap-2">
+                // Sits above the card's stretched link (role-card: relative
+                // z-10), and a click anywhere in this bar stays here.
+                <div
+                  className="relative z-20 flex w-full items-center gap-2"
+                  data-role-card-actions="true"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <RestoreRoleButton
                     orgId={restoreOrgId}
                     positionId={r.id}
@@ -60,6 +66,7 @@ export function MissionRolesGrid({
                     positionId={r.id}
                     title={r.title}
                     status={r.status}
+                    submittedAt={r.submitted_at ?? null}
                     approvedAt={r.approved_at ?? null}
                     candidateCount={r.kpis.delivered}
                   />

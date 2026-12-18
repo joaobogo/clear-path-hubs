@@ -31,6 +31,8 @@ export function RadarScan(props: {
   model: RadarScanModel;
   /** Shown only once ready (e.g. "See your search channels"). */
   readyAction?: { label: string; to: string; params?: Record<string, string>; hash?: string };
+  /** One line of what happens next, under the title (a role under review). */
+  note?: string | null;
 }) {
   const m = props.model;
   return (
@@ -39,6 +41,11 @@ export function RadarScan(props: {
       <h2 id="radar-scan-title" className="mt-2 text-2xl font-semibold leading-tight sm:text-3xl" aria-live="polite">
         {m.title}
       </h2>
+      {props.note ? (
+        <p className="mt-2 text-sm font-medium" style={{ color: "var(--mc-text-2)" }} data-testid="radar-scan-note">
+          {props.note}
+        </p>
+      ) : null}
 
       {/* Two columns only when the card itself is wide enough (a container
           query, not the viewport): beside a sidebar at 1150px the tiles used

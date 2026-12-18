@@ -168,6 +168,7 @@ export function PositionHeader({
   supportReadOnly,
   clientStatus,
   candidateCount,
+  hideRestore = false,
 }: {
   position: AnyRow;
   orgId: string | undefined;
@@ -176,6 +177,8 @@ export function PositionHeader({
   clientStatus: ClientRoleStatus | null | undefined;
   /** Candidates delivered on this role, when known (decides Delete). */
   candidateCount?: number | null;
+  /** The page already shows Restore (the archived Radar card). */
+  hideRestore?: boolean;
 }) {
   const navigate = useNavigate();
   const archived = isRoleArchived(position.status);
@@ -221,12 +224,15 @@ export function PositionHeader({
         {/* Archived: the way back, which used to be only a short-lived toast. */}
         {orgId && canEdit && !supportReadOnly && archived && (
           <>
-            <RestoreRoleButton orgId={orgId} positionId={position.id} title={position.title} />
+            {hideRestore ? null : (
+              <RestoreRoleButton orgId={orgId} positionId={position.id} title={position.title} />
+            )}
             <DeleteRoleButton
               orgId={orgId}
               positionId={position.id}
               title={position.title}
               status={String(position.status ?? "")}
+              submittedAt={(position.submitted_at as string | null | undefined) ?? null}
               approvedAt={(position.approved_at as string | null | undefined) ?? null}
               candidateCount={candidateCount ?? null}
               onDeleted={() =>

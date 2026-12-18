@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import type { IncompleteRole } from "@/lib/position-readiness.functions";
 import { roleDetailsReassurance } from "@/lib/client/role-details-copy";
+import { computeClientRoleStatus } from "@/lib/client-role-status";
 
 /**
  * Optional polish, not a blocker. Intake stays light on purpose: anything still
@@ -44,7 +45,14 @@ export function RoleDetailsNeededBanner({
           <li key={role.positionId} className="rounded-lg border border-border bg-card p-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{role.title}</p>
+                <p className="text-sm font-medium">
+                  {role.title}
+                  {/* Each role says what it is, so a role under review is
+                      never read as a draft (QA Review 3). */}
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    {computeClientRoleStatus({ status: role.status }).label}
+                  </span>
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Optional to add:{" "}
                   {role.gaps.slice(0, 4).map((g) => g.label).join(", ")}

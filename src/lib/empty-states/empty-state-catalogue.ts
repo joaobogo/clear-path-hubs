@@ -163,12 +163,13 @@ export function resolveNoRolesState(signals: {
       id: "roles.closed",
       icon: "roles",
       tone: "expected",
-      // The tab is "Archived": say so, and name archiving as a way in.
-      title: "No archived roles yet",
-      why: "No role has been filled, closed or archived so far.",
+      // The tab is "Archived". It said "No role has been … archived so far"
+      // right after an archive (QA Review 3); it now states what is true
+      // whenever the tab is empty.
+      title: "Nothing archived",
+      why: "Archived roles can be restored here.",
       expected: EXPECTED_QUIET,
-      populates:
-        "Roles move here once they are filled, closed or archived. You can restore an archived role from here.",
+      populates: "Roles move here once they are filled, closed or archived.",
       activity: NOTHING_RUNNING,
       action: { label: "See active roles", to: "/client/positions" },
     };

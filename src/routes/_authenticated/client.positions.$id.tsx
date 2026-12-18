@@ -42,9 +42,19 @@ import { isPreparingOnRolePage, radarScanModel } from "@/lib/client/radar-scan";
 import { missionLaunchModel } from "@/lib/client/mission-launch";
 import { blueprintSummary } from "@/lib/blueprint-summary";
 import { ConfirmBlueprintCard, awaitingBlueprintConfirm } from "@/components/client/mission/confirm-blueprint-card";
-import { DraftRoleCard, LiveRoleRadarHeader } from "@/components/client/mission/role-radar-header";
+import { ArchivedRoleCard, DraftRoleCard, LiveRoleRadarHeader } from "@/components/client/mission/role-radar-header";
 import { ButtonLink } from "@/components/client/mission/buttons";
-import { isDraftRole, isLiveRole, launchSetupComplete, liveRoleRadarHeader } from "@/lib/client/role-radar-header";
+import { SetupStepsDisclosure } from "@/components/client/mission/launch-panel";
+import { RadarLoading, RoleNotFoundCard } from "@/components/client/mission/radar-loading";
+import {
+  isArchivedRole,
+  isDraftRole,
+  isLiveRole,
+  isUnderReviewRole,
+  launchSetupComplete,
+  liveRoleRadarHeader,
+  reviewNextLine,
+} from "@/lib/client/role-radar-header";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
@@ -65,13 +75,8 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   },
   // Fast navigations never flash a skeleton; slow ones get the real layout.
   pendingMs: 150,
-  pendingComponent: () => (
-    // Bounded — see route-pending.tsx (audit 1 Sep, F11).
-    <SkeletonTimeout>
-      <PositionDetailPending />
-    </SkeletonTimeout>
-  ),
-  notFoundComponent: () => <div className="p-8">Role not found.</div>,
+  pendingComponent: () => <RolePagePending />,
+  notFoundComponent: () => <RoleNotFound />,
   errorComponent: makeRouteErrorComponent(
     "client",
     "src/routes/_authenticated/client.positions.$id.tsx",
@@ -82,8 +87,35 @@ export const Route = createFileRoute("/_authenticated/client/positions/$id")({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRow = any;
 
+/**
+ * Bounded — see route-pending.tsx (audit 1 Sep, F11). Switch on (QA 18 Dec,
+ * finding 7): a small radar pulse and one line, not a spinner over a skeleton.
+ */
+function RolePagePending() {
+  const experienceV2 = useClientExperienceV2();
+  if (experienceV2) {
+    return (
+      <SkeletonTimeout bare>
+        <RadarLoading line="Opening the role…" />
+      </SkeletonTimeout>
+    );
+  }
+  return (
+    <SkeletonTimeout>
+      <PositionDetailPending />
+    </SkeletonTimeout>
+  );
+}
+
+function RoleNotFound() {
+  const experienceV2 = useClientExperienceV2();
+  if (experienceV2) return <RoleNotFoundCard />;
+  return <div className="p-8">Role not found.</div>;
+}
+
 function PositionDetailPage() {
   const orgSearch = useClientOrgSearch();
+  const experienceV2 = useClientExperienceV2();
   const ctxFn = useServerFn(getClientContext);
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -105,7 +137,7 @@ function PositionDetailPage() {
   const orgId = ctx?.active?.organization_id;
   // No resolved workspace means no role to show; the layout already redirects
   // callers with no membership, so this is only the brief pre-resolve window.
-  if (!orgId) return <PositionDetailPending />;
+  if (!orgId) return experienceV2 ? <RadarLoading line="Opening the role…" /> : <PositionDetailPending />;
   return <PositionDetailView orgId={orgId} ctx={ctx} />;
 }
 
@@ -194,7 +226,17 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   // Same predicate as Overview and the Roles list: delivered, not yet decided.
   // Switch on: a drafted blueprint waiting for the client's sign-off is the
   // one thing that needs them, and it counts as waiting on them.
-  const blueprintNeedsYou = experienceV2 && canEdit && awaitingBlueprintConfirm(position as AnyRow);
+  // Switch on (QA review 3, H3 / QA 18 Dec, findings 1–3): what kind of page
+  // this is. A draft, an archived role and a role under review each say one
+  // thing; a live role leads with the radar's one-line briefing.
+  const draftV2 = experienceV2 && isDraftRole(position.status as string | null);
+  const archivedV2 = experienceV2 && isArchivedRole(position.status as string | null);
+  const reviewV2 = experienceV2 && isUnderReviewRole(position.status as string | null);
+  const liveV2 = experienceV2 && isLiveRole(position.status as string | null);
+  // A draft's next step is "Finish role" and an archived role's is "Restore":
+  // neither is asked to confirm a blueprint (finding 1).
+  const blueprintNeedsYou =
+    experienceV2 && !draftV2 && !archivedV2 && canEdit && awaitingBlueprintConfirm(position as AnyRow);
   const waitingOnYou =
     Number(
       (data.kpis as { waiting_on_you?: number } | undefined)?.waiting_on_you ??
@@ -204,10 +246,16 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   const needsClarification = position.status === "needs_clarification";
   // Switch on and the role still being prepared: the radar owns that space.
   const radarOwnsPreparation = experienceV2 && isPreparingOnRolePage(position);
-  // Switch on (QA review 3, H3): a draft says one thing, that nothing runs
-  // until it is sent. A live role leads with the radar's one-line briefing.
-  const draftV2 = experienceV2 && isDraftRole(position.status as string | null);
-  const liveV2 = experienceV2 && isLiveRole(position.status as string | null);
+  // Under review the radar is the one status block, also once the blueprint
+  // is ready (finding 3). A draft shows only its own card.
+  const radarScanShown = experienceV2 && !draftV2 && (radarOwnsPreparation || reviewV2);
+  // Nothing delivered yet: the zero tiles, the empty list and the search
+  // lines add nothing to a draft, a role under review or an archived role.
+  const noCandidatesYet = inProgress + Number(summary.hires ?? 0) === 0;
+  const quietV2 = draftV2 || ((reviewV2 || archivedV2) && noCandidatesYet);
+  // Setup, launch and timeline blocks: not for a draft or an archived role;
+  // folded into one disclosure for a role under review.
+  const setupBlocksV2 = experienceV2 && !draftV2 && !archivedV2 && !reviewV2;
   const offerStep = (data.progress as AnyRow)?.steps?.find?.((st: AnyRow) => st?.key === "offer");
   const liveRadar = liveV2
     ? liveRoleRadarHeader({
@@ -248,13 +296,19 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         supportReadOnly={support.readOnly}
         clientStatus={data?.summary?.client_status}
         candidateCount={summary.delivered}
+        hideRestore={archivedV2}
       />
 
       {/* Switch on only: Deep Search Radar preparing the role, shown exactly
-          while today's preparation panel is. Decision 10A: that panel moves
-          under the radar with its step list hidden, keeping its retry, edit
-          and start/poll behaviour; it renders in one place only. */}
+          while today's preparation panel is, and for a role under review.
+          Decision 10A: that panel moves under the radar with its step list
+          hidden, keeping its retry, edit and start/poll behaviour; it renders
+          in one place only. */}
       {draftV2 ? <DraftRoleCard positionId={id} canEdit={canEdit} /> : null}
+
+      {archivedV2 ? (
+        <ArchivedRoleCard orgId={orgId} positionId={id} title={position.title as string | null} canEdit={canEdit} />
+      ) : null}
 
       {liveRadar ? (
         <LiveRoleRadarHeader
@@ -273,17 +327,19 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       ) : null}
 
-      {experienceV2 && radarOwnsPreparation ? (
-        <>
-          {experienceV2 && !draftV2 ? (
+      {experienceV2 && radarScanShown ? (
           <RadarScan
             model={radarScanModel({
               blueprintStatus: position.blueprint_status as string | null,
               summary: blueprintSummary(position.blueprint_status as string | null, position.blueprint),
               commitment: (data as AnyRow).commitment ?? null,
             })}
+            note={reviewV2 ? reviewNextLine(position.blueprint_status === "ready") : null}
           />
-          ) : null}
+      ) : null}
+
+      {experienceV2 && radarOwnsPreparation ? (
+        <>
           {blueprintNeedsYou ? (
             <ConfirmBlueprintCard
               onConfirm={() => confirmBlueprint.mutate()}
@@ -300,6 +356,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
               confirming={confirmBlueprint.isPending}
               hideStageList
               hideClientNotes={draftV2}
+              onlyWhenReady={draftV2 || reviewV2}
+              readOnly={draftV2}
             />
           </div>
         </>
@@ -314,10 +372,15 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       ) : null}
 
+      {/* Under review (finding 3): the setup checklist folds into one line. */}
+      {reviewV2 && (data as AnyRow).launch ? (
+        <SetupStepsDisclosure stages={(data as AnyRow).launch?.stages ?? []} />
+      ) : null}
+
       {/* Switch on: Deep Search Radar leads the role page (QA: it sat halfway
           down). Role setup, search channels and the radar's next action,
           every word from computeRoleLaunchState. */}
-      {experienceV2 && !draftV2 && (data as AnyRow).launch ? (
+      {experienceV2 && setupBlocksV2 && (data as AnyRow).launch ? (
         <MissionLaunchPanel
           model={missionLaunchModel((data as AnyRow).launch, {
             positionStatus: position.status as string | null,
@@ -332,7 +395,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       ) : null}
 
       <RoleNextStep
-        label={summary.action_required ?? null}
+        label={draftV2 || archivedV2 ? null : (summary.action_required ?? null)}
         target={summary.action_target ?? null}
         positionId={id}
         org={orgSearchParam ?? undefined}
@@ -356,7 +419,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         </div>
       )}
 
-      {draftV2 ? null : (
+      {draftV2 || archivedV2 || reviewV2 ? null : (
         <RoleStatusSection
           progress={data.progress}
           pipelineLine={
@@ -367,6 +430,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         />
       )}
 
+      {quietV2 ? null : (
       <section aria-label="Role numbers" className="grid grid-cols-3 gap-3">
         <RoleNumber
           label="Waiting on you"
@@ -380,22 +444,27 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           suffix={summary.openings > 1 ? `of ${summary.openings}` : undefined}
         />
       </section>
+      )}
 
 
 
       {/* Switch on only: the role's search intensity, read-only (decision 10A). */}
-      {experienceV2 && orgId ? (
+      {experienceV2 && orgId && !quietV2 && !archivedV2 ? (
         <SearchIntensityLine orgId={orgId} positionId={id} />
       ) : null}
 
-      <PoolMatchesLine orgId={orgId} positionId={id} orgSearch={orgSearchParam ?? undefined} />
+      {quietV2 || archivedV2 ? null : (
+        <PoolMatchesLine orgId={orgId} positionId={id} orgSearch={orgSearchParam ?? undefined} />
+      )}
 
-      <RoleCandidates
-        orgId={orgId}
-        positionId={id}
-        orgSearch={orgSearchParam ?? undefined}
-        canEdit={canEdit}
-      />
+      {quietV2 ? null : (
+        <RoleCandidates
+          orgId={orgId}
+          positionId={id}
+          orgSearch={orgSearchParam ?? undefined}
+          canEdit={canEdit}
+        />
+      )}
 
       {/* Shown only while the generated brief is waiting on the client.
           With the switch on and the radar showing, it sits under the radar. */}
@@ -408,6 +477,8 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
             onConfirm={() => confirmBlueprint.mutate()}
             confirming={confirmBlueprint.isPending}
             hideClientNotes={draftV2}
+            onlyWhenReady={draftV2 || reviewV2}
+            readOnly={draftV2}
           />
         </div>
       )}

@@ -47,6 +47,11 @@ import { setPositionLifecycle } from "@/lib/position-lifecycle.functions";
 
 import { RequisitionEditor } from "@/components/positions/RequisitionEditor";
 import { RoleEditorLifecycleActions } from "@/components/positions/RoleEditorLifecycleActions";
+import {
+  INCOMPLETE_ROLE_SAVE_MESSAGE,
+  canSaveLoadedRole,
+  formAfterReload,
+} from "@/lib/positions/editor-baseline";
 import { computeClientRoleStatus } from "@/lib/client-role-status";
 import {
   parseStoredRoleDraft,
@@ -241,6 +246,22 @@ export function PositionEditWizard({
     initialStep && initialStep >= 1 && initialStep <= LAST_STEP ? initialStep : 1,
   );
   const [state, setState] = useState<State>(() => initialState(initial));
+  // The role this form was seeded from. When the route hands over a newly
+  // loaded role (it reloads after Restore), an untouched form follows it, and
+  // "unsaved changes" is always measured against the role the form shows:
+  // before, the fields came from the first object and the comparison from the
+  // latest one, so the editor could show empty fields that read as edited.
+  const [loaded, setLoaded] = useState<WizardInitial>(initial);
+  if (loaded !== initial) {
+    setLoaded(initial);
+    setState((cur) =>
+      formAfterReload({
+        form: cur,
+        previousBaseline: initialState(loaded),
+        nextBaseline: initialState(initial),
+      }),
+    );
+  }
 
   // Publish the role title so the workspace breadcrumb resolves from the record
   // instead of falling back to an entity-type literal while loading.
@@ -255,7 +276,7 @@ export function PositionEditWizard({
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
   const draftKey = roleDraftStorageKey(initial.id);
-  const baseline = useMemo(() => JSON.stringify(initialState(initial)), [initial]);
+  const baseline = useMemo(() => JSON.stringify(initialState(loaded)), [loaded]);
   const contentDirty = JSON.stringify(state) !== baseline;
   const dirty = contentDirty || reqDirty;
   // Set once a save or a submit has succeeded and this screen is about to be
@@ -503,6 +524,9 @@ export function PositionEditWizard({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      // Never send a form whose loaded role is incomplete: it would overwrite
+      // the saved brief with empty fields.
+      if (!canSaveLoadedRole(loaded, state.id)) throw new Error(INCOMPLETE_ROLE_SAVE_MESSAGE);
       if (protectedFindings.length > 0) {
         throw new Error(
           "Some criteria can't be used as written. Use the suggested wording shown above the Save button, or remove them.",
@@ -710,6 +734,7 @@ export function PositionEditWizard({
   const [deployStep, setDeployStep] = useState<keyof typeof DEPLOY_PROGRESS>("saving");
   const submitMutation = useMutation({
     mutationFn: async () => {
+      if (!canSaveLoadedRole(loaded, state.id)) throw new Error(INCOMPLETE_ROLE_SAVE_MESSAGE);
       setDeployStep("saving");
       // reqDirty used to trigger a brief save, which does not write locations at
       // all — unsaved location edits were silently dropped on submit.
@@ -795,8 +820,15 @@ export function PositionEditWizard({
               positionId={initial.id}
               title={state.title || initial.title}
               status={String(initial.status)}
+              submittedAt={initial.submitted_at ?? null}
               approvedAt={initial.approved_at ?? null}
               disabled={saveInFlight}
+              // An archive or delete leaves the editor on purpose: it must not
+              // ask "Leave without saving?" on the way out (QA). Unsaved edits
+              // stay in this browser's copy and are offered back.
+              onLeaving={() => {
+                leavingSavedRef.current = true;
+              }}
             />
           )}
         </div>

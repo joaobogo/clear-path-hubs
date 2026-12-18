@@ -68,7 +68,15 @@ describe("roleDetailsReassurance follows status (B5 / F-17)", () => {
     expect(out).toMatch(/isn't deployed yet/);
   });
   it("plural drafts", () => {
-    expect(roleDetailsReassurance([{ status: "draft" }, { status: "submitted" }], false)).toMatch(/These roles are drafts/);
+    expect(roleDetailsReassurance([{ status: "draft" }, { status: "draft" }], false)).toMatch(/These roles are drafts/);
+  });
+  it("never calls a role under review a draft (QA Review 3)", () => {
+    const review = roleDetailsReassurance([{ status: "submitted" }], false);
+    expect(review).not.toMatch(/draft/i);
+    expect(review).toMatch(/under review/);
+    const mixed = roleDetailsReassurance([{ status: "draft" }, { status: "under_review" }], false);
+    expect(mixed).not.toMatch(/drafts/);
+    expect(mixed).toMatch(/None of these roles is live yet/);
   });
   it("says sourcing is moving only when every listed role is live", () => {
     expect(roleDetailsReassurance([{ status: "active" }], true)).toMatch(/already moving/);

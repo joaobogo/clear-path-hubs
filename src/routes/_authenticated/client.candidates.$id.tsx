@@ -48,6 +48,7 @@ import {
 } from "@/components/client/candidate-detail/shared";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { RadarLoading } from "@/components/client/mission/radar-loading";
 import {
   FIRST_PANEL,
   SectionPanel,
@@ -364,6 +365,8 @@ function CandidateDetailPage() {
     );
   }
   if (!orgId || detailPending || (data === undefined && detailFetching)) {
+    // Switch on (QA 18 Dec, finding 7): a radar pulse and one line.
+    if (experienceV2) return <RadarLoading line="Opening the candidate…" />;
     return <div className="p-8 text-sm text-muted-foreground">Loading candidate…</div>;
   }
   if (data === null || !data?.candidate) {

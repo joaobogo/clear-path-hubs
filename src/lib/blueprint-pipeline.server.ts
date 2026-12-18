@@ -403,6 +403,10 @@ async function notifyReady(admin: Admin, input: BlueprintRunInput, bp: RoleBluep
       title: blueprintReadyNotificationTitle(roleTitle),
       body: "Review and edit the generated brief, rubric and screening questions.",
       link_path: `/client/positions/${input.positionId}`,
+      // The role it is about, so the bell groups by role and drops the row
+      // once the role is deleted.
+      entity_type: "position",
+      entity_id: input.positionId,
     }));
     if (rows.length > 0) await admin.from("notifications").insert(rows);
   } catch (err) {

@@ -25,6 +25,7 @@ import { QueryErrorCard } from "@/components/client/query-error";
 import { useQueryState } from "@/hooks/use-query-state";
 import { areaDeniedMessage, canAccessArea } from "@/lib/collaborator-roles";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlanRadarLine } from "@/components/client/mission/account-radar-lines";
 
 import { Button } from "@/components/ui/button";
 
@@ -64,7 +65,9 @@ export function PlanTab() {
   const shortfall = seatShortfall(seatCtx);
 
   return (
-    <div className="space-y-8">
+    // data-mc-surface: with the new look on, the plan and the service
+    // commitments read as cards (mission-control.css); inert with it off.
+    <div className="space-y-8" data-mc-surface="plan">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
           Plan and pricing
@@ -74,6 +77,9 @@ export function PlanTab() {
           />
         </h1>
       </div>
+
+      {/* Switch on only: one Radar line from the plan the panel below reads. */}
+      {orgId && canSeeBilling && !ctxState.isError ? <PlanRadarLine orgId={orgId} /> : null}
 
       {showSeatContext && (
         <div

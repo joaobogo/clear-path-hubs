@@ -130,7 +130,8 @@ export function PortfolioSnapshot({
  */
 export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: string | null }) {
   const waiting = Number(p.kpis.waiting_on_you ?? 0);
-  // Archived roles carry their way back on the card (it sits outside the link).
+  // Archived roles carry their way back on the card, in a bar BELOW the link,
+  // not laid over it: a click near Restore used to open the role (QA).
   const showRestore = !!restoreOrgId && isRoleArchived(p.status);
   const details = [
     p.pipeline_line ?? progressSummary(p),
@@ -140,12 +141,12 @@ export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: strin
     .filter(Boolean)
     .join(" · ");
   return (
-    <li className="relative">
+    <li className="relative flex flex-col">
       <Link
         to="/client/positions/$id"
         search={(prev: Record<string, unknown>) => prev}
         params={{ id: p.id }}
-        className={`group flex h-full flex-col gap-3 rounded-xl border bg-card p-5 pr-10 transition hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary${showRestore ? " pb-16" : ""}`}
+        className={`group flex flex-1 flex-col gap-3 rounded-xl border bg-card p-5 pr-10 transition hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary${showRestore ? " rounded-b-none border-b-0" : ""}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -202,13 +203,17 @@ export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: strin
         />
       )}
       {showRestore && (
-        <div className="absolute bottom-4 left-5 flex items-center gap-2">
+        <div
+          className="flex items-center gap-2 rounded-b-xl border border-t-0 bg-card px-5 pb-4 pt-1"
+          data-role-card-actions="true"
+        >
           <RestoreRoleButton orgId={restoreOrgId!} positionId={p.id} title={p.title} />
           <DeleteRoleButton
             orgId={restoreOrgId!}
             positionId={p.id}
             title={p.title}
             status={p.status}
+            submittedAt={p.submitted_at ?? null}
             approvedAt={p.approved_at ?? null}
             candidateCount={p.kpis.delivered}
           />
