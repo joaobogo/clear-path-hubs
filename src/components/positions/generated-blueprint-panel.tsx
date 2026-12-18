@@ -24,6 +24,10 @@ import {
 } from "lucide-react";
 import { APP_LOCALE, WORKSPACE_TIMEZONE, formatDateTime } from "@/lib/format/datetime";
 import { roleValueLabel, salaryRangeLabel, seniorityLabel } from "@/lib/positions/role-value-labels";
+import { answerTypeLabel } from "@/lib/positions/answer-type-label";
+import { briefCriteria } from "@/lib/positions/brief-criteria";
+import { INLINE_STEP } from "@/lib/positions/role-inline-edit";
+import { BriefQuickEdit } from "@/components/client/mission/brief-quick-edit";
 import {
   BLUEPRINT_SECTION_STEP,
   blueprintHasContent,
@@ -117,11 +121,12 @@ function Field({
   );
 }
 
-function Chips({ label, items }: { label: string; items: string[] }) {
+function Chips({ label, items, note }: { label: string; items: string[]; note?: string }) {
   if (items.length === 0) return null;
   return (
     <div className="space-y-2">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
           <Badge key={item} variant="secondary" className="font-normal">
@@ -286,8 +291,27 @@ export function GeneratedBlueprintPanel({
   const stageIndex = blueprintStageIndex(status, position);
   const sources: Record<string, string> = (bp?.field_sources ?? {}) as Record<string, string>;
   const confirmedAt = position?.blueprint_confirmed_at as string | null;
+  // One source of truth (test report 18 Dec): the must-haves and
+  // nice-to-haves candidates are scored on, as the role editor shows them.
+  const criteria = briefCriteria(position);
+  const isDraft = positionStatus === "draft" || positionStatus === "needs_clarification";
 
   return (
+    <BriefQuickEdit
+      position={position}
+      enabled={audience === "client" && ready && !!editTo}
+      onAdvanced={(k) => {
+        if (!editTo) return;
+        void router.navigate({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          to: editTo.to as any,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          params: editTo.params as any,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          search: { step: INLINE_STEP[k] } as any,
+        });
+      }}
+      render={(quick) => (
     <section className="rounded-xl border bg-card" data-testid="role-analysis" data-state={ready ? "ready" : failed ? "failed" : stalled ? "stalled" : "analysing"}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
         <div className="flex items-start gap-3">
@@ -312,7 +336,8 @@ export function GeneratedBlueprintPanel({
         <div className="flex flex-wrap items-center gap-2">
           {ready && (
             <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
-              Ready for review
+              {/* A draft is the client's to check and send, not ours to review. */}
+              {isDraft && audience === "client" ? "Draft · check and deploy" : "Ready for review"}
             </Badge>
           )}
           {confirmedAt && <Badge variant="secondary">Confirmed</Badge>}
@@ -321,7 +346,7 @@ export function GeneratedBlueprintPanel({
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               <Link to={editTo.to as any} params={editTo.params as any}>
                 <Wand2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                Edit answers
+                {quick ? "Advanced settings" : "Edit answers"}
               </Link>
             </Button>
           )}
@@ -408,18 +433,36 @@ export function GeneratedBlueprintPanel({
         <div className="space-y-6 p-4">
           {bp.role?.summary && <p className="text-sm leading-relaxed">{bp.role.summary}</p>}
 
+          {quick ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3 border-b pb-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Key details · click any value to change it
+                </p>
+              </div>
+              {quick}
+            </div>
+          ) : null}
+
           <SectionEdit label="The role and practicalities" step={BLUEPRINT_SECTION_STEP.role} editTo={editTo} />
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Stored values in words: never "senior", "full_time" or "remote". */}
-            <Field label="Seniority" value={seniorityLabel(bp.role?.seniority)} source={sources.seniority} />
+            {/* Stored values in words: never "senior", "full_time" or "remote".
+                With the key details editable above, they are not repeated. */}
+            {quick ? null : (
+              <Field label="Seniority" value={seniorityLabel(bp.role?.seniority)} source={sources.seniority} />
+            )}
             <Field label="Department" value={bp.role?.department} source={sources.department} />
-            <Field label="Work model" value={roleValueLabel(bp.role?.work_model)} source={sources.work_model} />
-            <Field
-              label="Employment type"
-              value={roleValueLabel(bp.role?.employment_type)}
-              source={sources.employment_type}
-            />
-            <Field label="Location" value={bp.role?.location} source={sources.location} />
+            {quick ? null : (
+              <>
+                <Field label="Work model" value={roleValueLabel(bp.role?.work_model)} source={sources.work_model} />
+                <Field
+                  label="Employment type"
+                  value={roleValueLabel(bp.role?.employment_type)}
+                  source={sources.employment_type}
+                />
+                <Field label="Location" value={bp.role?.location} source={sources.location} />
+              </>
+            )}
             <Field label="Openings" value={bp.role?.headcount} source={sources.headcount} />
             <Field label="Experience" value={bp.candidate_profile?.experience} source={sources.experience} />
             <Field label="Education" value={bp.candidate_profile?.education} source={sources.education} />
@@ -433,21 +476,31 @@ export function GeneratedBlueprintPanel({
             <Field label="Travel" value={bp.geography?.travel_expectation} source={sources.travel} />
             <Field label="Urgency" value={bp.timeline?.hiring_urgency} source={sources.hiring_urgency} />
             <Field label="Target start" value={bp.timeline?.target_start_date} source={sources.start_date} />
-            <Field
-              label="Compensation"
-              value={
-                (bp.compensation?.min || bp.compensation?.max
-                  ? salaryRangeLabel(bp.compensation?.currency, bp.compensation?.min, bp.compensation?.max)
-                  : "") || bp.compensation?.note
-              }
-              source={sources.compensation}
-            />
+            {quick ? null : (
+              <Field
+                label="Compensation"
+                value={
+                  (bp.compensation?.min || bp.compensation?.max
+                    ? salaryRangeLabel(bp.compensation?.currency, bp.compensation?.min, bp.compensation?.max)
+                    : "") || bp.compensation?.note
+                }
+                source={sources.compensation}
+              />
+            )}
           </dl>
 
           <SectionEdit label="Who you need" step={BLUEPRINT_SECTION_STEP.candidate} editTo={editTo} />
           <div className="grid gap-5 md:grid-cols-2">
-            <Chips label="Must-have skills" items={list(bp.must_have_skills)} />
-            <Chips label="Nice to have" items={list(bp.nice_to_have_skills)} />
+            {quick ? null : (
+              <>
+                <Chips
+                  label="Must-have skills"
+                  items={criteria.mustHaves}
+                  note={audience === "client" ? "Candidates are scored against these." : undefined}
+                />
+                <Chips label="Nice to have" items={criteria.niceToHaves} />
+              </>
+            )}
             <Chips label="Tools & platforms" items={list(bp.tools_platforms)} />
             <Chips label="Certifications" items={list(bp.certifications)} />
             <Chips label="Dealbreakers" items={list(bp.dealbreakers)} />
@@ -479,7 +532,7 @@ export function GeneratedBlueprintPanel({
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {q?.required && <Badge variant="secondary">Required</Badge>}
                       {q?.dealbreaker && <Badge variant="destructive">Dealbreaker</Badge>}
-                      <Badge variant="outline">{q?.answer_type}</Badge>
+                      <Badge variant="outline">{answerTypeLabel(q?.answer_type)}</Badge>
                     </div>
                   </li>
                 ))}
@@ -562,5 +615,7 @@ export function GeneratedBlueprintPanel({
         </div>
       )}
     </section>
+      )}
+    />
   );
 }

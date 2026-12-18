@@ -29,11 +29,38 @@ export const LAUNCH_STEPS = [
   "Quality check",
 ] as const;
 
+/**
+ * The same six steps, short, for the labels under the progress bar: at most
+ * two lines in a column, never running into the next one (QA 18 Dec round 2,
+ * item 13: "CompanRole", "ChannelQuality", and "Reading the job description"
+ * four lines high). The full names stay for screen readers and the tooltip.
+ */
+export const LAUNCH_STEPS_SHORT: Record<(typeof LAUNCH_STEPS)[number], string> = {
+  "Role received": "Received",
+  "Reading the job description": "Job description",
+  "Company research": "Company",
+  "Role blueprint": "Blueprint",
+  "Channel mix": "Channels",
+  "Quality check": "Quality check",
+};
+
+/** Short label for a step under the bar; unknown labels pass through. Pure. */
+export function launchStepShortLabel(label: string): string {
+  return (LAUNCH_STEPS_SHORT as Record<string, string>)[label] ?? label;
+}
+
 export const LAUNCH_EYEBROW = "DEEP SEARCH RADAR · LAUNCHING YOUR SEARCH";
 export const LIVE_EYEBROW = "DEEP SEARCH RADAR · LIVE";
-export const REVIEW_EYEBROW = "DEEP SEARCH RADAR · UNDER REVIEW";
-/** What a submitted role shows once its blueprint is in: it is waiting for our review, not running. */
-export const UNDER_REVIEW_HEADLINE = "Under review — we review it within 1 business day, then the agents start";
+/**
+ * A role under review: the headline says it, so the eyebrow does not repeat
+ * "under review" (QA 18 Dec round 2, item 13: four messages at the top).
+ */
+export const REVIEW_EYEBROW = "DEEP SEARCH RADAR";
+/**
+ * The one headline of a submitted role, whatever the blueprint is doing: it is
+ * waiting for our review, not running (QA 18 Dec round 2, item 13).
+ */
+export const UNDER_REVIEW_HEADLINE = "Role received. We review it within 1 business day.";
 /** positions.status values that mean the role is waiting for TaaSFlow's review. */
 export const REVIEW_STATUSES: ReadonlySet<string> = new Set(["submitted", "under_review", "needs_clarification"]);
 export const LOG_MAX_VISIBLE = 11;
@@ -319,7 +346,7 @@ export function launchSequenceModel(input: LaunchSequenceInput): LaunchSequenceM
   if (failed) headline = "Handed to a TaaSFlow specialist";
   else if (isClosed) headline = "This search is closed.";
   else if (isLive) headline = liveDay ? `Deep Search Radar has been running since ${liveDay}.` : "Deep Search Radar is running.";
-  else if (underReview && blueprintDone) headline = UNDER_REVIEW_HEADLINE;
+  else if (underReview) headline = UNDER_REVIEW_HEADLINE;
   else if (qualityDone) headline = "Your agents are deploying.";
   else if (blueprintDone && anyMoving) headline = "Deploying your agents across every channel…";
   else if (blueprintDone && briefStage?.state !== "done") headline = "Your role blueprint is ready.";

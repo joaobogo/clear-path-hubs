@@ -86,6 +86,7 @@ export function RadarScan(props: {
         ) : null}
 
         <div className="mc-scan__side space-y-5">
+          {m.tiles.length > 0 ? (
           <div className="mc-scan__tiles">
             {m.tiles.map((t) => (
               <div key={t.label} className="mc-stat" data-kind={/^[\d…]/.test(t.value) ? "number" : "text"}>
@@ -101,6 +102,7 @@ export function RadarScan(props: {
               </div>
             ))}
           </div>
+          ) : null}
 
           {m.phase !== "failed" && (
           <ol className="space-y-2" aria-label="Preparation steps">

@@ -39,6 +39,11 @@ type Props = {
    */
   rechecking?: boolean;
   /**
+   * The specific reason and when it ends (recheckExplanation), for the
+   * tooltip. Without it the generic sentence is shown.
+   */
+  recheckNote?: string | null;
+  /**
    * A specialist reviewed this assessment by hand. We state the fact only —
    * the reviewer's internal note never reaches an employer surface.
    */
@@ -71,9 +76,18 @@ type Props = {
   compact?: boolean;
 };
 
-/** Band words for a narrow pill. Only the long one changes. Pure, for tests. */
+/**
+ * Band words for a narrow pill (the stage board). The long words change so
+ * the pill fits a 160px column on one line, "100 · Excellent" included (QA
+ * 18 Dec round 2, item 11: "63 · Conside…"). The full band word and the
+ * recommendation stay in the title and the accessible name. Pure, for tests.
+ */
+const COMPACT_BAND: Record<string, string> = {
+  "Not recommended": "Low fit",
+  Exceptional: "Excellent",
+};
 export function compactBandHeadline(headline: string): string {
-  return headline === "Not recommended" ? "Low fit" : headline;
+  return COMPACT_BAND[headline] ?? headline;
 }
 
 // One badge style (fix brief B2): colour marks only the Exceptional/Top
@@ -101,6 +115,7 @@ export function CandidateScoreBadge({
   fitLabel = null,
   evidence = null,
   rechecking = false,
+  recheckNote: recheckNoteProp = null,
   humanReviewed = false,
   evidencePending = false,
   cvOnly = false,
@@ -121,6 +136,7 @@ export function CandidateScoreBadge({
       ? `${evidence.supported}/${evidence.total} evidenced`
       : null;
   const recheckNote =
+    recheckNoteProp?.trim() ||
     "This assessment is being re-checked because the role details or the candidate's CV changed after it was produced.";
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
@@ -132,10 +148,12 @@ export function CandidateScoreBadge({
         const tone = fit ? ACCENT_CLASSES[fit.accent] : NEUTRAL;
         return (
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium${compact ? " whitespace-nowrap" : ""} ${tone} ${rechecking ? "opacity-70" : ""}`}
+            className={`inline-flex items-center rounded-full border py-0.5 font-medium ${compact ? "gap-1 px-2 text-[11px] whitespace-nowrap" : "gap-1.5 px-2.5 text-[12px]"} ${tone} ${rechecking ? "opacity-70" : ""}`}
             title={
               fit
-                ? rechecking
+                ? compact && compactBandHeadline(fit.headline) !== fit.headline
+                  ? `${fit.headline} · ${fit.recommendation}`
+                  : rechecking
                   ? `${fit.recommendation} · ${recheckNote}`
                   : support
                     ? `${fit.recommendation} · ${support}`
@@ -144,7 +162,11 @@ export function CandidateScoreBadge({
             }
             aria-label={[
               showScore ? `Fit score ${Math.round(score!)}` : null,
-              showBand ? `Fit band: ${fit!.recommendation}` : null,
+              showBand
+                ? compact
+                  ? `Fit band: ${fit!.headline}, ${fit!.recommendation}`
+                  : `Fit band: ${fit!.recommendation}`
+                : null,
             ]
               .filter(Boolean)
               .join(", ")}

@@ -112,3 +112,43 @@ export function liveRoleRadarHeader(input: LiveRadarInput): LiveRadarHeader {
 export function launchSetupComplete(stages: Pick<LaunchStage, "state">[] | null | undefined): boolean {
   return Array.isArray(stages) && stages.length > 0 && stages.every((s) => s.state === "done");
 }
+
+export type LivePrimaryAction = { label: string; search: Record<string, string> };
+
+/**
+ * The one primary button on a live role's radar card (QA 18 Dec round 2,
+ * live role overview: three "Review candidates" buttons). It takes over the
+ * old "Next step" row, with the same targets: reviewing candidates first,
+ * then tracking an offer, then interview feedback. Null when nothing needs
+ * the client. Pure, for tests.
+ */
+export function liveRolePrimaryAction(input: {
+  waitingOnYou: number | null | undefined;
+  /** summary.action_required: the next-step label, when the client has one. */
+  actionRequired: string | null | undefined;
+  target: { kind: string; search: Record<string, string> } | null | undefined;
+  positionId: string;
+}): LivePrimaryAction | null {
+  const waiting = num(input.waitingOnYou);
+  const t = input.target ?? null;
+  if (t?.kind === "review_candidates") return { label: "Review candidates", search: { ...t.search } };
+  if (!input.actionRequired) return waiting > 0 ? { label: "Review candidates", search: { position: input.positionId } } : null;
+  if (t?.kind === "offer_response") return { label: "Track the offer", search: { ...t.search } };
+  if (waiting > 0) return { label: "Review candidates", search: { position: input.positionId } };
+  return {
+    label: "Give feedback",
+    search: { position: input.positionId, stage: "interview_process", view: "board" },
+  };
+}
+
+/**
+ * A live role with the switch on: the search panel's own next-step sentence
+ * and "See candidates" button repeat what the radar card and its one button
+ * already say, so they are dropped there. Other states are unchanged. Pure.
+ */
+export function withoutRepeatedNextStep<T extends { nextAction: string | null; seeCandidates: boolean }>(
+  model: T,
+  live: boolean,
+): T {
+  return live ? { ...model, nextAction: null, seeCandidates: false } : model;
+}

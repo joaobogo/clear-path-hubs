@@ -116,6 +116,9 @@ import { requestJdParse } from "@/lib/jd-parse-client";
 import { trackRoleDeployed } from "@/lib/tracking/pixels";
 import { quickReadJd } from "@/lib/jd-quick-read";
 import { JdReadSummary } from "@/components/positions/jd-read-summary";
+import { buildRoleSavePayload } from "@/lib/positions/role-save-payload";
+import { INLINE_FOCUS_FIELD, inlineAckLine, toInlineValues } from "@/lib/positions/role-inline-edit";
+import type { InlineSave } from "@/components/positions/role-inline-edit";
 
 /**
  * The intake's own sections, in its own order and words: the edit screen is
@@ -153,17 +156,8 @@ const COMPANY_TYPE_OPTIONS = [
 ] as const;
 
 type State = Omit<PositionEditInitial, "organization_id" | "organization_name" | "status">;
-
-function unique(arr: string[]) {
-  const map = new Map<string, string>();
-  for (const s of arr) {
-    const t = s.trim();
-    if (!t) continue;
-    const k = t.toLowerCase();
-    if (!map.has(k)) map.set(k, t);
-  }
-  return Array.from(map.values());
-}
+/** An in-place save from the summary: the form it changed, saved without leaving. */
+type SaveVars = { form?: State; quiet?: boolean };
 
 /** The loaded role plus two record dates the editor reads but never edits. */
 type WizardInitial = PositionEditInitial & {
@@ -277,7 +271,11 @@ export function PositionEditWizard({
 
   const draftKey = roleDraftStorageKey(initial.id);
   const baseline = useMemo(() => JSON.stringify(initialState(loaded)), [loaded]);
-  const contentDirty = JSON.stringify(state) !== baseline;
+  // The form as last saved in place from the summary: equal to it is not
+  // "unsaved", so leaving after an in-place save does not ask.
+  const [quietSavedSnapshot, setQuietSavedSnapshot] = useState<string | null>(null);
+  const stateJson = JSON.stringify(state);
+  const contentDirty = stateJson !== baseline && stateJson !== quietSavedSnapshot;
   const dirty = contentDirty || reqDirty;
   // Set once a save or a submit has succeeded and this screen is about to be
   // left on purpose. The baseline above is the record as it was loaded, so the
@@ -459,6 +457,49 @@ export function PositionEditWizard({
     return () => ctl.abort();
   }, []);
 
+  // --- Edit in place on the summary (test report 18 Dec) -------------------
+  // With the Radar look on, the summary above the form edits each value where
+  // it is and stays on every visit; the steps below are "Advanced settings".
+  const quickEdit = !!radarGuide && audience === "client";
+  const [summaryHidden, setSummaryHidden] = useState(false);
+  // Deep Search Radar's answer to the last in-place save ("Got it — Senior,
+  // hybrid, Lisbon"), until the step changes.
+  const [radarAck, setRadarAck] = useState<string | null>(null);
+  useEffect(() => setRadarAck(null), [step]);
+  // "Change" on a value that opens the full form: go to its step, then scroll
+  // to and focus that exact control (before, the step changed far below and
+  // nothing visible happened).
+  const [focusRequest, setFocusRequest] = useState<{ field: string; n: number } | null>(null);
+  const openInForm = (n: number, field: string) => {
+    setStep(n);
+    setFocusRequest((cur) => ({ field, n: (cur?.n ?? 0) + 1 }));
+  };
+  useEffect(() => {
+    if (!focusRequest || typeof document === "undefined") return;
+    const t = window.setTimeout(() => {
+      const direct = document.querySelector<HTMLElement>(`[data-field="${focusRequest.field}"]`);
+      const anchor = document.querySelector<HTMLElement>(`[data-field-anchor="${focusRequest.field}"]`);
+      const target =
+        direct ??
+        anchor?.querySelector<HTMLElement>("input, textarea, [contenteditable='true'], button, select") ??
+        anchor;
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [focusRequest]);
+  const inlineSave: InlineSave = async (key, patch) => {
+    const next = { ...state, ...(patch as Partial<State>) } as State;
+    setState(next);
+    setRadarAck(inlineAckLine(key, toInlineValues(next as unknown as Record<string, unknown>)));
+    // The role can only be written once it has what every save needs; until
+    // then the change stays in the form and is saved with the role.
+    if (Object.keys(allErrors(next)).length > 0 || !canSaveLoadedRole(loaded, next.id)) return "kept";
+    await saveMutation.mutateAsync({ form: next, quiet: true });
+    return "saved";
+  };
+
   const toggleIn = (key: keyof State, opt: string) => {
     const arr = state[key] as string[];
     const next = arr.includes(opt) ? arr.filter((x) => x !== opt) : [...arr, opt];
@@ -523,11 +564,19 @@ export function PositionEditWizard({
     applyDealbreakerSplit(state.screening_questions, f);
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    // vars.form: an in-place edit on the summary saves the form it just
+    // changed (state is not updated yet in this render). vars.quiet: that save
+    // stays on this screen, with its own "Saved" tick instead of a toast.
+    mutationFn: async (input: SaveVars | void) => {
+      const vars: SaveVars = input || {};
+      const form = vars.form ?? state;
       // Never send a form whose loaded role is incomplete: it would overwrite
       // the saved brief with empty fields.
-      if (!canSaveLoadedRole(loaded, state.id)) throw new Error(INCOMPLETE_ROLE_SAVE_MESSAGE);
-      if (protectedFindings.length > 0) {
+      if (!canSaveLoadedRole(loaded, form.id)) throw new Error(INCOMPLETE_ROLE_SAVE_MESSAGE);
+      const findings = vars.form
+        ? findProtectedCriteriaInFields(roleFormCriteriaFields(form), { roleTitle: form.title })
+        : protectedFindings;
+      if (findings.length > 0) {
         throw new Error(
           "Some criteria can't be used as written. Use the suggested wording shown above the Save button, or remove them.",
         );
@@ -537,7 +586,7 @@ export function PositionEditWizard({
           "A dealbreaker asks for two requirements at once. Split or reword it, or keep it as an optional question, using the notice above the Save button.",
         );
       }
-      const all = allErrors(state);
+      const all = allErrors(form);
       if (Object.keys(all).length > 0) {
         setErrors(all);
         setFocusToken((n) => n + 1);
@@ -545,85 +594,29 @@ export function PositionEditWizard({
         setStep(ROLE_FIELD_STEP[first] ?? 1);
         throw new Error(Object.values(all)[0] ?? "Please fix the highlighted fields");
       }
-      return save({
-        data: {
-          id: state.id,
-          title: state.title.trim(),
-          department: state.department.trim(),
-          location: state.location.trim(),
-          // Tells the server the client answered the location here, so it is
-          // written as typed rather than kept from the structured rows.
-          location_changed: state.location.trim() !== (initial.location ?? "").trim(),
-          work_model: state.work_model,
-          employment_type: state.employment_type,
-          seniority: state.seniority.trim(),
-          headcount: typeof state.headcount === "number" ? state.headcount : null,
-          description: state.description.trim(),
-          open_worldwide: state.open_worldwide,
-          target_countries: unique(state.target_countries),
-          states_regions: unique(state.states_regions),
-          metro_areas: unique(state.metro_areas),
-          search_radius: state.search_radius.trim(),
-          hiring_urgency: state.hiring_urgency.trim(),
-          target_start_date: state.target_start_date.trim(),
-          time_to_hire: state.time_to_hire.trim(),
-          must_have_skills: unique(state.must_have_skills),
-          nice_to_have_skills: unique(state.nice_to_have_skills),
-          certifications_list: unique(state.certifications_list),
-          tools_platforms: unique(state.tools_platforms),
-          experience: state.experience.trim(),
-          education: state.education.trim(),
-          timezone_requirements: state.timezone_requirements.trim(),
-          responsibilities: state.responsibilities,
-          additional_requirements: state.additional_requirements,
-          currency: state.currency.trim() || "USD",
-          budget_period: (state.budget_period || "year") as "year" | "month" | "hour",
-          budget_min: state.budget_min.trim(),
-          budget_max: state.budget_max.trim(),
-          compensation: state.compensation.trim(),
-          target_titles: unique(state.target_titles),
-          title_match_timing: state.title_match_timing,
-          target_company_types: unique(state.target_company_types),
-          include_keywords: unique(state.include_keywords),
-          exclude_keywords: unique(state.exclude_keywords),
-          disqualifier_tags: unique(state.disqualifier_tags),
-          interview_process: state.interview_process,
-          additional_context: state.additional_context,
-          company_intro: state.company_intro,
-          benefits: state.benefits,
-          languages: state.languages,
-          travel: state.travel,
-          work_authorization_note: state.work_authorization_note,
-          accessibility_note: state.accessibility_note,
-          eeo_statement: state.eeo_statement,
-          brand_tone: state.brand_tone,
-          application_deadline: state.application_deadline,
-          confidentiality: (state.confidentiality || "public") as "public" | "confidential",
-          screening_questions: state.screening_questions.filter(
-            (q) => q.question.trim().length >= 3,
-          ),
-          // The intake's own answers, saved back where the intake keeps them.
-          remote_timezones: state.work_model === "remote" && !state.remote_anywhere_in_country ? state.remote_timezones : [],
-          remote_anywhere_in_country: state.work_model === "remote" && state.remote_anywhere_in_country,
-          onsite_days: state.work_model === "hybrid" ? state.onsite_days : "",
-          sponsorship_available: state.sponsorship_available,
-          work_authorization_rule: state.work_authorization_rule,
-          work_authorization_rule_note: state.work_authorization_rule_note,
-          compensation_undecided: state.compensation_undecided,
-          compensation_flexible: state.compensation_flexible,
-          bonus_structure: state.bonus_structure,
-          equity: state.equity,
-          trainable_skills: unique(state.trainable_skills),
-          interview_stages: state.interview_stages.filter((st) => st.name.trim().length > 0),
-          decision_maker: state.decision_maker.trim(),
-          decision_maker_email: state.decision_maker_email.trim(),
-        } as never,
-      });
+      return save({ data: buildRoleSavePayload(form, initial.location) as never });
     },
     onSuccess: async (
       res: { analysis?: string; rescore?: { queued: number; changed: boolean } | null } | undefined,
+      input,
     ) => {
       const queued = res?.rescore?.queued ?? 0;
+      const vars: SaveVars = input || {};
+      if (vars.quiet && vars.form) {
+        // Saved in place: the form now matches the saved role, nothing is
+        // left to offer back, and this screen stays where it is.
+        const snapshot = JSON.stringify(vars.form);
+        savedSnapshotRef.current = snapshot;
+        setQuietSavedSnapshot(snapshot);
+        if (typeof window !== "undefined") window.localStorage.removeItem(draftKey);
+        setSavedAt(null);
+        setDraftFound(null);
+        if (queued > 0) {
+          toast.success(`${queued} candidate${queued === 1 ? "" : "s"} will be rescored against the new criteria.`);
+        }
+        void Promise.all(invalidateKeys.map((k) => qc.invalidateQueries({ queryKey: k })));
+        return;
+      }
       toast.success(
         (res?.analysis === "queued" ? "Role saved. Analysing your changes now." : "Role saved") +
           (queued > 0
@@ -869,27 +862,40 @@ export function PositionEditWizard({
         <div className="space-y-5">
           {radarGuide && (
             <RadarGuide
-              line={radarLine(WIZARD_RADAR_LINES, step)}
+              line={radarAck ?? radarLine(WIZARD_RADAR_LINES, step)}
               step={step}
               total={STEPS.length}
               stepLabel={STEPS[step - 1].label}
             />
           )}
-          {(jdFilled || jdTitleOffer) && (
+          {!summaryHidden && (jdFilled || jdTitleOffer || quickEdit) && (
             <JdReadSummary
               filled={jdFilled ?? []}
               values={state as unknown as Record<string, unknown>}
-              onChange={(n) => setStep(n)}
+              onChange={(n, row) => openInForm(n, INLINE_FOCUS_FIELD[row])}
               onDismiss={() => {
                 setJdFilled(null);
                 setJdTitleOffer(null);
+                setSummaryHidden(true);
               }}
               titleOffer={jdTitleMismatch(state.title, jdTitleOffer)}
               onUseTitle={(t) => {
                 set("title", t);
                 setJdTitleOffer(null);
               }}
+              // Client experience switch: every row edits in place and the
+              // summary shows each time the editor opens, not only after New
+              // role; the 4 steps below are "Advanced settings".
+              persistent={quickEdit}
+              onSave={quickEdit ? inlineSave : undefined}
+              disabled={saveInFlight}
             />
+          )}
+          {quickEdit && (
+            <div className="flex items-baseline justify-between gap-3 pt-1">
+              <h2 className="text-sm font-semibold">Advanced settings</h2>
+              <p className="text-xs text-muted-foreground">Every detail of the role, in {STEPS.length} steps.</p>
+            </div>
           )}
           <div aria-label="Progress">
             <Progress value={progress} />
@@ -951,6 +957,7 @@ export function PositionEditWizard({
                     </Field>
                     <Field label={fieldLabel("department")}>
                       <Input
+                        data-field="department"
                         value={state.department}
                         onChange={(e) => set("department", e.target.value)}
                       />
@@ -1007,6 +1014,7 @@ export function PositionEditWizard({
                     label={fieldLabel("description")}
                     hint={fieldHint("description")}
                   >
+<div data-field-anchor="description">
                     <RichTextInput
                       rows={6}
                       ariaLabel="Job description"
@@ -1014,6 +1022,7 @@ export function PositionEditWizard({
                       onChange={(v) => set("description", v)}
                       placeholder="Paste the full job description or describe the role, responsibilities, and success criteria."
                     />
+                    </div>
                     <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">
                       {jdReading
                         ? "Reading your job description to fill the rest of the role…"

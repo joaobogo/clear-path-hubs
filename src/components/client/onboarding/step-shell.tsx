@@ -68,7 +68,7 @@ export function StepRail({
                 {done ? <Check className="size-3" aria-hidden /> : step.index}
               </span>
               <span className="min-w-0">
-                <span className="block truncate font-medium">{step.title}</span>
+                <span className="block break-words font-medium">{step.title}</span>
                 <span className="block text-xs">
                   {done
                     ? step.required

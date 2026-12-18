@@ -33,6 +33,7 @@ import {
   NOTIFICATION_EVENTS,
   defaultPreferences,
   modeLabelFor,
+  defaultModeNote,
   specFor,
   type DeliveryMode,
   type PreferenceKey,
@@ -145,9 +146,9 @@ export function NotificationPreferences({
                         {spec.label}
                       </Label>
                       <p className="mt-0.5 text-xs text-muted-foreground">{spec.description}</p>
-                      {row[spec.key] !== spec.defaultMode && (
+                      {defaultModeNote(spec, row[spec.key]) && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Default: {modeLabelFor(spec, spec.defaultMode)}
+                          {defaultModeNote(spec, row[spec.key])}
                         </p>
                       )}
 

@@ -23,6 +23,7 @@ import {
 } from "@/lib/candidate/profile-sections";
 import { ProfileSectionCard } from "@/components/candidate/profile-section-card";
 import { EmailChangeCard } from "@/components/account/email-change-card";
+import { StaffProfileCard } from "@/components/account/staff-profile-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -187,7 +188,17 @@ function ProfilePage() {
       </header>
 
       <div className="space-y-5">
-        {/* Contact */}
+        {/* Name. A candidate's lives on their candidate profile (with phone);
+            a client's or staff member's on their account profile, so they
+            get the account name card (it moved here from Privacy & settings,
+            which repeated it: report 18 Dec). */}
+        {ctx?.seat !== "candidate" ? (
+          <StaffProfileCard
+            initialName={(p?.full_name as string | undefined) ?? ""}
+            title="Your name"
+            description="How your name appears to your team and in messages."
+          />
+        ) : (
         <ProfileSectionCard
           meta={meta("contact")}
           initial={initial.contact}
@@ -238,9 +249,10 @@ function ProfilePage() {
             return commit("contact", parsed.data);
           }}
         />
+        )}
 
         {/* Email — confirmation flow, never a direct write */}
-        <EmailChangeCard />
+        <EmailChangeCard knownEmail={(ctx?.email as string | null | undefined) ?? null} />
 
         {/* Location and time zone — every seat schedules, so this is not candidate-only */}
         <ProfileSectionCard

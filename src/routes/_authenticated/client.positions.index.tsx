@@ -5,7 +5,7 @@ import {
 } from "@/components/workspace/route-states";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { getClientContext } from "@/lib/client-context.functions";
@@ -66,6 +66,7 @@ import {
   roleStatusTabLabel,
   roleTabForRow,
   roleTabFromParam,
+  showRolesRefreshSkeleton,
 } from "@/lib/client-role-status-tabs";
 import { plural } from "@/lib/format/plural";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
@@ -139,6 +140,20 @@ function PositionsPage() {
       return roleTabForRow(p) === status;
     });
   }, [allRows, status]);
+
+  // Did this tab show rows earlier in this visit? Read during render so the
+  // frame in which Restore empties the tab already skips the skeleton. Reset
+  // on a tab change and once a fetch settles on an empty tab.
+  const tabMemo = useRef<{ status: string; hadRows: boolean }>({ status, hadRows: false });
+  if (tabMemo.current.status !== status) tabMemo.current = { status, hadRows: false };
+  if (rows.length > 0) tabMemo.current.hadRows = true;
+  else if (!isFetching) tabMemo.current.hadRows = false;
+  const showSkeleton = showRolesRefreshSkeleton({
+    hasRoleData,
+    rowCount: rows.length,
+    isFetching,
+    tabHadRows: tabMemo.current.hadRows,
+  });
 
   useEffect(() => {
     const onRefresh = () => refetch();
@@ -339,11 +354,12 @@ function PositionsPage() {
           onRetry={() => refetch()}
           retrying={isFetching}
         />
-      ) : !hasRoleData || (rows.length === 0 && isFetching) ? (
+      ) : showSkeleton ? (
         // Never flash an empty state mid-load: skeletons hold the layout until the
         // roles list has actually resolved once, and while an empty tab is being
         // refreshed (QA: right after an archive the Archived tab said nothing
         // was archived while the refetch that brought the role was running).
+        // Not after Restore empties the tab: see showRolesRefreshSkeleton.
         <WorkspaceRowsSkeleton rows={5} />
       ) : rows.length === 0 ? (
         <EmptyState

@@ -104,11 +104,13 @@ function TalentPoolPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Your organization&apos;s private network of candidates.
         </p>
-        {/* The pool holds only people kept for later, so a shortlisted
-            candidate missing from it read as a short count (re-test, Dec 2026). */}
-        <p className="mt-1 text-xs text-muted-foreground">
-          It lists the people kept for future roles. Everyone on your current shortlists is under
-          Candidates.
+        {/* The pool keeps everyone the client saved for later, including people
+            still in play on the role they were saved from (listSilverMedalists
+            does not filter them out on purpose), so the line says exactly that.
+            The earlier wording promised they were elsewhere (report 18 Dec). */}
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="talent-pool-subtitle">
+          It lists everyone you&apos;ve kept for future roles, including people still in play on a
+          current role. Your full shortlists are under Candidates.
         </p>
       </header>
 

@@ -13,8 +13,13 @@ export function DemoWorkspaceLabel({ orgId }: { orgId: string | null }) {
     queryKey: ["client", "demo-status", orgId],
     queryFn: () => fn({ data: { orgId: orgId! } }),
     enabled: !!orgId,
-    staleTime: Infinity,
-    retry: false,
+    // Report 18 Dec: My profile showed no demo bar while Privacy did. The
+    // read ran once with no retry and its answer was kept for the whole
+    // session, so one failed or unauthenticated first read (the same page
+    // load where the sign-in email never arrived) hid the bar for good.
+    // Retry, and re-check after a few minutes, instead.
+    staleTime: 5 * 60 * 1000,
+    retry: 2,
   });
   return <DemoWorkspaceChip show={q.data?.isDemo === true} />;
 }

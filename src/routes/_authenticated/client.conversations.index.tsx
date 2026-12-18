@@ -23,6 +23,12 @@ import { useEmptyStateSignals } from "@/hooks/use-empty-state-signals";
 import { makeWorkspacePending } from "@/components/workspace/pending-states";
 import { relTime } from "@/components/client/overview/utils";
 import { conversationSubtitle } from "@/lib/conversations/display";
+import {
+  MessagesEmpty,
+  MessagesFrame,
+  MessagesRadarLine,
+  MessageThreadList,
+} from "@/components/client/mission/messages-radar";
 
 
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: false, width: "6xl" });
@@ -129,9 +135,9 @@ function ConversationsPage() {
   const totalCount = threadData?.items?.length ?? 0;
 
   return (
-    // data-mc-surface: Wave 1 paint (mission-control.css). Inert unless the
-    // workspace's new look wraps the page, so with it off nothing changes.
-    <div className="space-y-5" data-mc-surface="messages">
+    // MessagesFrame carries data-mc-surface="messages" (Wave 1 paint) and,
+    // with the new look on, the same centred column as the other pages.
+    <MessagesFrame>
       <header>
         <h1 className="flex items-center gap-2 text-2xl font-semibold">
           <MessageSquare className="h-6 w-6 text-primary" />
@@ -152,6 +158,8 @@ function ConversationsPage() {
           One thread per role and per candidate. Everything is mirrored to email.
         </p>
       </header>
+
+      {threadData ? <MessagesRadarLine threads={threadData.items ?? []} /> : null}
 
       {threadData?.partialError ? (
         <Alert variant="destructive" className="text-sm">
@@ -247,72 +255,78 @@ function ConversationsPage() {
           </button>
         </div>
       ) : items.length === 0 ? (
-        <SurfaceState
-          content={resolveNoMessagesState({
+        (() => {
+          const content = resolveNoMessagesState({
             activeRoles: signals?.activeRoles ?? 0,
             rolesInSetup: signals?.rolesInSetup ?? 0,
             filter: filter,
-          })}
-        />
-
+          });
+          return <MessagesEmpty content={content} classic={<SurfaceState content={content} />} />;
+        })()
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
-          {items.map((c: any) => {
-            const isHistory = false;
-            const Icon = isHistory
-              ? UserCircle
-              : c.scope === "position"
-                ? Briefcase
-                : c.scope === "candidate"
-                  ? User
-                  : MessageSquare;
+        <MessageThreadList
+          items={items}
+          orgSearch={orgSearch}
+          classic={
+            <ul className="divide-y rounded-lg border bg-card">
+              {items.map((c: any) => {
+                const isHistory = false;
+                const Icon = isHistory
+                  ? UserCircle
+                  : c.scope === "position"
+                    ? Briefcase
+                    : c.scope === "candidate"
+                      ? User
+                      : MessageSquare;
 
-            const conversationId = isHistory ? c.conversation_id : c.id;
-            const title = isHistory ? c.sender_name : c.subject;
-            // Never the title twice: a role thread's label is its title (review 3).
-            const subtitle = isHistory ? c.subject : conversationSubtitle(c.subject, c.context_label);
-            const body = isHistory ? c.body : c.last_body;
-            const timestamp = isHistory ? c.created_at : c.last_message_at;
-            const senderName = isHistory ? null : c.last_sender_name;
+                const conversationId = isHistory ? c.conversation_id : c.id;
+                const title = isHistory ? c.sender_name : c.subject;
+                // Never the title twice: a role thread's label is its title (review 3).
+                const subtitle = isHistory ? c.subject : conversationSubtitle(c.subject, c.context_label);
+                const body = isHistory ? c.body : c.last_body;
+                const timestamp = isHistory ? c.created_at : c.last_message_at;
+                const senderName = isHistory ? null : c.last_sender_name;
 
-            return (
-              <li key={c.id}>
-                <Link
-                  to="/client/conversations/$conversationId"
-                  params={{ conversationId }}
-                  search={orgSearch ? { org: orgSearch } : undefined}
-                  className="flex items-start gap-3 px-5 py-4 transition-colors hover:bg-muted/50"
-                >
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium">{title}</span>
-                      {!isHistory && c.unread > 0 && <Badge>{c.unread} new</Badge>}
-                    </div>
-                    {subtitle && (
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                        {subtitle}
-                      </p>
-                    )}
-                    <p
-                      className={cn(
-                        "mt-1 text-sm text-muted-foreground",
-                        isHistory ? "" : "line-clamp-2",
-                      )}
+                return (
+                  <li key={c.id}>
+                    <Link
+                      to="/client/conversations/$conversationId"
+                      params={{ conversationId }}
+                      search={orgSearch ? { org: orgSearch } : undefined}
+                      className="flex items-start gap-3 px-5 py-4 transition-colors hover:bg-muted/50"
                     >
-                      {!isHistory && senderName ? `${senderName}: ` : ""}
-                      {body ?? "No messages yet"}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {relTime(timestamp)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium">{title}</span>
+                          {!isHistory && c.unread > 0 && <Badge>{c.unread} new</Badge>}
+                        </div>
+                        {subtitle && (
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {subtitle}
+                          </p>
+                        )}
+                        <p
+                          className={cn(
+                            "mt-1 text-sm text-muted-foreground",
+                            isHistory ? "" : "line-clamp-2",
+                          )}
+                        >
+                          {!isHistory && senderName ? `${senderName}: ` : ""}
+                          {body ?? "No messages yet"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {relTime(timestamp)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          }
+        />
       )}
-    </div>
+    </MessagesFrame>
   );
 }

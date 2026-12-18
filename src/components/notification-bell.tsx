@@ -13,6 +13,7 @@ import {
   TIER_META,
   actorLabel,
   canDismiss,
+  groupHeadline,
   groupNotifications,
   relativeTime,
   type NotificationGroup,
@@ -430,7 +431,10 @@ function NotificationRow({
   const { lead, rule, tier, items, unread } = group;
   const meta = TIER_META[tier];
   const Icon = TIER_ICON[tier];
-  const extra = items.length - 1;
+  // Role groups ("6 new candidates for Senior Full-Stack Engineer") say their
+  // count in the title and a pill, not as "+5 more · 6 times".
+  const headline = groupHeadline(group);
+  const extra = headline.count == null ? items.length - 1 : 0;
   const actor = actorLabel(lead.actor_label, null);
   // Worst delivery state in the group: a bounced email must not hide behind a
   // sibling notification that went out fine.
@@ -478,9 +482,20 @@ function NotificationRow({
         </div>
 
         {/* What happened */}
-        <div className="mt-1 text-sm font-medium leading-snug">{lead.title}</div>
-        {lead.body && (
-          <div className="text-xs text-muted-foreground mt-0.5 leading-snug">{lead.body}</div>
+        <div className="mt-1 flex items-start gap-2">
+          <div className="min-w-0 flex-1 text-sm font-medium leading-snug">{headline.title}</div>
+          {headline.count != null && (
+            <span
+              data-notification-count
+              className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary"
+              aria-label={`${headline.count} notifications`}
+            >
+              {headline.count}
+            </span>
+          )}
+        </div>
+        {headline.body && (
+          <div className="text-xs text-muted-foreground mt-0.5 leading-snug">{headline.body}</div>
         )}
 
         {/* What it affects · why it matters */}

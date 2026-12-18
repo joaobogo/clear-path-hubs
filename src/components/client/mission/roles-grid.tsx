@@ -3,7 +3,7 @@ import { roleCardModel } from "@/lib/client/mission-role-card";
 import type { Row } from "@/components/client/position-list/position-cards";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { DeleteRoleButton } from "@/components/client/delete-role-button";
-import { isRoleArchived } from "@/lib/positions/role-archive";
+import { archivedRoleCaption, isRoleArchived } from "@/lib/positions/role-archive";
 
 /**
  * Roles list, mission control look (client experience switch on): the same
@@ -22,7 +22,10 @@ export function rowToCardRole(r: Row) {
     stage_index: r.progress ? r.progress.currentIndex : null,
     stage_count: r.progress ? r.progress.steps.length : null,
     stage_inactive: r.progress ? r.progress.inactive : null,
-    stage_caption: r.progress?.caption ?? null,
+    // An archived role says what it was, not "Role closed" (QA 18 Dec round 2).
+    stage_caption: isRoleArchived(r.status)
+      ? archivedRoleCaption({ submittedAt: r.submitted_at ?? null, approvedAt: r.approved_at ?? null })
+      : (r.progress?.caption ?? null),
     stage_hint: r.next_milestone ?? null,
     promised_shortlist_by: null,
   };

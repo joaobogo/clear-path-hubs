@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
+import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
 import { Card } from "./card";
@@ -40,4 +44,32 @@ export function RoleNotFoundCard() {
       </Card>
     </div>
   );
+}
+
+/** The loading line for a page under /client/candidates. Pure, for tests. */
+export function candidatesPendingLine(pathname: string): string {
+  return /^\/client\/candidates\/(?!reveal(?:\/|$))[^/]+\/?$/.test(pathname)
+    ? "Opening the candidate…"
+    : "Opening your candidates…";
+}
+
+/**
+ * Route pending for a client page that has no switch-aware pending of its
+ * own (QA 18 Dec round 2, item 14). Switch on: the radar pulse and one line,
+ * bounded by SkeletonTimeout. Switch off: `children`, today's skeleton.
+ */
+export function RadarPendingOr(props: { line: string; children: ReactNode }) {
+  const v2 = useClientExperienceV2();
+  if (!v2) return <>{props.children}</>;
+  return (
+    <SkeletonTimeout bare>
+      <RadarLoading line={props.line} />
+    </SkeletonTimeout>
+  );
+}
+
+/** The /client/candidates layout's pending: names what is opening. */
+export function CandidatesRoutePending(props: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  return <RadarPendingOr line={candidatesPendingLine(pathname)}>{props.children}</RadarPendingOr>;
 }

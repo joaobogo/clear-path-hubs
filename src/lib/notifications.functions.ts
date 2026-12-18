@@ -51,6 +51,13 @@ export async function emitEventFromServer(args: {
    * candidate — that rule predates this and is enforced by the guard test.
    */
   subject_label?: string | null;
+  /**
+   * The record a side's notification is about, when it is not the most
+   * specific id above. "New candidate delivered" tells the client about the
+   * role (so the bell groups repeats by role and names it), while the
+   * candidate match still identifies the event itself.
+   */
+  entity_by_audience?: Partial<Record<Audience, { type: "position"; id: string }>>;
 }) {
   // Interview scheduling is gone: never store or send these.
   if (RETIRED_SCHEDULING_EVENTS.has(args.event)) return { event_id: null, delivered: 0 };
@@ -248,7 +255,7 @@ export async function emitEventFromServer(args: {
         ),
         link_path: r.link_path ?? args.link_path ?? (r.audience === "client" && args.candidate_match_id ? `/client/candidates/${args.candidate_match_id}` : args.candidate_match_id ? `/admin/review/${args.candidate_match_id}` : null),
         // Point every notification at the exact record it is about.
-        entity_type: args.candidate_match_id
+        entity_type: args.entity_by_audience?.[r.audience]?.type ?? (args.candidate_match_id
           ? "candidate_match"
           : args.application_id
             ? "application"
@@ -256,8 +263,9 @@ export async function emitEventFromServer(args: {
               ? "position"
               : args.organization_id
                 ? "organization"
-                : null,
+                : null),
         entity_id:
+          args.entity_by_audience?.[r.audience]?.id ??
           args.candidate_match_id ??
           args.application_id ??
           args.position_id ??
@@ -444,24 +452,58 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     // blueprint ready" rows stayed for roles deleted from the workspace).
     // Only ids already on the caller's own notifications are looked up.
     const {
+      matchIdsNeedingRole,
+      notificationPositionId,
       referencedPositionIds,
+      withMatchRoles,
       withoutDeletedRoles,
     } = await import("./notifications/notification-position");
     let rows = (data ?? []) as any[];
-    const namedRoles = referencedPositionIds(rows);
-    if (namedRoles.length > 0) {
-      const { data: liveRoles, error: rolesError } = await supabaseAdmin
-        .from("positions")
-        .select("id")
-        .in("id", namedRoles);
-      // On a failed read nothing is hidden: better a stale row than a lost one.
-      if (!rolesError) {
-        rows = withoutDeletedRoles(
+    // "New candidate delivered" rows name the candidate's match, not the role.
+    // Look the role up from the match (only matches already on the caller's
+    // own notifications) so the bell can group them by role and name it.
+    const matchIds = matchIdsNeedingRole(rows);
+    if (matchIds.length > 0) {
+      const { data: matches, error: matchError } = await supabaseAdmin
+        .from("candidate_matches")
+        .select("id, position_id")
+        .in("id", matchIds);
+      if (!matchError) {
+        rows = withMatchRoles(
           rows,
-          new Set(((liveRoles ?? []) as { id: string }[]).map((p) => p.id)),
+          new Map(
+            ((matches ?? []) as { id: string; position_id: string | null }[]).map((m) => [
+              m.id,
+              m.position_id,
+            ]),
+          ),
         );
       }
     }
+    const namedRoles = referencedPositionIds(rows);
+    const roleTitleById = new Map<string, string>();
+    if (namedRoles.length > 0) {
+      const { data: liveRoles, error: rolesError } = await supabaseAdmin
+        .from("positions")
+        .select("id, title")
+        .in("id", namedRoles);
+      // On a failed read nothing is hidden: better a stale row than a lost one.
+      if (!rolesError) {
+        const live = (liveRoles ?? []) as { id: string; title: string | null }[];
+        for (const p of live) {
+          if (p.title?.trim()) roleTitleById.set(p.id.toLowerCase(), p.title.trim());
+        }
+        rows = withoutDeletedRoles(rows, new Set(live.map((p) => p.id)));
+      }
+    }
+    rows = rows.map((r: any) => {
+      const pid = notificationPositionId(r);
+      return {
+        ...r,
+        position_id: pid,
+        role_title: pid ? (roleTitleById.get(pid.toLowerCase()) ?? null) : null,
+      };
+    });
 
     // Actor enrichment. Read through the caller's own client so RLS decides
     // what they may see; when an event row is not readable we simply fall back

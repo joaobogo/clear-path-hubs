@@ -16,7 +16,10 @@ export function notificationPositionId(n: {
   entity_type?: string | null;
   entity_id?: string | null;
   link_path?: string | null;
+  /** Resolved by the bell's server function (e.g. from a candidate's match). */
+  position_id?: string | null;
 }): string | null {
+  if (n.position_id) return n.position_id.toLowerCase();
   if (n.entity_type === "position" && n.entity_id) return n.entity_id;
   const m = POSITION_PATH.exec(String(n.link_path ?? "").trim());
   return m ? m[1]!.toLowerCase() : null;
@@ -46,5 +49,35 @@ export function withoutDeletedRoles<T extends Parameters<typeof notificationPosi
   return rows.filter((r) => {
     const id = notificationPositionId(r);
     return !id || existing.has(id.toLowerCase());
+  });
+}
+
+/**
+ * Candidate matches whose role is not yet known, once each. "New candidate
+ * delivered" rows were written with the candidate's match as their entity, so
+ * the role has to be looked up from the match before the bell can group them
+ * by role and name it (review 18 Dec: 15 lines, none naming the role).
+ */
+export function matchIdsNeedingRole(
+  rows: readonly Parameters<typeof notificationPositionId>[0][],
+): string[] {
+  const ids = new Set<string>();
+  for (const r of rows) {
+    if (r.entity_type === "candidate_match" && r.entity_id && !notificationPositionId(r)) {
+      ids.add(r.entity_id);
+    }
+  }
+  return [...ids];
+}
+
+/** Adds the role id found for each candidate match to its notifications. */
+export function withMatchRoles<T extends Parameters<typeof notificationPositionId>[0]>(
+  rows: readonly T[],
+  positionByMatch: ReadonlyMap<string, string | null>,
+): T[] {
+  return rows.map((r) => {
+    if (r.position_id || r.entity_type !== "candidate_match" || !r.entity_id) return r;
+    const pid = positionByMatch.get(r.entity_id);
+    return pid ? { ...r, position_id: pid } : r;
   });
 }

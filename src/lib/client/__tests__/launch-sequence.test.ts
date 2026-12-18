@@ -6,6 +6,8 @@ import {
   replayDelays,
   LAUNCH_EYEBROW,
   REVIEW_EYEBROW,
+  UNDER_REVIEW_HEADLINE,
+  launchStepShortLabel,
   type LaunchSequenceInput,
 } from "../launch-sequence";
 import { REVIEW_SENTENCE } from "@/config/cta";
@@ -205,16 +207,19 @@ describe("launch sequence: a submitted role is under review, not launching (F-30
     const m = launchSequenceModel(base);
     expect(m.eyebrow).toBe(REVIEW_EYEBROW);
     expect(m.eyebrow).not.toBe(LAUNCH_EYEBROW);
-    expect(m.headline).toBe("Under review — we review it within 1 business day, then the agents start");
+    expect(m.headline).toBe("Role received. We review it within 1 business day.");
     expect(m.headline).not.toMatch(/deploying|launching/i);
   });
 
-  it("while the blueprint is still being read, the eyebrow already says under review", () => {
+  it("while the blueprint is still being read, the one headline already says under review (round 2, item 13)", () => {
     const base = input("analyzing_jd");
     base.position.status = "submitted";
     const m = launchSequenceModel(base);
     expect(m.eyebrow).toBe(REVIEW_EYEBROW);
-    expect(m.headline).toBe("Reading your job description…");
+    expect(m.eyebrow).not.toMatch(/under review/i);
+    expect(m.headline).toBe("Role received. We review it within 1 business day.");
+    expect(m.headline).not.toMatch(/starting|analys|reading/i);
+    expect(m.reviewNote).toBeNull();
   });
 
   it("an approved or active role keeps the launch wording", () => {
@@ -226,13 +231,15 @@ describe("launch sequence: a submitted role is under review, not launching (F-30
   });
 });
 
-describe("launch sequence: a role under review says when the agents start (QA 18 Dec, finding 3)", () => {
-  it.each(["queued", "analyzing_jd", "researching_company", "drafting_blueprint"])(
-    "submitted, blueprint %s: the review sentence sits under the headline",
+describe("launch sequence: a role under review shows one headline (QA 18 Dec round 2, item 13)", () => {
+  it.each(["queued", "analyzing_jd", "researching_company", "drafting_blueprint", "ready"])(
+    "submitted, blueprint %s: one headline, no second review sentence",
     (bs) => {
       const base = input(bs);
       base.position.status = "submitted";
-      expect(launchSequenceModel(base).reviewNote).toBe(REVIEW_SENTENCE);
+      const m = launchSequenceModel(base);
+      expect(m.headline).toBe(UNDER_REVIEW_HEADLINE);
+      expect(m.reviewNote).toBeNull();
     },
   );
 
@@ -240,8 +247,22 @@ describe("launch sequence: a role under review says when the agents start (QA 18
     for (const status of ["under_review", "needs_clarification"]) {
       const base = input("analyzing_jd");
       base.position.status = status;
-      expect(launchSequenceModel(base).reviewNote).toBe(REVIEW_SENTENCE);
+      expect(launchSequenceModel(base).headline).toBe(UNDER_REVIEW_HEADLINE);
     }
+  });
+
+  it("short step labels for under the bar, full names kept", () => {
+    expect(LAUNCH_STEPS.map(launchStepShortLabel)).toEqual([
+      "Received",
+      "Job description",
+      "Company",
+      "Blueprint",
+      "Channels",
+      "Quality check",
+    ]);
+    // Two words at most, so a label is never more than two lines.
+    for (const l of LAUNCH_STEPS.map(launchStepShortLabel)) expect(l.split(" ").length).toBeLessThanOrEqual(2);
+    expect(launchStepShortLabel("Something new")).toBe("Something new");
   });
 
   it("not repeated when the headline already says it", () => {

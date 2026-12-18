@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { KANBAN_COLUMNS } from "@/components/client/position-detail/constants";
 
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -88,7 +89,7 @@ describe("role states (findings 1–3)", () => {
     expect(page).toContain("<SetupStepsDisclosure");
     expect(page).toContain("const quietV2 = draftV2 ||");
     expect(page).toContain("{quietV2 ? null : (\n      <section aria-label=\"Role numbers\"");
-    expect(page).toContain("label={draftV2 || archivedV2 ? null :");
+    expect(page).toContain("label={draftV2 || archivedV2 || liveV2 ? null :");
   });
 
   it("the blueprint panel's new options are presentational: hooks run first", () => {
@@ -164,7 +165,18 @@ describe("board (finding 4)", () => {
     const board = src("src/components/client/position-detail/pipeline-board.tsx");
     expect(board).toContain("compact={experienceV2}");
     expect(board).toContain("{experienceV2 && moreToRight ? (");
-    expect(src("src/components/client/candidate-score-badge.tsx")).toContain('${compact ? " whitespace-nowrap" : ""}');
+    expect(src("src/components/client/candidate-score-badge.tsx")).toContain('${compact ? "gap-1 px-2 text-[11px] whitespace-nowrap"');
+  });
+
+  it("round 2 (item 11): six columns fit at 1440px, short header and pill words", () => {
+    // ~1,073px of content at 1440px: 6 × 10rem + 5 gaps = 1,020px.
+    expect(6 * 160 + 5 * 12).toBeLessThanOrEqual(1073);
+    const board = src("src/components/client/position-detail/pipeline-board.tsx");
+    expect(board).toContain("lg:auto-cols-[minmax(10rem,1fr)]");
+    expect(board).toContain("{col.short ?? col.label}");
+    expect(KANBAN_COLUMNS.find((c) => c.key === "delivered")?.short).toBe("To review");
+    expect(compactBandHeadline("Exceptional")).toBe("Excellent");
+    expect(compactBandHeadline("Consider")).toBe("Consider");
   });
 });
 

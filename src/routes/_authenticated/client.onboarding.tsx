@@ -1,11 +1,7 @@
 import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
 import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingWizard } from "@/components/client/onboarding/onboarding-wizard";
-import {
-  ONBOARDING_STEPS,
-  ONBOARDING_TOTAL_MINUTES,
-  formatMinutes,
-} from "@/lib/onboarding/onboarding-steps";
+import { SetupIntro } from "@/components/client/onboarding/setup-intro";
 
 export const Route = createFileRoute("/_authenticated/client/onboarding")({
   head: () => ({
@@ -41,10 +37,7 @@ function OnboardingPage() {
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="setup">
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">Set up your hiring system</h1>
-        <p className="max-w-2xl text-muted-foreground">
-          {ONBOARDING_STEPS.length} steps, {formatMinutes(ONBOARDING_TOTAL_MINUTES)} in total.
-          Everything saves as you go, so you can stop at any point and continue later.
-        </p>
+        <SetupIntro />
       </header>
       <OnboardingWizard />
     </div>

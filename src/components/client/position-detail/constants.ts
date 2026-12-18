@@ -1,8 +1,13 @@
 import { type MatchStage } from "@/lib/client-match-stage";
 import { PIPELINE_STAGE_DISPLAY } from "@/lib/client/stage-display";
 
-export const KANBAN_COLUMNS: { key: MatchStage; label: string }[] = [
-  { key: "delivered", label: PIPELINE_STAGE_DISPLAY.delivered },
+/**
+ * `label` is the full stage name (accessible names, menus). `short`, when set,
+ * is the column header on the board, so all six headers stay on one line at
+ * 1440px (QA 18 Dec round 2, item 11: "Awaiting your review" wrapped).
+ */
+export const KANBAN_COLUMNS: { key: MatchStage; label: string; short?: string }[] = [
+  { key: "delivered", label: PIPELINE_STAGE_DISPLAY.delivered, short: "To review" },
   { key: "shortlisted", label: PIPELINE_STAGE_DISPLAY.shortlisted },
   { key: "interview_process", label: PIPELINE_STAGE_DISPLAY.interview_process },
   { key: "offer", label: PIPELINE_STAGE_DISPLAY.offer },

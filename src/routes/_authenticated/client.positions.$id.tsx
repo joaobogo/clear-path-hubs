@@ -30,7 +30,7 @@ import { PoolMatchesLine } from "@/components/client/position-detail/pool-matche
 import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
 import { RoleBlueprint } from "@/components/product/role-blueprint";
 import { RoleStoryPanel } from "@/components/client/position-detail/role-story";
-import { useDetailCrumb } from "@/lib/workspace/crumb-label";
+import { NOT_FOUND_CRUMB, useDetailCrumb } from "@/lib/workspace/crumb-label";
 import { kpiCacheKeys } from "@/lib/kpis/cache-keys";
 import { positionDetailQuery } from "@/lib/client-position-detail-query";
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
@@ -53,7 +53,9 @@ import {
   isUnderReviewRole,
   launchSetupComplete,
   liveRoleRadarHeader,
+  liveRolePrimaryAction,
   reviewNextLine,
+  withoutRepeatedNextStep,
 } from "@/lib/client/role-radar-header";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
@@ -109,6 +111,9 @@ function RolePagePending() {
 
 function RoleNotFound() {
   const experienceV2 = useClientExperienceV2();
+  // QA 18 Dec round 2 (item 14): the breadcrumb used to stay on its loading
+  // bar ("Roles / ▭") for a deleted role. Say what is true.
+  useDetailCrumb(NOT_FOUND_CRUMB);
   if (experienceV2) return <RoleNotFoundCard />;
   return <div className="p-8">Role not found.</div>;
 }
@@ -270,6 +275,14 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         pipelineLine: summary.pipeline_line ?? null,
       })
     : null;
+  const livePrimary = liveV2
+    ? liveRolePrimaryAction({
+        waitingOnYou,
+        actionRequired: summary.action_required ?? null,
+        target: (summary.action_target ?? null) as AnyRow,
+        positionId: id,
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -313,14 +326,28 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       {liveRadar ? (
         <LiveRoleRadarHeader
           model={liveRadar}
+          // QA 18 Dec round 2 (live role overview): the radar card is the one
+          // place that says what is waiting, with ONE primary button (it
+          // replaces the "Next step" row), and "Where we are" folds into a
+          // slim stage bar here.
+          stage={
+            data.progress
+              ? {
+                  index: (data.progress as AnyRow).currentIndex ?? 0,
+                  count: (data.progress as AnyRow).steps?.length ?? 0,
+                  inactive: !!(data.progress as AnyRow).inactive,
+                  caption: (data.progress as AnyRow).caption ?? null,
+                }
+              : null
+          }
           action={
-            waitingOnYou > 0 ? (
+            livePrimary ? (
               <ButtonLink
                 variant="primary"
                 to="/client/candidates"
-                search={{ position: id, ...(orgSearchParam ? { org: orgSearchParam } : {}) }}
+                search={{ ...livePrimary.search, ...(orgSearchParam ? { org: orgSearchParam } : {}) }}
               >
-                Review candidates
+                {livePrimary.label}
               </ButtonLink>
             ) : null
           }
@@ -382,10 +409,13 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           every word from computeRoleLaunchState. */}
       {experienceV2 && setupBlocksV2 && (data as AnyRow).launch ? (
         <MissionLaunchPanel
-          model={missionLaunchModel((data as AnyRow).launch, {
-            positionStatus: position.status as string | null,
-            hasCandidates: inProgress + Number(summary.hires ?? 0) > 0,
-          })}
+          model={withoutRepeatedNextStep(
+            missionLaunchModel((data as AnyRow).launch, {
+              positionStatus: position.status as string | null,
+              hasCandidates: inProgress + Number(summary.hires ?? 0) > 0,
+            }),
+            liveV2,
+          )}
           roleTitle={String(position.title ?? "")}
           positionId={id}
           collapseSetup={
@@ -395,7 +425,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       ) : null}
 
       <RoleNextStep
-        label={draftV2 || archivedV2 ? null : (summary.action_required ?? null)}
+        label={draftV2 || archivedV2 || liveV2 ? null : (summary.action_required ?? null)}
         target={summary.action_target ?? null}
         positionId={id}
         org={orgSearchParam ?? undefined}
@@ -419,7 +449,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         </div>
       )}
 
-      {draftV2 || archivedV2 || reviewV2 ? null : (
+      {draftV2 || archivedV2 || reviewV2 || liveV2 ? null : (
         <RoleStatusSection
           progress={data.progress}
           pipelineLine={
@@ -431,12 +461,15 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       )}
 
       {quietV2 ? null : (
-      <section aria-label="Role numbers" className="grid grid-cols-3 gap-3">
-        <RoleNumber
-          label="Waiting on you"
-          value={waitingOnYou}
-          tone={waitingOnYou > 0 ? "warning" : "default"}
-        />
+      <section aria-label="Role numbers" className={`grid gap-3 ${liveV2 ? "grid-cols-2" : "grid-cols-3"}`}>
+        {/* Live role, switch on: the radar card already says what waits on you. */}
+        {liveV2 ? null : (
+          <RoleNumber
+            label="Waiting on you"
+            value={waitingOnYou}
+            tone={waitingOnYou > 0 ? "warning" : "default"}
+          />
+        )}
         <RoleNumber label="In progress" value={inProgress} />
         <RoleNumber
           label="Hired"

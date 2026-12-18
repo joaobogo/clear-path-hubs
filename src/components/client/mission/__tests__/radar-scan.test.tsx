@@ -38,11 +38,13 @@ describe("Screen 4 · Deep Search Radar prepares your role (spec section 6)", ()
     expect(m.title).toBe("Deep Search Radar is preparing your role…");
     expect(m.eyebrow).toBe("DEEP SEARCH RADAR · PREPARING YOUR ROLE");
     // Even with a summary and a commitment passed in, no number before ready.
-    for (const t of m.tiles.filter((t) => t.label !== "Status")) expect(t.value).toBe(SCAN_PENDING);
+    // QA 18 Dec round 2 (item 10): no "…" tiles before ready, only the checklist.
+    expect(m.tiles).toEqual([]);
     const text = textOf(render(status, { summary: SUMMARY, commitment: COMMITMENT }));
     expect(text).not.toMatch(/\d/);
     expect(text).toContain(RADAR_SCAN_STEPS[step]);
-    expect(text).toContain("Preparing");
+    expect(text).not.toContain("Must-haves found");
+    expect(text).not.toContain("Blueprint confidence");
   });
 
   it("ready → all steps done, numbers from the summary and commitment", () => {

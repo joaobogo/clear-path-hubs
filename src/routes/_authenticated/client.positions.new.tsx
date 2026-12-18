@@ -196,7 +196,14 @@ function NewRolePage() {
               <SecondaryButton onClick={() => void router.navigate({ to: "/client/positions" })} disabled={busy}>
                 Cancel
               </SecondaryButton>
-              <PrimaryButton disabled={!valid || busy} onClick={() => void startRole()} data-qa-action="client-new-role-submit">
+              {/* A fixed minimum width: the label changes to "Reading…" and
+                  "Creating…", and Cancel beside it must not jump. */}
+              <PrimaryButton
+                disabled={!valid || busy}
+                onClick={() => void startRole()}
+                data-qa-action="client-new-role-submit"
+                className="min-w-[14rem] justify-center text-center"
+              >
                 {/* The radar line beside it says what is being read. */}
                 {jd.reading ? "Reading…" : submitLabel}
               </PrimaryButton>

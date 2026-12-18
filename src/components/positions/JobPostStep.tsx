@@ -1,6 +1,7 @@
 // Step 6 of the position wizard: employer-brand personalisation of the public
 // job post, plus a live desktop/mobile preview of what candidates will see.
 import { useState } from "react";
+import { answerTypeLabel } from "@/lib/positions/answer-type-label";
 import { travelText } from "@/lib/requisition-schema";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -389,7 +390,7 @@ export function JobPostStep({
                     <li key={`${q.question}-${i}`}>
                       {q.question}
                       {q.required ? " *" : ""}{" "}
-                      <span className="text-xs">({q.answer_type})</span>
+                      <span className="text-xs">({answerTypeLabel(q.answer_type)})</span>
                     </li>
                   ))}
                 </ol>

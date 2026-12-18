@@ -98,15 +98,11 @@ export function radarScanModel(input: RadarScanInput): RadarScanModel {
     state: (ready || i < s.index ? "done" : i === s.index ? "active" : "pending") as ScanStepState,
   }));
 
+  // Before ready there are no tiles at all (QA 18 Dec round 2, item 10): five
+  // "…" tiles read as broken numbers. The 4-step checklist does the work and
+  // the tiles appear once the blueprint exists.
   const tiles: RadarScanModel["tiles"] = [];
-  const pending = (label: string) => tiles.push({ label, value: SCAN_PENDING, pending: true });
-  if (!ready) {
-    pending("Must-haves found");
-    pending("Screening questions");
-    pending("Blueprint confidence");
-    pending("Shortlist size");
-    pending("First shortlist");
-  } else {
+  if (ready) {
     const sum = input.summary ?? null;
     if (sum) {
       tiles.push({ label: "Must-haves found", value: String(sum.mustHaves), pending: false });
@@ -129,7 +125,7 @@ export function radarScanModel(input: RadarScanInput): RadarScanModel {
       });
     }
   }
-  tiles.push({ label: "Status", value: ready ? "Ready" : "Preparing", pending: false });
+  if (ready) tiles.push({ label: "Status", value: "Ready", pending: false });
 
   return {
     phase: ready ? "ready" : "preparing",

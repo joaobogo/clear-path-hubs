@@ -14,7 +14,7 @@ import { QueryErrorCard } from "@/components/client/query-error";
 import { LaunchSequence } from "@/components/client/mission/launch-sequence";
 import { SecondaryButton } from "@/components/client/mission/buttons";
 import { GeneratedBlueprintPanel } from "@/components/positions/generated-blueprint-panel";
-import { launchSequenceModel } from "@/lib/client/launch-sequence";
+import { launchSequenceModel, REVIEW_STATUSES } from "@/lib/client/launch-sequence";
 import { blueprintSummary } from "@/lib/blueprint-summary";
 import {
   getDemoReplayRole,
@@ -258,6 +258,11 @@ function LaunchView({ orgId, positionId, companyName }: { orgId: string; positio
           onConfirm={() => confirm.mutate()}
           confirming={confirm.isPending}
           hideStageList
+          // QA 18 Dec round 2 (item 13): a role under review shows one
+          // headline above. "Analysing your role…" under it was a fourth
+          // message; the panel appears once the brief is ready. Starting and
+          // polling still run (presentational only), as on the role page.
+          onlyWhenReady={REVIEW_STATUSES.has(String(position.status ?? ""))}
         />
       </div>
     </div>

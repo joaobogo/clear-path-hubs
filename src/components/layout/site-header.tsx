@@ -7,7 +7,6 @@ import { Briefcase, ChevronDown, ChevronRight, Menu } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionContext } from "@/lib/auth.functions";
 import { landingPathForRole } from "@/lib/roles";
-import { ProductionLink } from "@/components/marketing/production-link";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { RunLinkButton } from "@/components/system/run-button";
 import {
@@ -252,12 +251,16 @@ export function SiteHeader() {
               Book a call
             </BookCallButton>
           ) : null}
-          <ProductionLink
+          {/* A plain in-app link: on a preview build, Sign in (and Open
+              workspace) stay on the preview. It used ProductionLink, which
+              sent the click to taasflow.com from any non-production host
+              (report 18 Dec). */}
+          <Link
             to={signIn.to}
             className={cn(linkClass, inactiveClass, "hidden lg:inline-flex")}
           >
             {signIn.label}
-          </ProductionLink>
+          </Link>
           <RunLinkButton
             to={primary.to}
             size="sm"
@@ -349,12 +352,12 @@ export function SiteHeader() {
                     Book a call
                   </BookCallButton>
                 ) : null}
-                <ProductionLink
+                <Link
                   to={signIn.to}
                   className="flex min-h-11 items-center justify-center text-sm font-medium text-[color:var(--ink)]"
                 >
                   {signIn.label}
-                </ProductionLink>
+                </Link>
               </div>
             </SheetContent>
           </Sheet>

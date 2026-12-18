@@ -172,6 +172,17 @@ export function remainingMinutes(complete: readonly OnboardingStepId[]): number 
   );
 }
 
+/**
+ * The line under the Setup title. Once every step is done the step count and
+ * time estimate stop being true, so it says so (report 18 Dec: it still read
+ * "10 steps, about 31 min" with all ten done).
+ */
+export function setupIntroText(complete: readonly OnboardingStepId[] | null | undefined): string {
+  const allDone = !!complete && ONBOARDING_STEPS.every((s) => complete.includes(s.id));
+  if (allDone) return "All set · edit anything below.";
+  return `${ONBOARDING_STEPS.length} steps, ${formatMinutes(ONBOARDING_TOTAL_MINUTES)} in total. Everything saves as you go, so you can stop at any point and continue later.`;
+}
+
 export function formatMinutes(mins: number): string {
   if (mins <= 0) return "no time left";
   if (mins < 60) return `about ${mins} min`;

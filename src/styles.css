@@ -258,6 +258,27 @@
   }
 }
 
+/* Scroll lock for menus, selects and dialogs (review 18 Dec, "dropdowns
+ * knock the whole app out of place").
+ * Radix locks page scroll by putting `overflow: hidden` on <body>. Because
+ * html has `overflow-x: clip` (above), the body's overflow is no longer
+ * handed to the viewport, so <body> itself becomes a scroll container: the
+ * window snaps back to the top, sticky bars (sidebar, top bar) stop sticking
+ * and the menu opens off-screen. Lock on <html> instead, which does go to the
+ * viewport, so the page stays exactly where it was. Wheel and touch scrolling
+ * are still blocked by Radix itself. */
+html:has(> body[data-scroll-locked]) {
+  overflow: hidden !important;
+}
+html:has(> body[data-scroll-locked]) > body[data-scroll-locked] {
+  overflow: visible !important;
+}
+/* The workspace keeps the scrollbar's space (scrollbar-gutter: stable in
+ * workspace-system.css), so Radix's make-up margin would push it sideways. */
+html:has([data-workspace-role]) > body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
 @keyframes dash {
   from { stroke-dashoffset: 200; }
   to { stroke-dashoffset: 0; }

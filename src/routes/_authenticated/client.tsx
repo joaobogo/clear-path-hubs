@@ -473,19 +473,30 @@ function ClientLayout() {
   );
 }
 
+/**
+ * Shown before the workspace's look is known (first visit on a device, and on
+ * a hard reload before the browser has read the remembered answer: the server
+ * cannot know it). QA 18 Dec round 2 (item 14): this used to be three big grey
+ * blocks with no shell for 3–5 s. Now a neutral frame both looks share: the
+ * shell background, the sidebar's footprint, and one quiet line with a soft
+ * pulse in the primary colour. No grey blocks, nothing that has to swap style.
+ */
 function ExperienceLoadingSkeleton() {
   return (
     <div
-      className="min-h-screen bg-background"
+      className="flex min-h-dvh w-full"
+      style={{ background: "var(--taas-shell-bg-gradient)" }}
       aria-busy="true"
       aria-live="polite"
       data-testid="client-experience-loading"
     >
-      <span className="sr-only">Loading your workspace…</span>
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6">
-        <div className="h-8 w-1/3 animate-pulse rounded bg-muted" />
-        <div className="h-40 w-full animate-pulse rounded bg-muted" />
-        <div className="h-40 w-full animate-pulse rounded bg-muted" />
+      <div className="hidden w-64 shrink-0 border-r border-border/60 bg-card/50 lg:block" aria-hidden="true" />
+      <div className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+        <span className="relative inline-flex h-10 w-10" aria-hidden="true">
+          <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
+          <span className="relative inline-flex h-10 w-10 rounded-full border-2 border-primary/30 bg-primary/10" />
+        </span>
+        <p className="text-sm font-medium text-muted-foreground">Opening your workspace…</p>
       </div>
     </div>
   );

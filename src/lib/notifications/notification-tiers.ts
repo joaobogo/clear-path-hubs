@@ -97,6 +97,13 @@ export type NotificationRule = {
    * not certain (see `isSafeForUncertainAudience`).
    */
   candidateSensitive?: boolean;
+  /**
+   * Repeats of this event are grouped by the role they belong to rather than
+   * by their own record, and the row names the role ("6 new candidates for
+   * Senior Full-Stack Engineer"). Each item stays its own decision on the
+   * role's page; the bell only needs to say how many arrived where.
+   */
+  groupByRole?: boolean;
 };
 
 const RULES: Partial<Record<EventType, NotificationRule>> = {
@@ -258,6 +265,7 @@ const RULES: Partial<Record<EventType, NotificationRule>> = {
     dismissal: "manual",
     group: "Candidates",
     candidateSensitive: true,
+    groupByRole: true,
   },
   scoring_completed: {
     tier: "informational",
@@ -533,6 +541,12 @@ export type NotificationRecord = {
   actor_label?: string | null;
   /** Email delivery state for this notification, when an email was attempted. */
   delivery_state?: string | null;
+  /** Who the row was written for (client / candidate / admin), when known. */
+  audience?: string | null;
+  /** The role this notification belongs to, when known (resolved on the server). */
+  position_id?: string | null;
+  /** That role's title, when known. */
+  role_title?: string | null;
 };
 
 export type NotificationGroup = {
@@ -563,8 +577,10 @@ export function groupNotifications(
     // A notification that names its role only in its link still groups by
     // that role, so repeats about one role read as one row and different
     // roles stay apart.
-    const subject = item.entity_id ?? notificationPositionId(item) ?? "workspace";
-    const key = `${rule.tier}:${rule.group}:${subject}`;
+    const roleId = byRole(rule, item) ? notificationPositionId(item) : null;
+    const key = roleId
+      ? `${rule.tier}:${rule.group}:${item.event_type}:role:${roleId}`
+      : `${rule.tier}:${rule.group}:${item.entity_id ?? notificationPositionId(item) ?? "workspace"}`;
     const existing = buckets.get(key);
     if (existing) {
       existing.items.push(item);
@@ -589,6 +605,49 @@ export function groupNotifications(
     const d = TIER_META[a.tier].order - TIER_META[b.tier].order;
     return d !== 0 ? d : b.latestAt.localeCompare(a.latestAt);
   });
+}
+
+/** Role grouping is for the client's bell; a candidate's own rows keep their copy. */
+function byRole(rule: NotificationRule, item: Pick<NotificationRecord, "audience">): boolean {
+  return !!rule.groupByRole && (item.audience == null || item.audience === "client");
+}
+
+/** The role a group is about, by name, when every item in it shares one. */
+export function groupRoleTitle(group: Pick<NotificationGroup, "items">): string | null {
+  const titles = new Set(
+    group.items.map((n) => n.role_title?.trim() || null).filter((t): t is string => !!t),
+  );
+  return titles.size === 1 ? [...titles][0]! : null;
+}
+
+/**
+ * What a grouped row says. Events grouped by role read as one count about one
+ * named role ("6 new candidates for Senior Full-Stack Engineer") with the count
+ * shown as a pill; everything else shows its newest item's own copy.
+ */
+export function groupHeadline(group: Pick<NotificationGroup, "rule" | "lead" | "items">): {
+  title: string;
+  body: string | null;
+  /** Shown as a count pill; null when the row is a single item or not a role group. */
+  count: number | null;
+} {
+  const { rule, lead, items } = group;
+  if (!byRole(rule, lead)) return { title: lead.title, body: lead.body, count: null };
+  const role = groupRoleTitle(group);
+  const n = items.length;
+  if (lead.event_type === "candidate_published") {
+    const what = n === 1 ? "New candidate" : `${n} new candidates`;
+    return {
+      title: role ? `${what} for ${role}` : n === 1 ? lead.title : `${what} delivered`,
+      body: n === 1 ? lead.body : "Each one is ready for your review.",
+      count: n > 1 ? n : null,
+    };
+  }
+  return {
+    title: role ? `${lead.title} · ${role}` : lead.title,
+    body: lead.body,
+    count: n > 1 ? n : null,
+  };
 }
 
 /** Critical items are never clearable from the inbox — only resolvable. */

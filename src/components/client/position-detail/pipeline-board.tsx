@@ -106,13 +106,16 @@ export function PipelineBoard({
       {/* Six columns side by side only with room for each (QA M4: at 1150px
           beside the sidebar they clipped "SHORTLISTE" and "Exceptiona"). From
           lg the columns keep a minimum width and the row scrolls sideways.
-          QA 18 Dec (finding 4): 11rem fits all six in the role page's column
-          at 1456px; narrower, a fade on the right edge says there is more. */}
+          QA 18 Dec (finding 4): a fade on the right edge says there is more,
+          shown only while it truly overflows. Round 2 (item 11): at 1440px the
+          content column is ~1,073px and 6 × 11rem + gaps needed 1,116px, so
+          the minimum is 10rem (6 × 160 + 5 × 12 = 1,020px) and the headers
+          and fit pills use short words. */}
       <div className="relative">
       <div
         ref={scrollRef}
         onScroll={updateScrollCue}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(11rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(10rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
         role="list"
         aria-label="Candidates by stage"
       >
@@ -144,8 +147,11 @@ export function PipelineBoard({
               }}
             >
               <div className="flex items-start justify-between gap-2 px-1 mb-2 select-none pointer-events-none">
-                <div className="min-w-0 text-xs font-medium uppercase tracking-wide [overflow-wrap:normal] [word-break:keep-all]">
-                  {col.label}
+                <div
+                  className="min-w-0 text-xs font-medium uppercase tracking-wide [overflow-wrap:normal] [word-break:keep-all]"
+                  title={col.short ? col.label : undefined}
+                >
+                  {col.short ?? col.label}
                 </div>
                 <div className="shrink-0 rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
                   {byStage[col.key].length}

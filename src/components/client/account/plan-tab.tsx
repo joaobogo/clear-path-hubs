@@ -69,13 +69,15 @@ export function PlanTab() {
     // commitments read as cards (mission-control.css); inert with it off.
     <div className="space-y-8" data-mc-surface="plan">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          Plan and pricing
+        {/* One title, the tab's own name; an h2 under the Account page's h1
+            (it was a second top-level title with another name: report 18 Dec). */}
+        <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+          Plan &amp; billing
           <InfoTip
-            label="About plan and pricing"
+            label="About plan and billing"
             text={`Every price here is the price on our public pricing page. ${TURNAROUND_LABEL} applies to every plan.`}
           />
-        </h1>
+        </h2>
       </div>
 
       {/* Switch on only: one Radar line from the plan the panel below reads. */}

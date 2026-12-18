@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { RadarPortalSkin } from "./radar-portal-skin";
 
 /**
  * The one wrapper that turns the client area into mission control.
@@ -23,7 +24,9 @@ export function MissionControlScope({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className="tf-mc" data-motion={visible ? "on" : "paused"} data-client-experience="v2">
-      {children}
+      {/* Dialogs and menus are portalled outside this div; they wear the
+          scope through the skin instead. */}
+      <RadarPortalSkin>{children}</RadarPortalSkin>
     </div>
   );
 }

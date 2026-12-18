@@ -39,10 +39,15 @@ describe("Phase 5 · same payloads, same rules", () => {
     const wiz = read("src/components/positions/PositionEditWizard.tsx");
     const uses = wiz.split("\n").filter((l) => l.includes("radarGuide"));
     // prop, its doc, the default, the guide and the button label, plus the
-    // presentation-only surface marker and title size (QA 17 Dec): nothing else.
+    // presentation-only surface marker and title size (QA 17 Dec), and the
+    // in-place summary (test report 18 Dec), whose saves run the same
+    // saveMutation as the Save button: nothing else.
     for (const l of uses)
-      expect(l).toMatch(/radarGuide(\?: boolean| = false,| && \(| \? DEPLOY_LABEL| \? "wizard" : undefined\}|$)/);
-    expect(uses.length).toBe(6);
+      expect(l).toMatch(
+        /radarGuide(\?: boolean| = false,| && \(| \? DEPLOY_LABEL| \? "wizard" : undefined\}|$| && audience === "client";$)/,
+      );
+    expect(uses.length).toBe(7);
+    expect(wiz).toContain("await saveMutation.mutateAsync({ form: next, quiet: true });");
   });
   it("the new-role page calls the same create with the same input either way", () => {
     const page = read("src/routes/_authenticated/client.positions.new.tsx");

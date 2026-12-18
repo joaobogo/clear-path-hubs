@@ -38,6 +38,12 @@ export function useCrumbLabel(): string | null {
   );
 }
 
+/**
+ * What a detail page publishes when its record does not exist or is not
+ * shared, so the breadcrumb never stays on its loading bar ("Roles / ▭").
+ */
+export const NOT_FOUND_CRUMB = "Not found";
+
 /** Detail-page side: publish a label for as long as this page is mounted. */
 export function useDetailCrumb(next: string | null | undefined) {
   // Publish synchronously so the workspace breadcrumb updates before the browser

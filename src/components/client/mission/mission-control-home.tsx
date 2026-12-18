@@ -234,8 +234,6 @@ export function MissionControlHome() {
         </div>
       )}
 
-      <RoleDetailsNeededBanner roles={o.rolesNeedingDetails} sourcingLive={(kpis?.active_positions ?? 0) > 0} />
-
       {PAYMENTS_ENABLED && o.pendingRoles.length > 0 && (
         <div className="space-y-3">
           {o.pendingRoles.map((r) => (
@@ -281,6 +279,14 @@ export function MissionControlHome() {
       ) : overviewPanel.isError && !data ? null : (
         <RadarBriefingCard briefing={briefing} canCreateRoles={canSubmit} />
       )}
+
+      {/* Optional polish sits under the hero as one slim row, so the hero and
+          the shortlist stay on the first screen (report 18 Dec). */}
+      <RoleDetailsNeededBanner
+        roles={o.rolesNeedingDetails}
+        sourcingLive={(kpis?.active_positions ?? 0) > 0}
+        slim
+      />
 
       {/* Screen 7 entry: candidates delivered since this user's last visit. */}
       {newCandidates > 0 && o.lastSeen ? (

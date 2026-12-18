@@ -94,6 +94,7 @@ export function SurfaceState({
   onAction,
   onSecondaryAction,
   compact = false,
+  hideStatus = false,
   className,
 }: {
   content: SurfaceStateContent;
@@ -101,6 +102,12 @@ export function SurfaceState({
   onAction?: () => void;
   onSecondaryAction?: () => void;
   compact?: boolean;
+  /**
+   * Leave out the Status and Right now boxes where they say nothing the
+   * title does not (the Archived tab: "Nothing is happening in this area
+   * right now"; report 18 Dec). What fills it, and timing, stay.
+   */
+  hideStatus?: boolean;
   className?: string;
 }) {
   const Icon = ICONS[content.icon];
@@ -134,6 +141,8 @@ export function SurfaceState({
       </div>
 
       <dl className={cn("mt-4 grid gap-2 text-sm", compact ? "" : "sm:grid-cols-2")}>
+        {hideStatus ? null : (
+        <>
         <div className="rounded-lg bg-muted/40 px-3 py-2">
           <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">Status</dt>
           <dd className={cn("mt-0.5 flex items-start gap-1.5 text-[13px]", tone.badge)}>
@@ -147,6 +156,8 @@ export function SurfaceState({
           </dt>
           <dd className="mt-0.5 text-[13px] text-foreground/90">{content.activity}</dd>
         </div>
+        </>
+        )}
         <div className="rounded-lg bg-muted/40 px-3 py-2 sm:col-span-2">
           <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">
             What fills this

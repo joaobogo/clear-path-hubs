@@ -20,7 +20,7 @@ const css = src("src/styles/mission-control.css");
 
 describe("H2 · Radar stat tiles lay out at every width", () => {
   it("uses the container layout and tiles with a minimum width", () => {
-    const html = renderToStaticMarkup(createElement(RadarScan, { model: radarScanModel({ blueprintStatus: "analyzing_jd" }) }));
+    const html = renderToStaticMarkup(createElement(RadarScan, { model: radarScanModel({ blueprintStatus: "ready", summary: { mustHaves: 4, screeningQuestions: 3, confidence: 0.8 } }) }));
     expect(html).toContain("mc-scan ");
     expect(html).toContain("mc-scan__layout");
     expect(html).toContain("mc-scan__tiles");
@@ -49,7 +49,7 @@ describe("H3 · a draft says one thing", () => {
     expect(page).toContain("const radarScanShown = experienceV2 && !draftV2 &&");
     expect(page).toContain("experienceV2 && setupBlocksV2 && (data as AnyRow).launch");
     expect(page).toContain("const setupBlocksV2 = experienceV2 && !draftV2 && !archivedV2 && !reviewV2;");
-    expect(page).toContain("{draftV2 || archivedV2 || reviewV2 ? null : (\n        <RoleStatusSection");
+    expect(page).toContain("{draftV2 || archivedV2 || reviewV2 || liveV2 ? null : (\n        <RoleStatusSection");
     expect(page).toContain("hideClientNotes={draftV2}");
   });
 
@@ -107,8 +107,8 @@ describe("M5 · stage labels never break inside a word", () => {
 describe("M4 · the board scrolls instead of clipping", () => {
   it("gives columns a minimum width from lg", () => {
     const board = src("src/components/client/position-detail/pipeline-board.tsx");
-    // QA 18 Dec (finding 4): 11rem lets all six fit beside the sidebar at 1456px.
-    expect(board).toContain("lg:auto-cols-[minmax(11rem,1fr)]");
+    // QA 18 Dec round 2 (item 11): 10rem lets all six fit in ~1,073px at 1440px.
+    expect(board).toContain("lg:auto-cols-[minmax(10rem,1fr)]");
     expect(board).toContain("lg:overflow-x-auto");
     expect(board).not.toContain("lg:grid-cols-6");
   });

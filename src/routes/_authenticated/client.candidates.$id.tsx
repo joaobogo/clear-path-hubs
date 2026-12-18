@@ -29,10 +29,11 @@ import { useSupportView } from "@/lib/support-view";
 import { DecisionDialog, type DecisionPayload } from "@/components/client/decision-dialog";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { makeWorkspacePending } from "@/components/workspace/pending-states";
+import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { useRouteRealtime } from "@/hooks/use-route-realtime";
 import { readStaleStateError } from "@/lib/decision-concurrency";
 import { useClientOrgSearch } from "@/lib/use-client-org";
-import { useDetailCrumb } from "@/lib/workspace/crumb-label";
+import { NOT_FOUND_CRUMB, useDetailCrumb } from "@/lib/workspace/crumb-label";
 import {
   ACTION_TIMEOUT_MESSAGE,
   isActionTimeout,
@@ -87,9 +88,29 @@ import {
 type AnyRow = any;
 
 const RoutePending = makeWorkspacePending({ shape: "detail", kpis: false, width: "6xl" });
+
+/**
+ * QA 18 Dec round 2 (item 14): opening a candidate showed the grey detail
+ * skeleton, not the radar. The page's own RadarLoading only renders once the
+ * route's code has loaded; until then the ROUTE's pendingComponent is what
+ * shows, and it was always the skeleton. Switch on: the same radar pulse and
+ * line as the role page, bounded by SkeletonTimeout.
+ */
+function CandidatePagePending() {
+  const experienceV2 = useClientExperienceV2();
+  if (experienceV2) {
+    return (
+      <SkeletonTimeout bare>
+        <RadarLoading line="Opening the candidate…" />
+      </SkeletonTimeout>
+    );
+  }
+  return <RoutePending />;
+}
+
 export const Route = createFileRoute("/_authenticated/client/candidates/$id")({
   pendingMs: 150,
-  pendingComponent: RoutePending,
+  pendingComponent: CandidatePagePending,
   head: () => ({
     meta: [{ title: "Candidate · Client workspace" }, { name: "robots", content: "noindex" }],
   }),
@@ -330,9 +351,13 @@ function CandidateDetailPage() {
 
   // Breadcrumb label must be published before any early return so the hook
   // order stays stable across loading, error and loaded renders.
+  // A candidate that is not shared (or no longer exists) says so in the
+  // breadcrumb instead of keeping its loading bar (QA 18 Dec round 2, item 14).
   useDetailCrumb(
-    (data as { candidate?: { candidate?: { display_name?: string } } } | null | undefined)
-      ?.candidate?.candidate?.display_name,
+    data === null || (data !== undefined && !(data as { candidate?: unknown }).candidate)
+      ? NOT_FOUND_CRUMB
+      : (data as { candidate?: { candidate?: { display_name?: string } } } | null | undefined)
+          ?.candidate?.candidate?.display_name,
   );
 
   // Error first, always: a failed load must never read as a missing candidate.

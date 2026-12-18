@@ -315,3 +315,15 @@ export async function applyRoleStatusChange(
     ...[...caches.detail, ...caches.summaries].map((queryKey) => qc.invalidateQueries({ queryKey })),
   ]);
 }
+
+/**
+ * One line for an archived role's card, from the role's own record (QA 18 Dec
+ * round 2: "Role closed" on an archived draft was wrong). Never submitted:
+ * "Archived draft"; submitted, never approved: "Archived — was under review";
+ * approved at some point: "Archived — was live". Pure, for tests.
+ */
+export function archivedRoleCaption(role: { submittedAt?: string | null; approvedAt?: string | null }): string {
+  if (present(role.approvedAt)) return "Archived — was live";
+  if (present(role.submittedAt)) return "Archived — was under review";
+  return "Archived draft";
+}

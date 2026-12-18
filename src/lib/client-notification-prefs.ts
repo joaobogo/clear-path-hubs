@@ -116,6 +116,16 @@ export function modeLabelFor(spec: NotificationEventSpec, mode: DeliveryMode): s
 }
 
 /**
+ * The small note under a row: nothing while the row holds its default, and
+ * "Changed · default is off" once it differs. A bare "Default: Off" under a
+ * row that was on read as if it were off (report 18 Dec).
+ */
+export function defaultModeNote(spec: NotificationEventSpec, current: DeliveryMode): string | null {
+  if (current === spec.defaultMode) return null;
+  return `Changed · default is ${modeLabelFor(spec, spec.defaultMode).toLowerCase()}`;
+}
+
+/**
  * Which preference governs an event type. Events with no entry are essential
  * transactional/security notices and are never preference-gated.
  */

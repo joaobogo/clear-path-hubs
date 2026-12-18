@@ -969,6 +969,12 @@ export async function applyReviewDecisionHandler({
           candidate_profile_id: matchRow?.candidate_profile_id ?? null,
           actor_user_id: context.userId,
           link_path: `/client/candidates`,
+          // The client's bell groups new candidates by role and names it
+          // ("6 new candidates for Senior Full-Stack Engineer"), so the
+          // client's notification is about the role.
+          entity_by_audience: matchRow?.position_id
+            ? { client: { type: "position", id: matchRow.position_id } }
+            : undefined,
         });
         if (cpUser) {
           await emitEventFromServer({

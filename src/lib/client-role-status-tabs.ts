@@ -117,3 +117,23 @@ export function roleTabFromParam(value: unknown): RoleStatusTabKey | "all" {
   if (raw === "live" || raw === "open") return "active";
   return "all";
 }
+
+/**
+ * Whether the Roles list shows its "Refreshing…" skeleton instead of the
+ * tab's rows or empty state. Always until the list has loaded once; and while
+ * an empty tab is refetched, so a role just archived elsewhere is not hidden
+ * behind "Nothing archived". But not when this tab emptied under the user's
+ * own action (Restore moved its last role out): the refetch will not bring a
+ * row back, so the five-row skeleton only flashed before the same empty state
+ * (report 18 Dec).
+ */
+export function showRolesRefreshSkeleton(input: {
+  hasRoleData: boolean;
+  rowCount: number;
+  isFetching: boolean;
+  /** This tab showed rows earlier in this visit and has not settled empty since. */
+  tabHadRows: boolean;
+}): boolean {
+  if (!input.hasRoleData) return true;
+  return input.rowCount === 0 && input.isFetching && !input.tabHadRows;
+}

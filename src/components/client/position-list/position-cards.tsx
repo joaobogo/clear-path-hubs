@@ -8,7 +8,7 @@ import { clientRoleStatusLabel, type ClientRoleStatus } from "@/lib/client-role-
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { DeleteRoleButton } from "@/components/client/delete-role-button";
-import { isRoleArchived } from "@/lib/positions/role-archive";
+import { archivedRoleCaption, isRoleArchived } from "@/lib/positions/role-archive";
 
 export type Row = {
   id: string;
@@ -135,7 +135,10 @@ export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: strin
   const showRestore = !!restoreOrgId && isRoleArchived(p.status);
   const details = [
     p.pipeline_line ?? progressSummary(p),
-    p.progress?.caption,
+    // An archived role says what it was, not "Role closed" (QA 18 Dec round 2).
+    isRoleArchived(p.status)
+      ? archivedRoleCaption({ submittedAt: p.submitted_at ?? null, approvedAt: p.approved_at ?? null })
+      : p.progress?.caption,
     p.next_milestone ? `Next: ${p.next_milestone}` : null,
   ]
     .filter(Boolean)
@@ -249,7 +252,13 @@ export function EmptyState({
   hasAnyRole: boolean;
   pendingSetup: number;
 }) {
-  return <SurfaceState content={resolveNoRolesState({ status, hasAnyRole, pendingSetup })} />;
+  // The Archived tab's Status / Right now boxes only repeated the title.
+  return (
+    <SurfaceState
+      content={resolveNoRolesState({ status, hasAnyRole, pendingSetup })}
+      hideStatus={status === "closed"}
+    />
+  );
 }
 
 export function progressSummary(p: Row): string {

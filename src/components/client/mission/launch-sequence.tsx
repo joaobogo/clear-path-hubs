@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LAUNCH_STEPS,
   LOG_MAX_VISIBLE,
+  launchStepShortLabel,
   replayDelays,
   type LaunchSequenceModel,
   type StepState,
@@ -228,17 +229,24 @@ export function LaunchSequence(props: {
         </div>
       </div>
 
-      <div className="mc-card mt-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        <ol className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-6" aria-label="Launch progress">
+      {/* QA 18 Dec round 2 (item 13): short step names, two lines at most,
+          never into the next column. Three columns until lg, six from lg;
+          the buttons sit beside the bar only from xl, where each column has
+          ~100px. Full names stay for screen readers and the tooltip. */}
+      <div className="mc-card mt-6 flex flex-col gap-4 p-4 xl:flex-row xl:items-center">
+        <ol className="grid flex-1 grid-cols-3 gap-x-2 gap-y-3 lg:grid-cols-6" aria-label="Launch progress">
           {steps.map((s) => (
-            <li key={s.label} className="min-w-0" data-state={s.state}>
+            <li key={s.label} className="min-w-0" data-state={s.state} title={s.label}>
               <span className="mc-launch-bar" data-state={s.state} aria-hidden="true" />
               <span
-                className="mt-1 block text-[11px] leading-tight [overflow-wrap:normal]"
+                aria-hidden="true"
+                className="mt-1 block overflow-hidden text-[11px] leading-tight [overflow-wrap:break-word] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]"
                 style={{ color: s.state === "pending" ? "var(--mc-faint)" : "var(--mc-text-2)" }}
+                data-testid="launch-step-label"
               >
-                {s.label}
+                {launchStepShortLabel(s.label)}
               </span>
+              <span className="sr-only">{s.label}</span>
               <span className="sr-only">
                 {s.state === "done"
                   ? "(done)"

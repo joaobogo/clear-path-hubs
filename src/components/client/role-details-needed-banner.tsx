@@ -12,8 +12,15 @@ import { computeClientRoleStatus } from "@/lib/client-role-status";
 export function RoleDetailsNeededBanner({
   roles,
   sourcingLive = false,
+  slim = false,
 }: {
   roles: IncompleteRole[];
+  /**
+   * One quiet row that opens to the list, for pages where the hero must come
+   * first (the new Overview: on a phone the full banner filled the first
+   * screen and pushed the shortlist below the fold; report 18 Dec).
+   */
+  slim?: boolean;
   /**
    * Whether the workspace actually has a live role. This banner asserted "your
    * workspace is live and sourcing is already moving" unconditionally, so on a
@@ -25,6 +32,32 @@ export function RoleDetailsNeededBanner({
 }) {
   if (roles.length === 0) return null;
 
+  const headline =
+    roles.length === 1
+      ? "One role can be sharpened with a few optional details"
+      : `${roles.length} roles can be sharpened with a few optional details`;
+
+  if (slim) {
+    return (
+      <details
+        data-testid="role-details-needed"
+        data-variant="slim"
+        className="group rounded-xl border border-border bg-card px-4 py-2.5"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm [&::-webkit-details-marker]:hidden">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 font-medium">{headline}</span>
+          <span className="shrink-0 text-xs font-semibold text-primary group-open:hidden">Show</span>
+          <span className="hidden shrink-0 text-xs font-semibold text-primary group-open:inline">Hide</span>
+        </summary>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {roleDetailsReassurance(roles, sourcingLive)}
+        </p>
+        <RoleList roles={roles} />
+      </details>
+    );
+  }
+
   return (
     <div
       data-testid="role-details-needed"
@@ -32,14 +65,18 @@ export function RoleDetailsNeededBanner({
     >
       <p className="flex items-center gap-2 text-sm font-semibold">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-        {roles.length === 1
-          ? "One role can be sharpened with a few optional details"
-          : `${roles.length} roles can be sharpened with a few optional details`}
+        {headline}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
         {roleDetailsReassurance(roles, sourcingLive)}
       </p>
+      <RoleList roles={roles} />
+    </div>
+  );
+}
 
+function RoleList({ roles }: { roles: IncompleteRole[] }) {
+  return (
       <ul className="mt-4 space-y-3">
         {roles.map((role) => (
           <li key={role.positionId} className="rounded-lg border border-border bg-card p-3">
@@ -71,6 +108,5 @@ export function RoleDetailsNeededBanner({
           </li>
         ))}
       </ul>
-    </div>
   );
 }

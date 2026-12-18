@@ -1,5 +1,5 @@
 import { makeRouteErrorComponent } from "@/components/workspace/route-states";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -23,10 +23,8 @@ import {
   resolveNotificationPrefs,
 } from "@/lib/candidate/notification-events";
 import { track } from "@/lib/candidate/funnel-events.functions";
-import { EmailChangeCard } from "@/components/account/email-change-card";
 import { PasswordChangeCard } from "@/components/account/password-change-card";
 import { GlobalSignOutCard } from "@/components/account/global-sign-out-card";
-import { StaffProfileCard } from "@/components/account/staff-profile-card";
 
 
 export const Route = createFileRoute("/_authenticated/me/privacy")({
@@ -40,6 +38,11 @@ export const Route = createFileRoute("/_authenticated/me/privacy")({
     ({
       ...(typeof search.focus === "string" ? { focus: search.focus } : {}),
     }) as { focus?: string },
+  // The sign-in email card moved to My profile; old "update your email"
+  // links (?focus=email) land there instead of on a page without it.
+  beforeLoad: ({ search }) => {
+    if ((search as { focus?: string }).focus === "email") throw redirect({ to: "/me/profile" });
+  },
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({
       queryKey: ["me-context"],
@@ -52,7 +55,6 @@ export const Route = createFileRoute("/_authenticated/me/privacy")({
 
 function SettingsPage() {
   const init = Route.useLoaderData();
-  const { focus } = Route.useSearch();
   const ctxFn = useServerFn(getMyContext);
   const consentFn = useServerFn(updateMyConsent);
   const corrFn = useServerFn(requestCorrection);
@@ -158,8 +160,15 @@ function SettingsPage() {
 
       {data?.seat !== "candidate" && (
         <>
-          <StaffProfileCard initialName={data?.profile?.full_name ?? ""} />
-          <EmailChangeCard focus={focus === "email"} />
+          {/* Name and sign-in email live on My profile only; this page
+              repeated both (report 18 Dec). */}
+          <p className="rounded-lg border bg-card px-5 py-3 text-sm text-muted-foreground">
+            Your name and sign-in email are on{" "}
+            <Link to="/me/profile" className="font-medium text-foreground underline">
+              My profile
+            </Link>
+            .
+          </p>
           <PasswordChangeCard />
           <GlobalSignOutCard />
         </>

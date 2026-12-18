@@ -32,6 +32,7 @@ import { TeamTab } from "@/components/client/account/team-tab";
 import { PlanTab } from "@/components/client/account/plan-tab";
 import { NotificationsTab } from "@/components/client/account/notifications-tab";
 import { BrandingTab } from "@/components/client/account/branding-tab";
+import { WorkspaceRadarLine } from "@/components/client/mission/account-radar-lines";
 import { parseSeatUpgradeSearch, type SeatUpgradeSearch } from "@/lib/seat-upgrade";
 
 import { Badge } from "@/components/ui/badge";
@@ -149,6 +150,8 @@ function AccountPage() {
 
       {tab === "workspace" && (
         <div className="space-y-8">
+          {/* The one Radar line, like the other Account tabs (new look only). */}
+          <WorkspaceRadarLine orgId={orgId} />
           {/* First viewport answers: "What is the health of my workspace?" */}
           <WorkspaceKpiTiles orgId={orgId} />
 

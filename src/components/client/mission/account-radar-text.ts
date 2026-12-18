@@ -5,6 +5,8 @@
  */
 import { ONBOARDING_STEPS, type OnboardingStepId } from "@/lib/onboarding/onboarding-steps";
 import type { DeliveryMode, PreferenceKey, PreferenceRow } from "@/lib/client-notification-prefs";
+import { roleTabForRow } from "@/lib/client-role-status-tabs";
+import { selectClientRoles } from "@/lib/client/role-counts";
 
 const lowerFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
 
@@ -92,4 +94,28 @@ export function notificationsRadarText(row: PreferenceRow): string {
   }
   if (weekly) parts.push("Plus a weekly summary every Monday.");
   return parts.join(" ");
+}
+
+/**
+ * "1 role live, 1 under review" on Account > Workspace (report 18 Dec, rollout
+ * Week 3). Counted from the roles list the Workspace tab already loads (the
+ * same rows and the same tab rule as the Roles page), so no extra query.
+ */
+export function workspaceRadarText(
+  rows: ReadonlyArray<{ status?: unknown; is_test_record?: unknown; title?: unknown }>,
+): string {
+  const roles = selectClientRoles(rows);
+  let live = 0;
+  let review = 0;
+  for (const r of roles) {
+    const tab = roleTabForRow(r);
+    if (tab === "active") live += 1;
+    else if (tab === "review") review += 1;
+  }
+  if (live === 0 && review === 0) {
+    return "No roles live yet. Add a role and Deep Search Radar starts searching.";
+  }
+  const liveText = `${live} ${live === 1 ? "role" : "roles"} live`;
+  if (review === 0) return liveText;
+  return `${liveText}, ${review} under review`;
 }

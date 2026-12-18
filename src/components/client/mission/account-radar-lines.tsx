@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getPlanState } from "@/lib/plans.functions";
 import { getClientNotificationPreferences } from "@/lib/notification-prefs.functions";
+import { getClientPositions } from "@/lib/client-positions.functions";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { RadarLineView } from "@/components/client/mission/radar-line";
 import {
   notificationsRadarText,
   planRadarText,
+  workspaceRadarText,
 } from "@/components/client/mission/account-radar-text";
 
 /**
@@ -55,6 +57,31 @@ function NotificationsRadarLineInner({ orgId }: { orgId: string }) {
   return (
     <RadarLineView testId="notifications-radar-line">
       {notificationsRadarText(q.data.preferences)}
+    </RadarLineView>
+  );
+}
+
+/**
+ * Account > Workspace: "1 role live, 1 under review". Same query key and
+ * server function as the KPI tiles and the "Roles and where they are" panel
+ * on that tab, so it reads the cached rows instead of fetching again.
+ */
+export function WorkspaceRadarLine({ orgId }: { orgId: string }) {
+  const v2 = useClientExperienceV2();
+  return v2 ? <WorkspaceRadarLineInner orgId={orgId} /> : null;
+}
+
+function WorkspaceRadarLineInner({ orgId }: { orgId: string }) {
+  const fn = useServerFn(getClientPositions);
+  const q = useQuery({
+    queryKey: ["client-positions", orgId, "account"],
+    queryFn: () => fn({ data: { orgId } }),
+    placeholderData: (prev) => prev,
+  });
+  if (!Array.isArray(q.data)) return null;
+  return (
+    <RadarLineView testId="workspace-radar-line">
+      {workspaceRadarText(q.data as Array<{ status?: unknown; title?: unknown }>)}
     </RadarLineView>
   );
 }

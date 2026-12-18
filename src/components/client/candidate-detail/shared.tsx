@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- pre-existing loose candidate payload types */
+import { recheckExplanation } from "@/lib/client/recheck-explanation";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -67,6 +68,7 @@ export function CandidateHeader({
             }
             cvOnly={candidate.cv_only}
             rechecking={candidate.freshness?.state === "stale"}
+            recheckNote={recheckExplanation(candidate.freshness)?.line ?? null}
             humanReviewed={candidate.human_review?.reviewed === true}
             evidencePending={false}
             unicorn={candidate.unicorn}
@@ -97,6 +99,18 @@ export function CandidateHeader({
           )}
         </div>
         {c.headline && <p className="mt-1 text-base text-muted-foreground">{c.headline}</p>}
+        {/* QA 18 Dec round 2: "Being re-checked" said nothing about why or
+            until when. One plain line, on every device (a tooltip never shows
+            on touch). */}
+        {(() => {
+          const recheck = recheckExplanation(candidate.freshness);
+          return recheck ? (
+            <p className="mt-1 text-xs text-muted-foreground" data-testid="recheck-explanation">
+              <span className="font-medium text-foreground">Being re-checked: </span>
+              {recheck.line}
+            </p>
+          ) : null;
+        })()}
         <div className="mt-2">
           <DealbreakerWarnings warnings={candidate.dealbreaker_warnings} score={candidate.score} />
         </div>

@@ -4,13 +4,24 @@ import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { Card } from "./card";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
+import { StageBar } from "./stage-bar";
 
 /**
  * Top of a live role (QA review 3): the radar and one line of what it found
  * and what it needs from the client. Every word comes from
  * liveRoleRadarHeader; the funnel and everything else stay below.
  */
-export function LiveRoleRadarHeader(props: { model: LiveRadarHeader; action?: ReactNode }) {
+export function LiveRoleRadarHeader(props: {
+  model: LiveRadarHeader;
+  action?: ReactNode;
+  /**
+   * "Where we are" folded into a slim stage bar under the line (QA 18 Dec
+   * round 2, live role overview): the same computeRoleProgress the old
+   * section drew, without its repeated summary sentence.
+   */
+  stage?: { index: number; count: number; inactive: boolean; caption?: string | null } | null;
+}) {
+  const stage = props.stage;
   return (
     <Card emphasis="hero" className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-6" aria-labelledby="role-radar-line">
       <RadarOrb size="M" state={props.model.orb} />
@@ -19,6 +30,16 @@ export function LiveRoleRadarHeader(props: { model: LiveRadarHeader; action?: Re
         <p id="role-radar-line" className="mt-1 text-lg font-semibold leading-snug sm:text-xl" aria-live="polite">
           {props.model.line}
         </p>
+        {stage && stage.count > 0 ? (
+          <div className="mt-3 max-w-xl" data-testid="role-stage-strip">
+            <StageBar index={stage.index} count={stage.count} inactive={stage.inactive} tone={stage.inactive ? "amber" : "cyan"} />
+            {stage.caption ? (
+              <p className="mt-1 text-xs" style={{ color: "var(--mc-muted)" }}>
+                {stage.caption}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {props.action ? <div className="flex flex-wrap gap-2">{props.action}</div> : null}
     </Card>

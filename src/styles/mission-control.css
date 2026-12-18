@@ -904,6 +904,12 @@
 }
 /* The thread list's hover rows stay inside its rounded corners. */
 .tf-mc [data-mc-surface="messages"] ul.border.bg-card { overflow: hidden; }
+/* Messages thread cards (report 18 Dec, Week 2): a lift on hover, like the role cards. */
+.tf-mc .mc-thread-card { transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.tf-mc .mc-thread-card:hover { border-color: var(--mc-border-2); box-shadow: var(--mc-shadow-hero); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .tf-mc .mc-thread-card, .tf-mc .mc-thread-card:hover { transition: none; transform: none; }
+}
 /* Messages: the filter chips and the "Hide empty threads" box read as pills. */
 .tf-mc [data-mc-surface="messages"] > div > .rounded-md.border {
   border-radius: 999px;
@@ -1100,3 +1106,57 @@
 }
 .tf-mc [data-mc-surface="notifications"] section > header { border-color: var(--mc-border); }
 .tf-mc [data-mc-surface="notifications"] section > header h2 { font-family: var(--mc-font-display); }
+
+/* Dialogs and menus (review 18 Dec, Medium + rollout ranks 1-3). Radix puts
+   them in a portal on <body>, outside the workspace, so under the switch each
+   one carries .tf-mc itself (RadarPortalSkin in MissionControlScope). Only
+   look: the same sizes, positions and behaviour as before. The scope's page
+   rules (full-height background, side clip) are undone for these panels. */
+.tf-mc.mc-portal {
+  min-height: 0;
+  background: var(--mc-panel);
+  color: var(--mc-text);
+  border-color: var(--mc-border);
+  box-shadow: var(--mc-shadow-hero);
+}
+.tf-mc.mc-portal--dialog {
+  border-radius: var(--mc-radius-card);
+  overflow-x: visible;
+}
+.tf-mc.mc-portal--menu {
+  border-radius: 16px;
+  padding: 6px;
+}
+.tf-mc.mc-portal--menu [role="option"],
+.tf-mc.mc-portal--menu [role="menuitem"],
+.tf-mc.mc-portal--menu [role="menuitemcheckbox"],
+.tf-mc.mc-portal--menu [role="menuitemradio"] {
+  border-radius: 10px;
+}
+.tf-mc.mc-portal--menu :is([role="option"], [role^="menuitem"]):is([data-highlighted], :focus) {
+  background: var(--mc-nav-active);
+  color: var(--mc-text);
+}
+.tf-mc.mc-portal--menu [role="option"][data-state="checked"] { color: var(--mc-blue); font-weight: 500; }
+.tf-mc.mc-portal--menu [role="separator"] { background: var(--mc-border); }
+.tf-mc.mc-portal--dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.tf-mc.mc-portal--dialog textarea,
+.tf-mc.mc-portal--dialog [role="combobox"] {
+  background: var(--mc-input);
+  border-color: var(--mc-border-2);
+  border-radius: var(--mc-radius-input);
+}
+.tf-mc.mc-portal--dialog button:not([role]):not(.absolute) { border-radius: var(--mc-radius-btn); }
+/* The small orb next to a dialog's title. */
+.tf-mc .mc-portal__title { font-family: var(--mc-font-display); color: var(--mc-text); }
+.tf-mc .mc-portal__title::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 10px;
+  vertical-align: -1px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, var(--mc-glow-b) 30%, var(--mc-glow-a) 75%);
+  box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.14), 0 0 10px rgba(47, 123, 255, 0.35);
+}

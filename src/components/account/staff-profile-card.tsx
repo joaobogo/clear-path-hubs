@@ -9,7 +9,15 @@ import { toast } from "sonner";
 import { FieldError } from "@/components/ui/field-error";
 import { requiredText } from "@/lib/form-validation";
 
-export function StaffProfileCard({ initialName }: { initialName: string }) {
+export function StaffProfileCard({
+  initialName,
+  title = "Display Name",
+  description = "How you appear in internal logs and communications.",
+}: {
+  initialName: string;
+  title?: string;
+  description?: string;
+}) {
   const [name, setName] = useState(initialName);
 
   // Sync state if initialName changes (e.g. after a background query refresh)
@@ -45,10 +53,8 @@ export function StaffProfileCard({ initialName }: { initialName: string }) {
 
   return (
     <section className="rounded-xl border bg-card p-5">
-      <h2 className="font-semibold">Display Name</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        How you appear in internal logs and communications.
-      </p>
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <form noValidate onSubmit={handleSave} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="flex-1 space-y-1.5">
           <Label htmlFor="staff-name">Full name</Label>
