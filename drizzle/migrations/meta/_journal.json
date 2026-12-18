@@ -176,6 +176,13 @@
       "when": 1797595259290,
       "tag": "0024_archived_role_restore_and_client_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797599557622,
+      "tag": "0025_require_never_submitted_for_client_archived_delete",
+      "breakpoints": true
     }
   ]
 }
