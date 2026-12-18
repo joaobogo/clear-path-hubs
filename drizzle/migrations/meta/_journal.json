@@ -169,6 +169,13 @@
       "when": 1797548921201,
       "tag": "0023_apply_pending_client_draft_tracking_and_demo_board",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797595259290,
+      "tag": "0024_archived_role_restore_and_client_delete",
+      "breakpoints": true
     }
   ]
 }
