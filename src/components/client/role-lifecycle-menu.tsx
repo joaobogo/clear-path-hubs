@@ -23,7 +23,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { setClientRoleState } from "@/lib/client/role-lifecycle.functions";
-import { ARCHIVE_UNDO_TOAST_MS } from "@/lib/positions/role-archive";
+import {
+  ARCHIVE_UNDO_TOAST_MS,
+  applyRoleStatusChange,
+  canPauseRole,
+} from "@/lib/positions/role-archive";
+import { useRestoreRole } from "@/components/client/use-restore-role";
 
 type State = "active" | "paused" | "archived";
 
@@ -41,19 +46,22 @@ const COPY: Record<
   archived: {
     title: "Archive this role",
     description:
-      "We stop sourcing for this role. Candidates already delivered stay in your workspace.",
+      "It moves to Archived and any search for it stops. Candidates already delivered stay in your workspace.",
     confirmLabel: "Archive role",
     done: "Role archived",
   },
 };
 
 export function RoleLifecycleMenu({
+  orgId,
   positionId,
   positionTitle,
   status,
   disabled,
   onChanged,
 }: {
+  /** The workspace: lets the caches update at once and Undo restore an archive. */
+  orgId?: string;
   positionId: string;
   positionTitle?: string | null;
   status: string;
@@ -62,15 +70,30 @@ export function RoleLifecycleMenu({
 }) {
   const [pending, setPending] = useState<Exclude<State, "active"> | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // Controlled so the menu closes as soon as an item is picked; with
+  // preventDefault on the item it used to stay open behind the dialog and
+  // after the archive (QA M1).
+  const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
   const setState = useServerFn(setClientRoleState);
+  // Undo after an archive goes through Restore, which puts the role back to a
+  // status the database allows (a draft stays a draft).
+  const restore = useRestoreRole({
+    orgId: orgId ?? "",
+    positionId,
+    onRestored: () => onChanged?.(),
+  });
 
   const mutation = useMutation({
     mutationFn: (v: { state: State }) => setState({ data: { positionId, state: v.state } }),
     onSuccess: (result, v) => {
       setPending(null);
       setFailure(null);
-      void queryClient.invalidateQueries();
+      setMenuOpen(false);
+      const newStatus = String((result as { status?: string }).status ?? v.state);
+      // The badge, the list and the summaries read the new status at once.
+      if (orgId) void applyRoleStatusChange(queryClient, { orgId, positionId, status: newStatus });
+      else void queryClient.invalidateQueries();
       onChanged?.();
 
       if (v.state === "active") {
@@ -85,7 +108,10 @@ export function RoleLifecycleMenu({
           previous && previous !== v.state
             ? {
                 label: "Undo",
-                onClick: () => mutation.mutate({ state: previous as State }),
+                onClick: () =>
+                  v.state === "archived" && orgId
+                    ? restore.mutate(previous)
+                    : mutation.mutate({ state: previous as State }),
               }
             : undefined,
       });
@@ -101,13 +127,14 @@ export function RoleLifecycleMenu({
   });
 
   const isPaused = status === "paused";
-  const isArchived = status === "archived" || status === "closed" || status === "filled";
-  const busy = mutation.isPending;
-  const copy = pending ? COPY[pending] : null;
+  // Pause only means something while a search is running: a draft, a role in
+  // review or an archived role has none (QA L4).
+  const canPause = canPauseRole(status);
+  const busy = mutation.isPending || restore.isPending;
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
@@ -122,19 +149,18 @@ export function RoleLifecycleMenu({
         <DropdownMenuContent align="end" className="w-56">
           {isPaused ? (
             <DropdownMenuItem
-              onSelect={(e) => {
-                e.preventDefault();
+              onSelect={() => {
+                setMenuOpen(false);
                 mutation.mutate({ state: "active" });
               }}
               data-qa-action="role-resume"
             >
               Resume search
             </DropdownMenuItem>
-          ) : (
+          ) : canPause ? (
             <DropdownMenuItem
-              disabled={isArchived}
-              onSelect={(e) => {
-                e.preventDefault();
+              onSelect={() => {
+                setMenuOpen(false);
                 setFailure(null);
                 setPending("paused");
               }}
@@ -142,11 +168,11 @@ export function RoleLifecycleMenu({
             >
               Pause search
             </DropdownMenuItem>
-          )}
+          ) : null}
           <DropdownMenuItem
             disabled={status === "archived"}
-            onSelect={(e) => {
-              e.preventDefault();
+            onSelect={() => {
+              setMenuOpen(false);
               setFailure(null);
               setPending("archived");
             }}
@@ -157,54 +183,84 @@ export function RoleLifecycleMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog
-        open={pending !== null}
-        onOpenChange={(next) => {
-          if (busy) return;
-          if (!next) {
-            setPending(null);
-            setFailure(null);
-          }
+      <RoleStateConfirmDialog
+        kind={pending}
+        positionTitle={positionTitle}
+        busy={busy}
+        failure={failure}
+        onCancel={() => {
+          setPending(null);
+          setFailure(null);
         }}
-      >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{copy?.title}</DialogTitle>
-            <DialogDescription>
-              {positionTitle ? `${positionTitle}. ` : ""}
-              {copy?.description}
-            </DialogDescription>
-          </DialogHeader>
-
-          <p className="text-sm text-muted-foreground">
-            You can undo this straight away, or bring the role back later from your Roles list.
-          </p>
-
-          {failure && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
-            >
-              <p className="font-medium">Nothing changed — this didn't go through.</p>
-              <p className="text-muted-foreground">{failure}</p>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="ghost" disabled={busy} onClick={() => setPending(null)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() => pending && mutation.mutate({ state: pending })}
-              data-qa-action="role-lifecycle-confirm"
-            >
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {failure ? "Try again" : (copy?.confirmLabel ?? "Confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onConfirm={() => pending && mutation.mutate({ state: pending })}
+      />
     </>
+  );
+}
+
+/**
+ * The confirmation shown before a role is paused or archived. One dialog for
+ * the role page's "…" menu and the role editor's Archive button, so archiving
+ * asks the same question in both places (QA M10).
+ */
+export function RoleStateConfirmDialog({
+  kind,
+  positionTitle,
+  busy,
+  failure,
+  onCancel,
+  onConfirm,
+}: {
+  /** What is being confirmed; null keeps the dialog closed. */
+  kind: "paused" | "archived" | null;
+  positionTitle?: string | null;
+  busy: boolean;
+  failure?: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const copy = kind ? COPY[kind] : null;
+  return (
+    <Dialog
+      open={kind !== null}
+      onOpenChange={(next) => {
+        if (busy) return;
+        if (!next) onCancel();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{copy?.title}</DialogTitle>
+          <DialogDescription>
+            {positionTitle ? `${positionTitle}. ` : ""}
+            {copy?.description}
+          </DialogDescription>
+        </DialogHeader>
+
+        <p className="text-sm text-muted-foreground">
+          You can undo this straight away, or bring the role back later from your Roles list.
+        </p>
+
+        {failure && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+          >
+            <p className="font-medium">Nothing changed — this didn't go through.</p>
+            <p className="text-muted-foreground">{failure}</p>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="ghost" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button disabled={busy} onClick={onConfirm} data-qa-action="role-lifecycle-confirm">
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {failure ? "Try again" : (copy?.confirmLabel ?? "Confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

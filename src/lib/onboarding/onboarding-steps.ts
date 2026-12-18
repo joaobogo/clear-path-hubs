@@ -115,7 +115,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     minutes: 3,
     required: true,
     systemWork:
-      "Sign-off points are enforced server-side. Candidate release always requires review; contact release is a separate permission, and neither can be turned off here.",
+      "Sign-off points are enforced server-side. Every candidate is reviewed before you see them, and their contact details come only with that approval. Neither can be turned off here.",
     whatNext: "Next you can connect the systems you already use.",
   },
   {
@@ -191,9 +191,9 @@ export const OVERSIGHT_GATES = [
   },
   {
     key: "contact_release",
-    label: "Approve contact details separately",
+    label: "Share contact details only with approved candidates",
     detail:
-      "Names and contact details are released only after you shortlist. This is a separate permission and cannot be switched off.",
+      "A candidate's name and contact details reach you only when our team approves them for your role, never before. This cannot be switched off.",
     locked: true,
   },
   {

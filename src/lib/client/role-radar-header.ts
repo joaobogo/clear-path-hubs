@@ -1,0 +1,87 @@
+/**
+ * What the top of the role page says with the client experience switch on
+ * (QA review 3, H3 and "live role page").
+ *
+ * Pure, so the rules can be tested per state. Every number is one the role
+ * page already has: getClientPositionDetail's summary, its waiting-on-you
+ * count, the role progress (computeRoleProgress) and the launch stages
+ * (computeRoleLaunchState). Nothing is counted a new way.
+ */
+import type { OrbState } from "@/components/client/mission/radar-orb";
+import type { LaunchStage } from "@/lib/role-launch";
+
+/** A role the client saved but has not sent: nothing runs until they do. */
+export function isDraftRole(status: string | null | undefined): boolean {
+  return String(status ?? "").toLowerCase() === "draft";
+}
+
+/** A role whose search is running (the same "active" the Roles list counts). */
+export function isLiveRole(status: string | null | undefined): boolean {
+  return String(status ?? "").toLowerCase() === "active";
+}
+
+export const DRAFT_ROLE_LINE = "Draft — nothing is running yet. Finish the role and deploy when ready.";
+
+export type LiveRadarInput = {
+  /** The page's own "Waiting on you" number. */
+  waitingOnYou: number | null | undefined;
+  offers?: number | null;
+  interviewing?: number | null;
+  shortlisted?: number | null;
+  /** summary.delivered + shortlisted + interviewing + offers. */
+  inProgress?: number | null;
+  hires?: number | null;
+  openings?: number | null;
+  /** Days the role has been at the offer stage (progress step "offer"), if known. */
+  offerDays?: number | null;
+  /** The summary's own pipeline sentence, used when there is nothing to count. */
+  pipelineLine?: string | null;
+};
+
+export type LiveRadarHeader = { line: string; orb: OrbState };
+
+const num = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/**
+ * One line: what Deep Search Radar found and what it needs from the client,
+ * most urgent first, at most three parts ("6 decisions waiting on you · 2
+ * offers out for 126 days").
+ */
+export function liveRoleRadarHeader(input: LiveRadarInput): LiveRadarHeader {
+  const waiting = num(input.waitingOnYou);
+  const offers = num(input.offers);
+  const interviewing = num(input.interviewing);
+  const shortlisted = num(input.shortlisted);
+  const inProgress = num(input.inProgress);
+  const hires = num(input.hires);
+  const openings = num(input.openings);
+  const offerDays = num(input.offerDays);
+
+  const parts: string[] = [];
+  if (waiting > 0) parts.push(`${waiting} ${plural(waiting, "decision", "decisions")} waiting on you`);
+  if (offers > 0) {
+    const out = `${offers} ${plural(offers, "offer", "offers")} out`;
+    parts.push(offerDays > 0 ? `${out} for ${offerDays} ${plural(offerDays, "day", "days")}` : out);
+  }
+  if (interviewing > 0) parts.push(`${interviewing} in interviews`);
+  if (parts.length < 3 && shortlisted > 0) parts.push(`${shortlisted} shortlisted`);
+  if (hires > 0) parts.push(openings > 1 ? `${hires} of ${openings} hired` : `${hires} hired`);
+  if (parts.length === 0 && inProgress > 0) {
+    parts.push(`${inProgress} ${plural(inProgress, "candidate", "candidates")} in progress`);
+  }
+
+  if (parts.length === 0) {
+    const fallback = (input.pipelineLine ?? "").trim();
+    return {
+      line: fallback || "Deep Search Radar is searching. Nothing needs you right now.",
+      orb: "working",
+    };
+  }
+  return { line: parts.slice(0, 3).join(" · "), orb: waiting > 0 ? "attention" : "working" };
+}
+
+/** Every role setup step is finished, so the steps can fold away. */
+export function launchSetupComplete(stages: Pick<LaunchStage, "state">[] | null | undefined): boolean {
+  return Array.isArray(stages) && stages.length > 0 && stages.every((s) => s.state === "done");
+}

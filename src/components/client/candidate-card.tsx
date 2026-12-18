@@ -80,6 +80,7 @@ export function CandidateCard({
           params={{ id: c.match_id }}
           search={search.org ? { org: search.org } : undefined}
           className="block text-sm font-semibold hover:underline truncate"
+          data-candidate-link=""
         >
           {c.candidate.display_name}
           <UnicornMarker unicorn={c.unicorn} className="ml-1" />

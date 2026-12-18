@@ -6,6 +6,7 @@
 // Server only. Never throws: every failure lands in positions.blueprint_status
 // = 'failed' with a reason a human can act on and retry.
 
+import { blueprintReadyNotificationTitle, blueprintReadyRoleTitle } from "@/lib/blueprint-ready-title";
 import {
   generateBlueprint,
   readJobDescription,
@@ -377,6 +378,16 @@ async function enrichOrganization(admin: Admin, organizationId: string, bp: Role
 }
 
 async function notifyReady(admin: Admin, input: BlueprintRunInput, bp: RoleBlueprint) {
+  // The client's own role title, never the job description's (QA M6).
+  let positionTitle: string | null = null;
+  try {
+    const { data: row } = await admin.from("positions").select("title").eq("id", input.positionId).maybeSingle();
+    positionTitle = (row as { title?: string | null } | null)?.title ?? null;
+  } catch {
+    positionTitle = null;
+  }
+  const roleTitle = blueprintReadyRoleTitle(positionTitle, input.roleTitle, bp.role.title);
+
   // In-app: client admins + platform staff.
   try {
     const { data: members } = await admin
@@ -389,7 +400,7 @@ async function notifyReady(admin: Admin, input: BlueprintRunInput, bp: RoleBluep
       audience: "client" as const,
       organization_id: input.organizationId,
       event_type: "position_updated" as const,
-      title: `Role blueprint ready — ${bp.role.title}`,
+      title: blueprintReadyNotificationTitle(roleTitle),
       body: "Review and edit the generated brief, rubric and screening questions.",
       link_path: `/client/positions/${input.positionId}`,
     }));
@@ -405,7 +416,7 @@ async function notifyReady(admin: Admin, input: BlueprintRunInput, bp: RoleBluep
       idempotencyKey: `blueprint-ready-${input.positionId}`,
       templateData: {
         contactName: input.contactName,
-        roleTitle: bp.role.title,
+        roleTitle,
         companyName: input.companyName,
         openQuestions: bp.open_questions,
         mustHaves: bp.must_have_skills.slice(0, 6),

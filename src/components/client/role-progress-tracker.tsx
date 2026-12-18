@@ -84,8 +84,8 @@ export function RoleProgressTracker({
               <div className="mt-1.5 min-w-0">
                 <p
                   className={cn(
-                    // Labels wrap (hyphenated) rather than truncate: at ~1150px
-                    // "Screening" and "Shortlist" were cut to "Screeni" (F-33).
+                    // Labels are whole words: never truncated ("Screeni", F-33)
+                    // and never broken inside a word ("Briefe d", QA M5).
                     "flex items-start gap-1 leading-tight",
                     compact ? "text-[10px]" : "text-xs",
                     step.state === "current"
@@ -99,7 +99,7 @@ export function RoleProgressTracker({
                   {step.state === "done" ? (
                     <Check className="mt-px h-3 w-3 shrink-0 text-muted-foreground/70" />
                   ) : null}
-                  <span className="min-w-0 break-words hyphens-auto">{step.label}</span>
+                  <span className="min-w-0 whitespace-nowrap [word-break:keep-all] [hyphens:manual]">{step.label}</span>
                 </p>
                 <p
                   className={cn(

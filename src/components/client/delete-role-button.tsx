@@ -1,0 +1,142 @@
+// "Delete permanently" for an archived role that never went live: the archived
+// cards on the Roles list, the role page and the role editor. An archived role
+// that went live or holds candidates gets the same button, but it opens an
+// explanation (only TaaSFlow can remove it) and never calls the server.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { deleteWorkspacePosition } from "@/lib/client-positions.functions";
+import { lifecycleFailureMessage } from "@/lib/positions/lifecycle-failure";
+import { logTechnical, normalizeError } from "@/lib/error-taxonomy";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { applyRoleStatusChange, roleDeleteEligibility } from "@/lib/positions/role-archive";
+
+export function DeleteRoleButton({
+  orgId,
+  positionId,
+  title,
+  status,
+  approvedAt,
+  candidateCount,
+  size = "sm",
+  className,
+  onDeleted,
+}: {
+  orgId: string;
+  positionId: string;
+  title?: string | null;
+  status: string;
+  approvedAt?: string | null;
+  /** Candidates on the role, when known; the server checks again. */
+  candidateCount?: number | null;
+  size?: "sm" | "default";
+  className?: string;
+  onDeleted?: () => void;
+}) {
+  const hydrated = useHydrated();
+  const queryClient = useQueryClient();
+  const deleteFn = useServerFn(deleteWorkspacePosition);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const verdict = roleDeleteEligibility({ status, approvedAt, candidateCount });
+  const name = title || "Untitled role";
+
+  const remove = useMutation({
+    mutationFn: () => deleteFn({ data: { orgId, positionId } }),
+    onSuccess: () => {
+      setConfirmOpen(false);
+      void applyRoleStatusChange(queryClient, { orgId, positionId, status: null });
+      toast.success(`“${name}” deleted.`);
+      onDeleted?.();
+    },
+    onError: (e: unknown) => {
+      setConfirmOpen(false);
+      const normalized = normalizeError(e, { tone: "client" });
+      logTechnical(e, normalized, { surface: "role-delete" });
+      toast.error(lifecycleFailureMessage(e, "delete", normalized.correlationId));
+    },
+  });
+
+  return (
+    <>
+      <Button
+        type="button"
+        size={size}
+        variant="ghost"
+        className={`text-destructive hover:text-destructive${className ? ` ${className}` : ""}`}
+        disabled={!hydrated || remove.isPending}
+        aria-label={title ? `Delete ${title} permanently` : undefined}
+        data-qa-action="role-delete"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (verdict.kind === "delete") setConfirmOpen(true);
+          else setExplainOpen(true);
+        }}
+      >
+        {remove.isPending
+          ? "Deleting…"
+          : verdict.kind === "delete"
+            ? "Delete permanently"
+            : "Delete"}
+      </Button>
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(next) => {
+          if (!remove.isPending) setConfirmOpen(next);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this role permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{name}” will be removed for good. This cannot be undone. If you might want it back
+              later, keep it archived instead.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Keep it archived</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                remove.mutate();
+              }}
+              disabled={remove.isPending}
+            >
+              {remove.isPending ? "Deleting…" : "Delete permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={explainOpen} onOpenChange={setExplainOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This role can't be deleted from here</AlertDialogTitle>
+            <AlertDialogDescription>
+              {verdict.kind === "delete" ? "" : verdict.explanation}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Close</AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Link to="/client/conversations">Contact us</Link>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

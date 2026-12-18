@@ -258,7 +258,8 @@ export function CandidatesFiltersPanel({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground" data-testid="candidates-result-count">
           {(() => {
-            if (resultCount == null) return "Loading candidates…";
+            // The list below shows the one loading skeleton (QA M7).
+            if (resultCount == null) return "";
             const count = resultCount;
             if (typeof totalCount === "number" && totalCount !== count) {
               return `${count} of ${totalCount} ${pluralWord(totalCount, "candidate")}`;

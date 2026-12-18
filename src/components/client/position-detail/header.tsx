@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { OpenThreadButton } from "@/components/comms/open-thread-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { type ClientRoleStatus, clientRoleStatusLabel } from "@/lib/client-role-
 import { isArchivedStatus } from "@/lib/role-closure";
 import { ShareShortlistButton } from "@/components/client/position-detail/share-shortlist-button";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { DeleteRoleButton } from "@/components/client/delete-role-button";
 import { isRoleArchived } from "@/lib/positions/role-archive";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,19 +167,29 @@ export function PositionHeader({
   canEdit,
   supportReadOnly,
   clientStatus,
+  candidateCount,
 }: {
   position: AnyRow;
   orgId: string | undefined;
   canEdit: boolean;
   supportReadOnly: boolean;
   clientStatus: ClientRoleStatus | null | undefined;
+  /** Candidates delivered on this role, when known (decides Delete). */
+  candidateCount?: number | null;
 }) {
+  const navigate = useNavigate();
+  const archived = isRoleArchived(position.status);
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{position.title}</h1>
-          <Badge variant="secondary">{clientRoleStatusLabel(clientStatus)}</Badge>
+          {/* An archived role reads "Archived" whatever its pipeline: the
+              derived status re-reads an archived role with candidates as
+              Active, and a stale copy kept saying Draft after an archive. */}
+          <Badge variant="secondary" data-qa="role-status-badge">
+            {archived ? "Archived" : clientRoleStatusLabel(clientStatus)}
+          </Badge>
         </div>
         <div className="mt-1 text-sm text-muted-foreground">
           {/* A remote role whose location is also "Remote" read "Remote · Remote";
@@ -208,13 +219,21 @@ export function PositionHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* Archived: the way back, which used to be only a short-lived toast. */}
-        {orgId && canEdit && !supportReadOnly && isRoleArchived(position.status) && (
-          <RestoreRoleButton
-            orgId={orgId}
-            positionId={position.id}
-            title={position.title}
-            submittedAt={(position.submitted_at as string | null | undefined) ?? null}
-          />
+        {orgId && canEdit && !supportReadOnly && archived && (
+          <>
+            <RestoreRoleButton orgId={orgId} positionId={position.id} title={position.title} />
+            <DeleteRoleButton
+              orgId={orgId}
+              positionId={position.id}
+              title={position.title}
+              status={String(position.status ?? "")}
+              approvedAt={(position.approved_at as string | null | undefined) ?? null}
+              candidateCount={candidateCount ?? null}
+              onDeleted={() =>
+                void navigate({ to: "/client/positions", search: { status: "closed" } as never })
+              }
+            />
+          </>
         )}
         {canEdit && !supportReadOnly && (
           <Button asChild variant="outline" size="sm">
@@ -242,6 +261,7 @@ export function PositionHeader({
         )}
         {canEdit && !supportReadOnly && (
           <RoleLifecycleMenu
+            orgId={orgId}
             positionId={position.id}
             positionTitle={position.title}
             status={String(position.status ?? "")}

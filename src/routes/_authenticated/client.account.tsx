@@ -135,7 +135,9 @@ function AccountPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+    // data-mc-surface: Wave 1 paint for every Account tab (mission-control.css);
+    // inert with the new look off.
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6" data-mc-surface="account">
       <header className="min-w-0">
         <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
           Account

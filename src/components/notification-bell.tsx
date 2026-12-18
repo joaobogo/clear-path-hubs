@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -31,7 +31,9 @@ import { staggerStyle, useArrivals, useJustChanged } from "@/lib/motion/use-moti
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toastError } from "@/lib/toast-error";
 import { formatDateTime } from "@/lib/format/datetime";
+import { cn } from "@/lib/utils";
 import { isAdminPath, resolveClientNotificationLink, toRouterLink } from "@/lib/notifications/client-link";
+import { getWarmUser, readWarm, writeWarm } from "@/lib/client/warm-start";
 
 export const NOTIFICATIONS_QUERY_KEY = ["notifications", "mine"] as const;
 
@@ -44,7 +46,30 @@ const TIER_ICON: Record<NotificationTier, typeof Bell> = {
   informational: Info,
 };
 
-export function NotificationBell({ role = "client" }: { role?: "admin" | "client" | "candidate" }) {
+/**
+ * The badge's last known count, remembered on this device (warm-start.ts).
+ *
+ * Review 3 (18 Dec 2026): "the bell count disappears on some pages". The bell
+ * is mounted on every page, but after each full page load (a search result, an
+ * email link, a refresh) the list takes seconds to come back and the badge was
+ * hidden until it did, so it came and went between pages. The last count is
+ * now shown until the fresh read replaces it. Only the counts are kept, never
+ * the notification text, and sign-out clears it with the rest of the cache.
+ */
+export const NOTIFICATION_BADGE_WARM_KEY = "notifications:badge";
+type WarmBadge = { rows: number; critical: number; attention: number };
+
+export function NotificationBell({
+  role = "client",
+  panelClassName,
+  collapseRuleDetails = false,
+}: {
+  role?: "admin" | "client" | "candidate";
+  /** Extra classes for the portalled panel (the layout decides its look). */
+  panelClassName?: string;
+  /** Keep each card's "Affects / Why" lines behind a small "Details" toggle. */
+  collapseRuleDetails?: boolean;
+}) {
   const list = useServerFn(listMyNotifications);
   const mark = useServerFn(markNotificationsRead);
   const dismiss = useServerFn(dismissNotifications);
@@ -109,10 +134,27 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
   const unreadRows = groups.filter((g) => g.unread > 0).length;
   // Rows the panel lists under "All".
   const totalRows = groups.length;
-  const badgeCount = unreadRows;
-  const needsAttention = groups.filter(
+  const freshNeedsAttention = groups.filter(
     (g) => g.tier === "critical" || g.tier === "action_required",
   ).length;
+
+  // Read after mount (never during render) so the server and first client
+  // render agree; written after every successful read.
+  const [warmBadge, setWarmBadge] = useState<WarmBadge | null>(null);
+  useEffect(() => {
+    setWarmBadge(readWarm<WarmBadge>(NOTIFICATION_BADGE_WARM_KEY)?.data ?? null);
+  }, []);
+  useEffect(() => {
+    if (!data) return;
+    writeWarm<WarmBadge>(NOTIFICATION_BADGE_WARM_KEY, getWarmUser(), {
+      rows: unreadRows,
+      critical: counts.critical,
+      attention: freshNeedsAttention,
+    });
+  }, [data, unreadRows, counts.critical, freshNeedsAttention]);
+  const badge = badgeFrom(data ? { rows: unreadRows, critical: counts.critical, attention: freshNeedsAttention } : null, warmBadge);
+  const badgeCount = badge?.rows ?? 0;
+  const needsAttention = data ? freshNeedsAttention : (badge?.attention ?? 0);
   // A badge that every row carries says nothing. Only show the severity badge
   // when the list actually mixes severities.
   const showTierBadge = new Set(groups.map((g) => g.tier)).size > 1;
@@ -169,7 +211,7 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
             // Until the list has loaded (or when the read failed) the count is
             // unknown, not zero: saying "none unread" there made the count
             // appear to jump from 20 to none and back between page loads.
-            !data
+            !badge
               ? "Notifications"
               : badgeCount > 0
                 ? `Notifications, ${badgeCount} unread${needsAttention > 0 ? `, ${needsAttention} need attention` : ""}`
@@ -183,7 +225,7 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
               className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center ${
                 unreadChanged ? "motion-approved" : ""
               } ${
-                counts.critical > 0
+                (badge?.critical ?? 0) > 0
                   ? "bg-destructive text-destructive-foreground"
                   : "bg-primary text-primary-foreground"
               }`}
@@ -193,7 +235,7 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[26rem] p-0">
+      <PopoverContent align="end" className={cn("w-[26rem] p-0", panelClassName)}>
         <div className="px-4 py-3 border-b">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -320,6 +362,7 @@ export function NotificationBell({ role = "client" }: { role?: "admin" | "client
                   role={role}
                   isNew={group.items.some((n) => arrivals.has(n.id))}
                   showTierBadge={showTierBadge}
+                  collapseRuleDetails={collapseRuleDetails}
                   index={i}
                   onRead={(ids) => markMutation.mutate(ids)}
                   onDismiss={(ids) => dismissMutation.mutate(ids)}
@@ -368,6 +411,7 @@ function NotificationRow({
   isNew = false,
   index = 0,
   showTierBadge = true,
+  collapseRuleDetails = false,
 }: {
   group: NotificationGroup;
   role?: "admin" | "client" | "candidate";
@@ -379,7 +423,10 @@ function NotificationRow({
   index?: number;
   /** Hidden when every row in the panel shares the same severity. */
   showTierBadge?: boolean;
+  /** "Affects / Why" sit behind a small "Details" toggle instead of on every card. */
+  collapseRuleDetails?: boolean;
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const { lead, rule, tier, items, unread } = group;
   const meta = TIER_META[tier];
   const Icon = TIER_ICON[tier];
@@ -437,6 +484,26 @@ function NotificationRow({
         )}
 
         {/* What it affects · why it matters */}
+        {collapseRuleDetails && (
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            className="mt-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={(e) => {
+              // The card is a link; the toggle must not open it.
+              e.preventDefault();
+              e.stopPropagation();
+              setDetailsOpen((v) => !v);
+            }}
+          >
+            {detailsOpen ? "Hide details" : "Details"}
+            <ChevronRight
+              className={`h-3 w-3 transition-transform ${detailsOpen ? "rotate-90" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+        {(!collapseRuleDetails || detailsOpen) && (
         <dl className="mt-1.5 space-y-0.5 text-[11px] text-muted-foreground">
           <div className="flex gap-1">
             <dt className="font-medium text-foreground/70">Affects</dt>
@@ -447,6 +514,7 @@ function NotificationRow({
             <dd className="min-w-0">{rule.why}</dd>
           </div>
         </dl>
+        )}
 
         {/* Actor and time */}
         <div
@@ -532,6 +600,13 @@ function NotificationRow({
       )}
     </li>
   );
+}
+
+/** The fresh counts once the list has loaded; until then the last known ones. */
+export function badgeFrom(fresh: WarmBadge | null, warm: WarmBadge | null): WarmBadge | null {
+  if (fresh) return fresh;
+  if (!warm || typeof warm.rows !== "number" || warm.rows < 0) return null;
+  return warm;
 }
 
 const DELIVERY_SEVERITY: DeliveryState[] = ["bounced", "suppressed", "failed", "pending", "sent"];

@@ -303,8 +303,15 @@
 .tf-mc .mc-stagebar__seg[data-on="true"][data-tone="cyan"] { background: var(--mc-blue); }
 .tf-mc .mc-stagebar__seg[data-on="true"][data-tone="amber"] { background: var(--mc-amber); }
 .tf-mc .mc-stagebar[data-inactive="true"] .mc-stagebar__seg[data-on="true"] { opacity: 0.45; }
-/* Labels wrap (hyphenated) instead of truncating to "Screeni" in narrow cards (F-33). */
-.tf-mc .mc-stagebar__label { font-size: 11px; line-height: 1.25; color: var(--mc-muted); min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+/* Labels never break inside a word ("Briefe d", QA M5) and never truncate
+   ("Screeni", F-33): whole words, and in a narrow card only the current stage
+   is named, under the bar. */
+.tf-mc .mc-stagebar-wrap { container-type: inline-size; }
+.tf-mc .mc-stagebar__label { font-size: 11px; line-height: 1.25; color: var(--mc-muted); min-width: 0; white-space: nowrap; word-break: keep-all; hyphens: manual; }
+@container (max-width: 330px) {
+  .tf-mc .mc-stagebar__labels { display: block; }
+  .tf-mc .mc-stagebar__label[data-current="false"] { display: none; }
+}
 .tf-mc .mc-stagebar__label[data-on="true"] { color: var(--mc-text-2); }
 
 /* Stat tile */
@@ -521,6 +528,21 @@
   font-weight: 600;
   color: var(--mc-text);
 }
+/* Screen 4 layout (QA H2). The card is the container: the radar and the
+   tiles sit side by side only when the card itself has room for both, and the
+   tiles keep a minimum width so a label never breaks inside a word. */
+.tf-mc .mc-scan { container-type: inline-size; }
+.tf-mc .mc-scan__layout { display: grid; gap: 2rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.tf-mc .mc-scan__side { min-width: 0; }
+.tf-mc .mc-scan__tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+.tf-mc .mc-scan__tiles .mc-stat__label { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.tf-mc .mc-scan__tiles .mc-stat[data-kind="text"] .mc-stat__value { font-size: 18px; line-height: 1.3; }
+@container (min-width: 900px) {
+  .tf-mc .mc-scan__layout { grid-template-columns: minmax(0, 440px) minmax(20rem, 1fr); }
+}
+@media (max-width: 400px) {
+  .tf-mc .mc-scan__tiles { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+}
 .tf-mc .mc-radar-legend { display: none; }
 @media (max-width: 640px) {
   .tf-mc .mc-radar { width: calc(100% - 2rem); }
@@ -676,6 +698,15 @@
   background: #0B1F4D;
   color: #FFFFFF;
   box-shadow: 0 12px 40px rgba(11, 31, 77, 0.35);
+}
+/* QA L2: from the desktop sidebar breakpoint the tray is centred in the
+   content column (the shell publishes the sidebar width), so it never covers
+   the sidebar or its Collapse button. */
+@media (min-width: 768px) {
+  .tf-mc .mc-compare-tray {
+    left: calc(var(--ws-sidebar-w, 0px) + (100vw - var(--ws-sidebar-w, 0px)) / 2);
+    width: min(960px, calc(100vw - var(--ws-sidebar-w, 0px) - 3rem));
+  }
 }
 .tf-mc .mc-compare-tray__item {
   display: inline-flex;
@@ -855,4 +886,88 @@
 .tf-mc.tf-run-orb .mc-orb { width: 26px !important; height: 26px !important; }
 @media (prefers-reduced-motion: reduce) {
   .tf-mc.tf-run-orb { animation: none; }
+}
+
+/* ── Wave 1 · paint only (review 3, 18 Dec 2026) ─────────────────────────
+   Messages (list and thread), the Account tabs, My profile and Privacy &
+   settings, and the notifications panel. Colours, fonts, rounded cards, the
+   soft-blue background and the empty-state look; layout, menus, buttons and
+   field order stay where they are. These pages carry data-mc-surface whether
+   the switch is on or off: every rule here starts at .tf-mc, which only the
+   switch adds, so with it off the attribute styles nothing. The generic
+   [data-mc-surface] rules above (cards, fields, buttons, h2/h3) apply too. */
+.tf-mc :is([data-mc-surface="messages"], [data-mc-surface="thread"], [data-mc-surface="account"], [data-mc-surface="profile"], [data-mc-surface="privacy"]) :is(.rounded-lg, .rounded-xl, .rounded-2xl).border.bg-card {
+  background: var(--mc-panel);
+  border-color: var(--mc-border);
+  border-radius: var(--mc-radius-card);
+  box-shadow: var(--mc-shadow);
+}
+/* The thread list's hover rows stay inside its rounded corners. */
+.tf-mc [data-mc-surface="messages"] ul.border.bg-card { overflow: hidden; }
+/* Messages: the filter chips and the "Hide empty threads" box read as pills. */
+.tf-mc [data-mc-surface="messages"] > div > .rounded-md.border {
+  border-radius: 999px;
+  border-color: var(--mc-border);
+  background: var(--mc-panel);
+}
+.tf-mc [data-mc-surface="messages"] > div > .rounded-md.border > a { border-radius: 999px; }
+/* Thread: softer message bubbles. */
+.tf-mc [data-mc-surface="thread"] .whitespace-pre-wrap.rounded-lg { border-radius: 16px; }
+/* Account: the small "Account" kicker in the Radar eyebrow style. */
+.tf-mc [data-mc-surface="account"] > header > div:first-child {
+  font-family: var(--mc-font-display);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--mc-link);
+}
+/* Empty states: a soft-blue card instead of a grey dashed box. */
+.tf-mc :is([data-mc-surface="messages"], [data-mc-surface="thread"], [data-mc-surface="account"], [data-mc-surface="profile"], [data-mc-surface="privacy"]) [data-surface-state] {
+  background:
+    radial-gradient(520px 260px at 50% -20%, rgba(47, 123, 255, 0.08), transparent 70%),
+    var(--mc-panel);
+  border-style: solid;
+  border-color: var(--mc-border);
+  border-radius: var(--mc-radius-hero);
+  box-shadow: var(--mc-shadow);
+}
+.tf-mc :is([data-mc-surface="messages"], [data-mc-surface="thread"], [data-mc-surface="account"], [data-mc-surface="profile"], [data-mc-surface="privacy"]) [data-surface-state] h3 {
+  font-family: var(--mc-font-display);
+}
+/* Notifications panel. It is portalled to <body>, so it carries .tf-mc itself
+   (MISSION_BELL_PANEL); it must not take the workspace's full-height page
+   background. */
+.tf-mc.mc-bell-panel {
+  min-height: 0;
+  background: var(--mc-panel);
+  color: var(--mc-text);
+  border-color: var(--mc-border);
+  border-radius: 18px;
+  box-shadow: var(--mc-shadow-hero);
+  overflow: hidden;
+}
+.tf-mc.mc-bell-panel > div:first-child {
+  background: radial-gradient(420px 160px at 50% -40%, rgba(47, 123, 255, 0.08), transparent 70%);
+  border-color: var(--mc-border);
+}
+.tf-mc.mc-bell-panel > div:first-child .font-semibold { font-family: var(--mc-font-display); }
+.tf-mc.mc-bell-panel button[aria-pressed] { border-color: var(--mc-border); }
+.tf-mc.mc-bell-panel button[aria-pressed="true"] {
+  background: var(--mc-blue);
+  border-color: var(--mc-blue);
+  color: #FFFFFF;
+}
+
+/* ── QA review 3, L5: phone tap targets and the candidate section chips ── */
+@media (max-width: 640px) {
+  /* The compare box keeps its 20px look; its hit area grows to 40px. */
+  .tf-mc [data-client-workspace] [role="checkbox"],
+  .tf-mc [data-client-workspace] .mc-tap { position: relative; }
+  .tf-mc [data-client-workspace] [role="checkbox"]::after,
+  .tf-mc [data-client-workspace] .mc-tap::after { content: ""; position: absolute; inset: -10px; }
+  /* Candidate names: a 40px tall hit area without moving the text. */
+  .tf-mc [data-client-workspace] [data-candidate-link] { padding-block: 10px; margin-block: -10px; }
+  /* Row actions that are links rather than buttons. */
+  .tf-mc [data-client-workspace] [data-row-action] { min-height: 40px; }
+  /* Section chips wrap instead of hiding "Pay and availability" off-screen. */
+  .tf-mc [data-candidate-sections] > [role="tablist"] { flex-wrap: wrap; overflow-x: visible; }
 }

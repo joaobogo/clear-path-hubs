@@ -149,6 +149,10 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/routes/_authenticated/client.positions.index.tsx",
       "src/routes/_authenticated/client.positions.new.tsx",
       "src/routes/_authenticated/client.tsx",
+      // Wave 1 (review 3, M9, 18 Dec): a client's My profile / Privacy pages
+      // use the workspace shell and menu, and wear the new look when the
+      // workspace's switch is on (paint only; routes and settings unchanged).
+      "src/routes/_authenticated/me.tsx",
       "src/routes/intake.tsx",
       "src/routes/share.$token.tsx",
       // First-time flow (17 Dec): the public account step wears the scope

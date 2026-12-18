@@ -60,6 +60,12 @@ const DICTIONARY: Record<string, string> = {
   position_has_candidates:
     "This role already has candidates attached, so it can only be archived, not deleted.",
   position_not_found: "We could not find that role.",
+  // The lifecycle guard trigger's refusal ("invalid_position_transition:
+  // archived -> draft"): the role cannot move to that status from here.
+  invalid_position_transition:
+    "This role can't move to that status from where it is now. Contact us and we'll sort it out.",
+  // Postgres 57014: the statement ran past its time limit.
+  statement_timeout: "That took too long. Please try again.",
   
   // Pipeline
   application_intake: "Intake",
@@ -417,6 +423,10 @@ export function humanizeTechnicalError(raw: string | null | undefined): string |
   if (s.includes("unique or exclusion constraint")) {
     return "Record already exists (duplicate key).";
   }
+
+  // Database refusals that arrive as "code: detail" or as a Postgres sentence.
+  if (/invalid_position_transition/i.test(s)) return DICTIONARY.invalid_position_transition!;
+  if (/statement timeout|canceling statement|\b57014\b/i.test(s)) return DICTIONARY.statement_timeout!;
 
   // A bare reason code — "position_status:archived", "match_not_found" — fell
   // through to the "keep the leading clause" branch below and was printed

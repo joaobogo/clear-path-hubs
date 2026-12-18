@@ -164,6 +164,7 @@ function unique(arr: string[]) {
 type WizardInitial = PositionEditInitial & {
   updated_at?: string | null;
   submitted_at?: string | null;
+  approved_at?: string | null;
 };
 
 function initialState(initial: WizardInitial): State {
@@ -173,6 +174,7 @@ function initialState(initial: WizardInitial): State {
     status: _s,
     updated_at: _u,
     submitted_at: _sa,
+    approved_at: _aa,
     ...rest
   } = initial;
   return { ...rest };
@@ -736,6 +738,15 @@ export function PositionEditWizard({
     },
     onError: (e) => toastError(e, { fallback: "We couldn't submit this role. Nothing was lost." }),
   });
+  // Any save or submit in flight: Save, Deploy and the lifecycle buttons wait
+  // for it, so Deploy can't be pressed while "Saving…" is still showing (QA H6).
+  const saveInFlight =
+    saveMutation.isPending || stepSaveMutation.isPending || submitMutation.isPending;
+  // The side panel names the role's real status; it said "Your role is a
+  // draft" on archived and under-review roles too (QA M3).
+  const statusLine = creating
+    ? "Your role is a draft"
+    : `This role is ${computeClientRoleStatus({ status: String(initial.status) }).label.toLowerCase()}`;
 
 
 
@@ -784,7 +795,8 @@ export function PositionEditWizard({
               positionId={initial.id}
               title={state.title || initial.title}
               status={String(initial.status)}
-              submittedAt={initial.submitted_at ?? null}
+              approvedAt={initial.approved_at ?? null}
+              disabled={saveInFlight}
             />
           )}
         </div>
@@ -1907,7 +1919,7 @@ export function PositionEditWizard({
                 type="button"
                 variant={step < LAST_STEP || canSubmit ? "outline" : "default"}
                 onClick={() => stepSaveMutation.mutate()}
-                disabled={stepSaveMutation.isPending || saveMutation.isPending || !dirty}
+                disabled={saveInFlight || !dirty}
                 data-testid="save-role"
               >
                 {stepSaveMutation.isPending || saveMutation.isPending ? "Saving…" : "Save this role"}
@@ -1921,7 +1933,7 @@ export function PositionEditWizard({
                   <Button
                     type="button"
                     onClick={() => submitMutation.mutate()}
-                    disabled={submitMutation.isPending || blockingGaps.length > 0}
+                    disabled={saveInFlight || blockingGaps.length > 0}
                     title={
                       blockingGaps.length > 0
                         ? `Still required: ${blockingGaps.map((g) => g.label).join(", ")}`
@@ -1966,7 +1978,7 @@ export function PositionEditWizard({
 
           <div className="rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">
-              {savedAt ? `Changes kept on this device · ${formatDateTime(savedAt)}` : "Your role is a draft"}
+              {savedAt ? `Changes kept on this device · ${formatDateTime(savedAt)}` : statusLine}
             </p>
             <p className="mt-1">
               {creating

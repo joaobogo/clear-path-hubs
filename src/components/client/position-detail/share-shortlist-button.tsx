@@ -44,6 +44,10 @@ export function ShareShortlistButton({
     queryFn: () => listFn({ data: { orgId, positionId } }),
   });
   const ids = useMemo(() => shortlistShareIds((q.data ?? []) as ClientCandidateDTO[]), [q.data]);
+  const names = useMemo(() => {
+    const byId = new Map(((q.data ?? []) as ClientCandidateDTO[]).map((r) => [r.match_id, r.candidate?.display_name ?? ""]));
+    return ids.map((id) => byId.get(id) ?? "");
+  }, [ids, q.data]);
   const disabled = ids.length === 0;
 
   return (
@@ -66,6 +70,7 @@ export function ShareShortlistButton({
           orgId={orgId}
           positionId={positionId}
           matchIds={ids}
+          names={names}
           suggestedTitle={`${positionTitle} shortlist`}
         />
       )}

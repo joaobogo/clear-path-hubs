@@ -41,6 +41,8 @@ import {
 import { computeRoleProgress } from "@/lib/client-role-progress";
 import { countLanes, laneFor } from "@/lib/client-pipeline-lane";
 import { computeClientRoleStatus } from "@/lib/client-role-status";
+import { restoreTargetStatus, roleDeleteEligibility } from "@/lib/positions/role-archive";
+import { isStatementTimeout, knownLifecycleRefusal } from "@/lib/positions/lifecycle-failure";
 import { statusesForRoleTab } from "@/lib/client-role-status-tabs";
 import { computeRoleRisk } from "@/lib/client-role-risk";
 import { computeHiringHealth } from "@/lib/client-hiring-health";
@@ -780,7 +782,12 @@ export const archiveWorkspacePosition = createServerFn({ method: "POST" })
       .update({ status: "archived" })
       .eq("id", data.positionId)
       .eq("organization_id", data.orgId);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[archiveWorkspacePosition] update refused", error.message);
+      throw new Error(
+        knownLifecycleRefusal(error, "archive") ?? "We couldn't archive this role. Please try again.",
+      );
+    }
     await writeAudit(context.supabase, {
       actor: context.userId,
       action: "client.position.archive",
@@ -795,21 +802,25 @@ export const archiveWorkspacePosition = createServerFn({ method: "POST" })
   });
 
 /**
- * Undo for the editor's Archive: put an archived role back to the status it
- * had (draft, submitted or needs clarification). Same service-role path as
- * the archive itself, after assertEditor; never publishes anything.
+ * Restore an archived role (the Undo toast and the Restore buttons). Where it
+ * goes is decided here from the role's own record, by the same rule the
+ * database's lifecycle guard applies (restoreTargetStatus): never submitted
+ * back to Draft, submitted but never approved back to Submitted, approved to
+ * Closed. The status it had before the archive, when the caller knows it, is
+ * used instead if the rule allows it. Same service-role path as the archive,
+ * after assertEditor; never publishes anything.
  */
-export const RESTORABLE_ROLE_STATUSES = ["draft", "submitted", "needs_clarification"] as const;
 export const restoreWorkspacePosition = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { orgId: string; positionId: string; toStatus: string }) =>
-    z
-      .object({
-        orgId: z.string().uuid(),
-        positionId: z.string().uuid(),
-        toStatus: z.enum(RESTORABLE_ROLE_STATUSES),
-      })
-      .parse(input),
+  .inputValidator(
+    (input: { orgId: string; positionId: string; previousStatus?: string | null }) =>
+      z
+        .object({
+          orgId: z.string().uuid(),
+          positionId: z.string().uuid(),
+          previousStatus: z.string().max(40).nullish(),
+        })
+        .parse(input),
   )
   .handler(async ({ context, data }) => {
     await assertEditor(context.supabase, context.userId, data.orgId);
@@ -817,19 +828,31 @@ export const restoreWorkspacePosition = createServerFn({ method: "POST" })
     const s = supabaseAdmin as unknown as AnyRow;
     const { data: before } = await s
       .from("positions")
-      .select("id, status")
+      .select("id, status, submitted_at, approved_at")
       .eq("id", data.positionId)
       .eq("organization_id", data.orgId)
       .maybeSingle();
     if (!before) throw new Error("We couldn't find that role in your workspace.");
     if ((before as AnyRow).status !== "archived")
       return { ok: true as const, status: String((before as AnyRow).status) };
+    const toStatus = restoreTargetStatus({
+      previousStatus: data.previousStatus ?? null,
+      submittedAt: (before as AnyRow).submitted_at ?? null,
+      approvedAt: (before as AnyRow).approved_at ?? null,
+    });
     const { error } = await s
       .from("positions")
-      .update({ status: data.toStatus })
+      .update({ status: toStatus })
       .eq("id", data.positionId)
       .eq("organization_id", data.orgId);
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Until the lifecycle guard allows it, the database refuses every move
+      // out of archived ("invalid_position_transition: archived -> draft").
+      // The reader gets a sentence, never the code.
+      const known = knownLifecycleRefusal(error, "restore");
+      console.error("[restoreWorkspacePosition] update refused", error.message);
+      throw new Error(known ?? "We couldn't restore this role. Please try again.");
+    }
     await writeAudit(context.supabase, {
       actor: context.userId,
       action: "client.position.restore",
@@ -837,16 +860,18 @@ export const restoreWorkspacePosition = createServerFn({ method: "POST" })
       entity_id: data.positionId,
       organization_id: data.orgId,
       before,
-      after: { id: data.positionId, status: data.toStatus },
+      after: { id: data.positionId, status: toStatus },
       trace_id: crypto.randomUUID(),
     });
-    return { ok: true as const, status: data.toStatus };
+    return { ok: true as const, status: toStatus };
   });
 
 /**
- * Permanently delete a role. Only allowed while the role is still a draft that
- * has never been submitted and has no candidates attached, so nothing a
- * recruiter or candidate has seen can disappear.
+ * Permanently delete a role. A workspace editor may delete a draft, or an
+ * archived role that never went live, as long as no candidates are attached
+ * (hard_delete_position's client branch; the checks here mirror it so the
+ * reader gets the reason before the database is asked). Anything a recruiter
+ * or candidate has seen stays.
  */
 export const deleteWorkspacePosition = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -854,43 +879,61 @@ export const deleteWorkspacePosition = createServerFn({ method: "POST" })
     z.object({ orgId: z.string().uuid(), positionId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ context, data }) => {
-    await assertEditor(context.supabase, context.userId, data.orgId);
     const trace_id = crypto.randomUUID();
-    const { data: before } = await context.supabase
-      .from("positions")
-      .select("id, title, status")
-      .eq("id", data.positionId)
-      .eq("organization_id", data.orgId)
-      .maybeSingle();
+    // The permission check, the role read and the candidate probe are
+    // independent reads, so they go out together. The probe asks for one row,
+    // not an exact count over every match on the role.
+    const [, beforeRes, matchRes] = await Promise.all([
+      assertEditor(context.supabase, context.userId, data.orgId),
+      context.supabase
+        .from("positions")
+        .select("id, title, status, approved_at")
+        .eq("id", data.positionId)
+        .eq("organization_id", data.orgId)
+        .maybeSingle(),
+      context.supabase
+        .from("candidate_matches")
+        .select("id")
+        .eq("position_id", data.positionId)
+        .limit(1),
+    ]);
+    const before = beforeRes.data as AnyRow | null;
     if (!before) throw new Error("We couldn't find that role in your workspace.");
-    if ((before as AnyRow).status !== "draft")
-      throw new Error(
-        "This role has already been submitted, so it can only be archived — not deleted.",
-      );
-    const { count } = await context.supabase
-      .from("candidate_matches")
-      .select("id", { count: "exact", head: true })
-      .eq("position_id", data.positionId);
-    if ((count ?? 0) > 0)
-      throw new Error(
-        "This role already has candidates attached, so it can only be archived — not deleted.",
-      );
+    const verdict = roleDeleteEligibility({
+      status: before.status as string,
+      approvedAt: (before.approved_at as string | null) ?? null,
+      candidateCount: ((matchRes.data as AnyRow[] | null) ?? []).length,
+    });
+    if (verdict.kind !== "delete") throw new Error(verdict.explanation);
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.rpc("hard_delete_position", {
-      _position_id: data.positionId,
-      _actor_user_id: context.userId,
-      _reason: "Deleted by the workspace from the role editor",
-    } as never);
+    const runDelete = () =>
+      supabaseAdmin.rpc("hard_delete_position", {
+        _position_id: data.positionId,
+        _actor_user_id: context.userId,
+        _reason:
+          before.status === "archived"
+            ? "Deleted by the workspace from an archived role"
+            : "Deleted by the workspace from the role editor",
+      } as never);
+    let { error } = await runDelete();
+    // The delete runs in one transaction, so a statement timeout rolled it
+    // back completely and it is safe to run once more before giving up.
+    if (error && isStatementTimeout(error)) ({ error } = await runDelete());
     if (error) {
-      // Migration 0023 lets a workspace editor delete their own untouched
-      // draft. A refusal now means the database found a reason (already
-      // submitted, candidates attached): say so plainly, never blame access.
+      console.error("[deleteWorkspacePosition] hard_delete_position refused", error.message);
+      const known = knownLifecycleRefusal(error, "delete");
+      if (known) throw new Error(known);
+      // A refusal means the database found a reason: say so plainly, never
+      // blame access.
       if (/forbidden|not allowed|permission/i.test(error.message)) {
         throw new Error(
-          "This role can't be deleted any more. Archive it instead: it moves to Closed and you can restore it.",
+          before.status === "archived"
+            ? "Deleting isn't available yet for this role. Contact us and we'll remove it."
+            : "This role can't be deleted any more. Archive it instead: it moves to Archived and you can restore it.",
         );
       }
-      throw new Error(error.message);
+      throw new Error("We couldn't delete this role. Please try again.");
     }
     await writeAudit(context.supabase, {
       actor: context.userId,

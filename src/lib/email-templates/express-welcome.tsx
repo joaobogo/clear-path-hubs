@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Button, Text } from '@react-email/components'
 import { Shell, button, footer, text } from './brand'
 import type { TemplateEntry } from './registry'
+import { PILOT_DURATION_DAYS } from '@/lib/pilot-state'
 
 interface Props {
   contactName?: string
@@ -29,7 +30,7 @@ const ExpressWelcome = ({ contactName, companyName, roleTitle, workspaceUrl }: P
     </Text>
     <Text style={text}>
       First candidate activity usually begins within 3–5 days after the search goes live. Your
-      one-time pilot runs in days and covers one role.
+      one-time pilot runs for {PILOT_DURATION_DAYS} days and covers one role.
     </Text>
     {workspaceUrl && (
       <Button style={button} href={workspaceUrl}>

@@ -1,8 +1,8 @@
 // "Restore" for an archived role: the role editor, the role page and the
 // archived cards on the Roles list. Before this the Undo toast after an archive
-// (a few seconds) was the only way back.
+// (a few seconds) was the only way back. Where the role goes is decided on the
+// server from its own record (restoreTargetStatus).
 import { Button } from "@/components/ui/button";
-import { restoreTargetStatus } from "@/lib/positions/role-archive";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useRestoreRole } from "@/components/client/use-restore-role";
 
@@ -10,7 +10,6 @@ export function RestoreRoleButton({
   orgId,
   positionId,
   title,
-  submittedAt,
   previousStatus,
   size = "sm",
   variant = "outline",
@@ -20,7 +19,7 @@ export function RestoreRoleButton({
   orgId: string;
   positionId: string;
   title?: string | null;
-  submittedAt?: string | null;
+  /** The status before the archive, when known: used if the rules allow it. */
   previousStatus?: string | null;
   size?: "sm" | "default";
   variant?: "outline" | "default" | "secondary";
@@ -41,7 +40,7 @@ export function RestoreRoleButton({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        restore.mutate(restoreTargetStatus({ previousStatus, submittedAt }));
+        restore.mutate(previousStatus ?? null);
       }}
     >
       {restore.isPending ? "Restoring…" : "Restore"}

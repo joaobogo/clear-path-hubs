@@ -56,7 +56,10 @@ export function HiringSnapshot({
 
   const part = kpis?.stage_partition;
   const total = kpis?.delivered;
-  const skeleton = loading && !kpis;
+  // The per-stage figures come only from the candidate rows. While they load,
+  // every tile is one skeleton: the workspace summary has no stage split, and
+  // showing it read as "— not current" in every tile (QA M7).
+  const skeleton = loading && !part;
 
   // A tile never holds a skeleton once the figures arrived, and never invents a
   // zero when they didn't: a missing figure reads as a dash plus a short reason.

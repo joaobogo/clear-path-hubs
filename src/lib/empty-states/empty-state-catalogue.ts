@@ -85,6 +85,27 @@ export function resolveFilteredEmptyState(filters: string[]): SurfaceStateConten
   };
 }
 
+/**
+ * The Roles list's "filters removed every result" (QA L1): about roles, in
+ * plain words. The shared state above talks about candidates.
+ */
+export function resolveFilteredRolesEmptyState(filters: string[]): SurfaceStateContent {
+  return {
+    id: "roles.filtered",
+    icon: "filters",
+    tone: "expected",
+    title: "No roles match these filters",
+    why:
+      filters.length > 0
+        ? `Filters on: ${filters.join(" · ")}. Clear filters to see all roles.`
+        : "Clear filters to see all roles.",
+    expected: "Your roles are still there. The filters hide them.",
+    populates: "Clearing or changing a filter shows those roles again.",
+    activity: "Filters only change what you see. Nothing about your roles changes.",
+    action: { label: "Clear filters" },
+  };
+}
+
 /* ---------------------------------------------------------------- 1. roles */
 
 export function resolveNoRolesState(signals: {
@@ -101,12 +122,27 @@ export function resolveNoRolesState(signals: {
       id: "roles.draft",
       icon: "roles",
       tone: "expected",
-      title: "No roles in setup",
-      why: "Nothing is currently being scoped. Roles sit here between intake and going live.",
+      title: "No draft roles",
+      why: "You have no roles saved but not yet submitted.",
       expected: EXPECTED_NEW,
-      populates: "A role appears here as soon as you submit intake for it.",
+      populates: "A role you start and save without submitting waits here until you submit it.",
       activity: NOTHING_RUNNING,
       action: { label: "Open intake", to: "/intake" },
+    };
+  }
+  // The tab must match its empty state: "Under review" never fell through to
+  // "Role submitted — setting up now" or the live-roles copy (QA M2).
+  if (status === "review") {
+    return {
+      id: "roles.review",
+      icon: "roles",
+      tone: "expected",
+      title: "No roles under review",
+      why: "Nothing you submitted is waiting for us right now.",
+      expected: EXPECTED_QUIET,
+      populates: "A role moves here when you submit it, and stays until it goes live.",
+      activity: NOTHING_RUNNING,
+      action: { label: "See all roles", to: "/client/positions" },
     };
   }
   if (status === "paused") {
@@ -149,7 +185,7 @@ export function resolveNoRolesState(signals: {
       populates: "Once the blueprint is approved and the role is published, the search begins and candidates land here.",
       activity: "Your team is confirming the role blueprint and requirements.",
       eta: "Most roles go live within 1 business day of submission.",
-      action: { label: "See what's in setup", to: "/client/positions", search: { status: "draft" } },
+      action: { label: "See what's in setup", to: "/client/positions", search: { status: "review" } },
       secondaryAction: { label: "Message your team", to: "/client/conversations" },
     };
   }

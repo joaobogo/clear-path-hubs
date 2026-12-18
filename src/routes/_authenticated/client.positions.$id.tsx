@@ -42,6 +42,9 @@ import { isPreparingOnRolePage, radarScanModel } from "@/lib/client/radar-scan";
 import { missionLaunchModel } from "@/lib/client/mission-launch";
 import { blueprintSummary } from "@/lib/blueprint-summary";
 import { ConfirmBlueprintCard, awaitingBlueprintConfirm } from "@/components/client/mission/confirm-blueprint-card";
+import { DraftRoleCard, LiveRoleRadarHeader } from "@/components/client/mission/role-radar-header";
+import { ButtonLink } from "@/components/client/mission/buttons";
+import { isDraftRole, isLiveRole, launchSetupComplete, liveRoleRadarHeader } from "@/lib/client/role-radar-header";
 
 export const Route = createFileRoute("/_authenticated/client/positions/$id")({
   head: () => ({
@@ -201,6 +204,24 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   const needsClarification = position.status === "needs_clarification";
   // Switch on and the role still being prepared: the radar owns that space.
   const radarOwnsPreparation = experienceV2 && isPreparingOnRolePage(position);
+  // Switch on (QA review 3, H3): a draft says one thing, that nothing runs
+  // until it is sent. A live role leads with the radar's one-line briefing.
+  const draftV2 = experienceV2 && isDraftRole(position.status as string | null);
+  const liveV2 = experienceV2 && isLiveRole(position.status as string | null);
+  const offerStep = (data.progress as AnyRow)?.steps?.find?.((st: AnyRow) => st?.key === "offer");
+  const liveRadar = liveV2
+    ? liveRoleRadarHeader({
+        waitingOnYou,
+        offers: summary.offers,
+        interviewing: summary.interviewing,
+        shortlisted: summary.shortlisted,
+        inProgress,
+        hires: summary.hires,
+        openings: summary.openings,
+        offerDays: offerStep?.state === "current" ? (offerStep.daysInStage as number | null) : null,
+        pipelineLine: summary.pipeline_line ?? null,
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -226,14 +247,35 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         canEdit={canEdit}
         supportReadOnly={support.readOnly}
         clientStatus={data?.summary?.client_status}
+        candidateCount={summary.delivered}
       />
 
       {/* Switch on only: Deep Search Radar preparing the role, shown exactly
           while today's preparation panel is. Decision 10A: that panel moves
           under the radar with its step list hidden, keeping its retry, edit
           and start/poll behaviour; it renders in one place only. */}
+      {draftV2 ? <DraftRoleCard positionId={id} canEdit={canEdit} /> : null}
+
+      {liveRadar ? (
+        <LiveRoleRadarHeader
+          model={liveRadar}
+          action={
+            waitingOnYou > 0 ? (
+              <ButtonLink
+                variant="primary"
+                to="/client/candidates"
+                search={{ position: id, ...(orgSearchParam ? { org: orgSearchParam } : {}) }}
+              >
+                Review candidates
+              </ButtonLink>
+            ) : null
+          }
+        />
+      ) : null}
+
       {experienceV2 && radarOwnsPreparation ? (
         <>
+          {experienceV2 && !draftV2 ? (
           <RadarScan
             model={radarScanModel({
               blueprintStatus: position.blueprint_status as string | null,
@@ -241,6 +283,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
               commitment: (data as AnyRow).commitment ?? null,
             })}
           />
+          ) : null}
           {blueprintNeedsYou ? (
             <ConfirmBlueprintCard
               onConfirm={() => confirmBlueprint.mutate()}
@@ -256,6 +299,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
               onConfirm={() => confirmBlueprint.mutate()}
               confirming={confirmBlueprint.isPending}
               hideStageList
+              hideClientNotes={draftV2}
             />
           </div>
         </>
@@ -273,7 +317,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       {/* Switch on: Deep Search Radar leads the role page (QA: it sat halfway
           down). Role setup, search channels and the radar's next action,
           every word from computeRoleLaunchState. */}
-      {experienceV2 && (data as AnyRow).launch ? (
+      {experienceV2 && !draftV2 && (data as AnyRow).launch ? (
         <MissionLaunchPanel
           model={missionLaunchModel((data as AnyRow).launch, {
             positionStatus: position.status as string | null,
@@ -281,6 +325,9 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           })}
           roleTitle={String(position.title ?? "")}
           positionId={id}
+          collapseSetup={
+            liveV2 ? { complete: launchSetupComplete((data as AnyRow).launch?.stages) } : undefined
+          }
         />
       ) : null}
 
@@ -309,14 +356,16 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
         </div>
       )}
 
-      <RoleStatusSection
-        progress={data.progress}
-        pipelineLine={
-          blueprintNeedsYou
-            ? "Your role blueprint is ready. Confirm it so sourcing can start."
-            : summary.pipeline_line
-        }
-      />
+      {draftV2 ? null : (
+        <RoleStatusSection
+          progress={data.progress}
+          pipelineLine={
+            blueprintNeedsYou
+              ? "Your role blueprint is ready. Confirm it so sourcing can start."
+              : summary.pipeline_line
+          }
+        />
+      )}
 
       <section aria-label="Role numbers" className="grid grid-cols-3 gap-3">
         <RoleNumber
@@ -358,6 +407,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
             editTo={{ to: "/client/positions/$id/edit", params: { id } }}
             onConfirm={() => confirmBlueprint.mutate()}
             confirming={confirmBlueprint.isPending}
+            hideClientNotes={draftV2}
           />
         </div>
       )}

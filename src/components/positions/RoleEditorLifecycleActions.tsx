@@ -25,14 +25,13 @@ import { logTechnical, normalizeError } from "@/lib/error-taxonomy";
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   ARCHIVE_UNDO_TOAST_MS,
-  ROLE_RESTORE_TARGETS,
-  SUBMITTED_ROLE_DELETE_EXPLANATION,
   applyRoleStatusChange,
-  canDeleteRole,
   isRoleArchived,
-  type RoleRestoreTarget,
+  roleDeleteEligibility,
 } from "@/lib/positions/role-archive";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { DeleteRoleButton } from "@/components/client/delete-role-button";
+import { RoleStateConfirmDialog } from "@/components/client/role-lifecycle-menu";
 import { useRestoreRole } from "@/components/client/use-restore-role";
 
 export function RoleEditorLifecycleActions({
@@ -40,14 +39,17 @@ export function RoleEditorLifecycleActions({
   positionId,
   title,
   status,
-  submittedAt,
+  approvedAt,
+  disabled,
 }: {
   orgId: string;
   positionId: string;
   title: string;
   status: string;
-  /** When the role was first submitted: decides where Restore puts it. */
-  submittedAt?: string | null;
+  /** When the role was first approved (went live): decides Delete on an archived role. */
+  approvedAt?: string | null;
+  /** True while the editor is saving or submitting. */
+  disabled?: boolean;
 }) {
   const hydrated = useHydrated();
   const navigate = useNavigate();
@@ -65,10 +67,12 @@ export function RoleEditorLifecycleActions({
     toast.error(lifecycleFailureMessage(e, action, normalized.correlationId));
   };
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Archive asks first, with the same dialog as the role page (QA M10).
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   // Delete on a role that is no longer a draft: explains why it can only be
   // archived instead of offering a delete the server would refuse.
   const [explainOpen, setExplainOpen] = useState(false);
-  const isDraft = canDeleteRole(status);
+  const deleteVerdict = roleDeleteEligibility({ status, approvedAt });
   const isArchived = isRoleArchived(status);
 
   // Undo from the toast: the editor has been left by then, so nothing reloads.
@@ -78,17 +82,20 @@ export function RoleEditorLifecycleActions({
     mutationFn: () => archiveFn({ data: { orgId, positionId } }),
     onSuccess: (res) => {
       setExplainOpen(false);
+      setArchiveConfirmOpen(false);
       // The list, the role page and this editor all read "Archived" from here
       // on; before, cached copies kept "Under review" / "submitted".
       void applyRoleStatusChange(queryClient, { orgId, positionId, status: "archived" });
       const previous = (res as { previousStatus?: string }).previousStatus;
-      const canUndo = !!previous && (ROLE_RESTORE_TARGETS as readonly string[]).includes(previous);
+      const canUndo = !!previous && previous !== "archived";
       toast.success(`“${title || "Untitled role"}” archived. You'll find it under Archived.`, {
         duration: ARCHIVE_UNDO_TOAST_MS,
         action: canUndo
           ? {
               label: "Undo",
-              onClick: () => undo.mutate(previous as RoleRestoreTarget),
+              // The server checks the previous status against the role's own
+              // record, so Undo never asks for a move the database refuses.
+              onClick: () => undo.mutate(previous),
             }
           : undefined,
       });
@@ -96,6 +103,7 @@ export function RoleEditorLifecycleActions({
     },
     onError: (e: unknown) => {
       setExplainOpen(false);
+      setArchiveConfirmOpen(false);
       fail(e, "archive");
     },
   });
@@ -114,37 +122,63 @@ export function RoleEditorLifecycleActions({
     },
   });
 
-  const busy = archive.isPending || remove.isPending;
+  const busy = archive.isPending || remove.isPending || !!disabled;
 
   if (isArchived) {
-    // Archived: the way back is here, not only in a toast that has gone.
+    // Archived: the way back is here, not only in a toast that has gone, and
+    // an archived role that never went live can be deleted for good.
     return (
-      <RestoreRoleButton
-        orgId={orgId}
-        positionId={positionId}
-        title={title}
-        submittedAt={submittedAt}
-        size="default"
-        // The editor's own copy of the role was dropped; reload it so the
-        // status line and these buttons show the restored role.
-        onRestored={() => void router.invalidate()}
-      />
+      <>
+        <RestoreRoleButton
+          orgId={orgId}
+          positionId={positionId}
+          title={title}
+          size="default"
+          // The editor's own copy of the role was dropped; reload it so the
+          // status line and these buttons show the restored role.
+          onRestored={() => void router.invalidate()}
+        />
+        <DeleteRoleButton
+          orgId={orgId}
+          positionId={positionId}
+          title={title}
+          status={status}
+          approvedAt={approvedAt ?? null}
+          size="default"
+          onDeleted={() =>
+            void navigate({ to: "/client/positions", search: { status: "closed" } as never })
+          }
+        />
+      </>
     );
   }
 
   return (
     <>
-      <Button variant="outline" onClick={() => archive.mutate()} disabled={!hydrated || busy}>
+      <Button
+        variant="outline"
+        onClick={() => setArchiveConfirmOpen(true)}
+        disabled={!hydrated || busy}
+      >
         {archive.isPending && !explainOpen ? "Archiving…" : "Archive"}
       </Button>
       <Button
         variant="ghost"
         className="text-destructive hover:text-destructive"
-        onClick={() => (isDraft ? setConfirmOpen(true) : setExplainOpen(true))}
+        onClick={() =>
+          deleteVerdict.kind === "delete" ? setConfirmOpen(true) : setExplainOpen(true)
+        }
         disabled={!hydrated || busy}
       >
         Delete
       </Button>
+      <RoleStateConfirmDialog
+        kind={archiveConfirmOpen ? "archived" : null}
+        positionTitle={title || "Untitled role"}
+        busy={archive.isPending}
+        onCancel={() => setArchiveConfirmOpen(false)}
+        onConfirm={() => archive.mutate()}
+      />
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -178,8 +212,8 @@ export function RoleEditorLifecycleActions({
           <AlertDialogHeader>
             <AlertDialogTitle>This role can't be deleted</AlertDialogTitle>
             <AlertDialogDescription>
-              {SUBMITTED_ROLE_DELETE_EXPLANATION} Archiving keeps its record, and you can restore it
-              later.
+              {deleteVerdict.kind === "delete" ? "" : deleteVerdict.explanation} Archiving keeps its
+              record, and you can restore it later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

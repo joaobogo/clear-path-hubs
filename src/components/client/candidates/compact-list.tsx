@@ -91,14 +91,18 @@ export function CompactList({
           {rows.map((c) => (
             <tr key={c.match_id} className="hover:bg-muted/20" data-candidate-row="">
               <td data-label="Compare" className="py-3 px-3 align-middle">
-                <input
-                  type="checkbox"
-                  checked={compareIds.includes(c.match_id)}
-                  disabled={compareIds.length >= 4 && !compareIds.includes(c.match_id)}
-                  onChange={() => onToggleCompare(c.match_id)}
-                  aria-label={`Compare ${c.candidate.display_name}`}
-                  className="h-5 w-5 shrink-0 cursor-pointer"
-                />
+                {/* The label is the hit area (40px on a phone with the
+                    switch on, QA L5); the box keeps its size. */}
+                <label className="mc-tap">
+                  <input
+                    type="checkbox"
+                    checked={compareIds.includes(c.match_id)}
+                    disabled={compareIds.length >= 4 && !compareIds.includes(c.match_id)}
+                    onChange={() => onToggleCompare(c.match_id)}
+                    aria-label={`Compare ${c.candidate.display_name}`}
+                    className="h-5 w-5 shrink-0 cursor-pointer"
+                  />
+                </label>
               </td>
               <td data-label="Candidate" className="min-w-0 py-3 px-3 align-middle">
                 <Link
@@ -149,6 +153,7 @@ export function CompactList({
                     params={{ id: c.match_id }}
                     search={orgSearch ? { org: orgSearch } : undefined}
                     className="inline-flex items-center rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80"
+                    data-row-action=""
                   >
                     Review
                   </Link>

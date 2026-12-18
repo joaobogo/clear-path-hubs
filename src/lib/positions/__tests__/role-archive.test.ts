@@ -4,8 +4,13 @@ import {
   ARCHIVE_UNDO_TOAST_MS,
   SUBMITTED_ROLE_DELETE_EXPLANATION,
   applyRoleStatusChange,
+  CANDIDATES_ROLE_DELETE_EXPLANATION,
+  LIVE_ROLE_DELETE_EXPLANATION,
   canDeleteRole,
+  canPauseRole,
   isRoleArchived,
+  roleDeleteEligibility,
+  withDetailStatus,
   restoreTargetStatus,
   roleLifecycleCaches,
   roleRestoredMessage,
@@ -37,9 +42,9 @@ describe("archive rules", () => {
     for (const s of ["closed", "filled", "submitted", "draft", null, undefined]) {
       expect(isRoleArchived(s)).toBe(false);
     }
-    expect(canDeleteRole("draft")).toBe(true);
-    for (const s of ["submitted", "needs_clarification", "active", "archived", null]) {
-      expect(canDeleteRole(s)).toBe(false);
+    expect(canDeleteRole({ status: "draft" })).toBe(true);
+    for (const s of ["submitted", "needs_clarification", "active", "paused", "closed", null]) {
+      expect(canDeleteRole({ status: s })).toBe(false);
     }
   });
 
@@ -51,29 +56,138 @@ describe("archive rules", () => {
   });
 });
 
-describe("restoreTargetStatus", () => {
-  it("returns a role to the status it had when that is known", () => {
-    expect(restoreTargetStatus({ previousStatus: "draft", submittedAt: "2026-12-01" })).toBe(
-      "draft",
-    );
-    expect(restoreTargetStatus({ previousStatus: "needs_clarification" })).toBe(
-      "needs_clarification",
-    );
-    expect(restoreTargetStatus({ previousStatus: "submitted" })).toBe("submitted");
+describe("restoreTargetStatus (mirrors tg_positions_lifecycle_guard)", () => {
+  const SUB = "2026-12-01T10:00:00Z";
+  const APP = "2026-12-05T10:00:00Z";
+
+  it("never submitted, never approved: back to Draft", () => {
+    expect(restoreTargetStatus({})).toBe("draft");
+    expect(restoreTargetStatus({ submittedAt: null, approvedAt: null })).toBe("draft");
+    // A previous status the rule does not allow is ignored.
+    expect(restoreTargetStatus({ previousStatus: "submitted" })).toBe("draft");
+    expect(restoreTargetStatus({ previousStatus: "active" })).toBe("draft");
   });
 
-  it("otherwise sends a submitted role back to review and an unsubmitted one to drafts", () => {
-    expect(restoreTargetStatus({ submittedAt: "2026-12-18T10:00:00Z" })).toBe("submitted");
-    expect(restoreTargetStatus({ previousStatus: "active", submittedAt: "2026-12-18" })).toBe(
-      "submitted",
+  it("submitted but never approved: back to Submitted, or the review status it had", () => {
+    expect(restoreTargetStatus({ submittedAt: SUB })).toBe("submitted");
+    expect(restoreTargetStatus({ submittedAt: SUB, previousStatus: "needs_clarification" })).toBe(
+      "needs_clarification",
     );
-    expect(restoreTargetStatus({ submittedAt: null })).toBe("draft");
-    expect(restoreTargetStatus({})).toBe("draft");
+    expect(restoreTargetStatus({ submittedAt: SUB, previousStatus: "under_review" })).toBe(
+      "under_review",
+    );
+    // Draft is refused by the guard once submitted_at is set.
+    expect(restoreTargetStatus({ submittedAt: SUB, previousStatus: "draft" })).toBe("submitted");
+    expect(restoreTargetStatus({ submittedAt: SUB, previousStatus: "active" })).toBe("submitted");
+  });
+
+  it("approved at some point: Closed, unless Undo knows a live-side status", () => {
+    expect(restoreTargetStatus({ submittedAt: SUB, approvedAt: APP })).toBe("closed");
+    expect(restoreTargetStatus({ approvedAt: APP })).toBe("closed");
+    for (const prev of ["active", "paused", "filled", "closed"]) {
+      expect(restoreTargetStatus({ submittedAt: SUB, approvedAt: APP, previousStatus: prev })).toBe(
+        prev,
+      );
+    }
+    for (const prev of ["draft", "submitted", "approved", "archived"]) {
+      expect(restoreTargetStatus({ submittedAt: SUB, approvedAt: APP, previousStatus: prev })).toBe(
+        "closed",
+      );
+    }
+  });
+
+  it("treats blank timestamps as absent", () => {
+    expect(restoreTargetStatus({ submittedAt: "  ", approvedAt: "" })).toBe("draft");
   });
 
   it("says where the role went", () => {
     expect(roleRestoredMessage("draft")).toMatch(/drafts/);
     expect(roleRestoredMessage("submitted")).toMatch(/under review/);
+    expect(roleRestoredMessage("needs_clarification")).toMatch(/under review/);
+    expect(roleRestoredMessage("closed")).toMatch(/closed/i);
+    expect(roleRestoredMessage("active")).toMatch(/live/);
+  });
+});
+
+describe("roleDeleteEligibility (mirrors hard_delete_position's client branch)", () => {
+  it("a draft with no candidates can be deleted", () => {
+    expect(roleDeleteEligibility({ status: "draft" })).toEqual({ kind: "delete" });
+  });
+
+  it("an archived role that never went live and has no candidates can be deleted", () => {
+    expect(
+      roleDeleteEligibility({ status: "archived", approvedAt: null, candidateCount: 0 }),
+    ).toEqual({ kind: "delete" });
+  });
+
+  it("an archived role that went live needs TaaSFlow", () => {
+    expect(roleDeleteEligibility({ status: "archived", approvedAt: "2026-12-01" })).toEqual({
+      kind: "contact_us",
+      explanation: LIVE_ROLE_DELETE_EXPLANATION,
+    });
+  });
+
+  it("an archived role with candidates needs TaaSFlow", () => {
+    expect(roleDeleteEligibility({ status: "archived", candidateCount: 2 })).toEqual({
+      kind: "contact_us",
+      explanation: CANDIDATES_ROLE_DELETE_EXPLANATION,
+    });
+  });
+
+  it("a role still in play can only be archived", () => {
+    for (const status of ["submitted", "under_review", "needs_clarification", "active", "paused"]) {
+      const v = roleDeleteEligibility({ status });
+      expect(v.kind).toBe("archive_instead");
+    }
+    expect(roleDeleteEligibility({ status: "draft", candidateCount: 1 }).kind).toBe(
+      "archive_instead",
+    );
+  });
+
+  it("explanations are plain sentences that name TaaSFlow and no codes", () => {
+    for (const text of [LIVE_ROLE_DELETE_EXPLANATION, CANDIDATES_ROLE_DELETE_EXPLANATION]) {
+      expect(text).toMatch(/only TaaSFlow can remove it\. Contact us/);
+      expect(text).not.toMatch(/_|[—–]/);
+    }
+  });
+});
+
+describe("canPauseRole", () => {
+  it("offers Pause only while a search is running", () => {
+    expect(canPauseRole("active")).toBe(true);
+    for (const s of [
+      "draft",
+      "submitted",
+      "under_review",
+      "needs_clarification",
+      "archived",
+      "paused",
+      "closed",
+    ]) {
+      expect(canPauseRole(s)).toBe(false);
+    }
+  });
+});
+
+describe("withDetailStatus", () => {
+  it("moves the cached role page to Archived at once", () => {
+    const data = {
+      position: { id: ROLE, status: "draft", title: "x" },
+      summary: { delivered: 0, client_status: { key: "draft", label: "Draft" } },
+    };
+    const next = withDetailStatus(data, ROLE, "archived");
+    expect(next.position.status).toBe("archived");
+    expect(next.summary.client_status).toEqual({ key: "closed", label: "Archived" });
+    expect(next.position.title).toBe("x");
+    expect(data.position.status).toBe("draft");
+  });
+
+  it("leaves other roles and other shapes alone", () => {
+    const other = { position: { id: "other", status: "draft" } };
+    expect(withDetailStatus(other, ROLE, "archived")).toBe(other);
+    const list = [row()];
+    expect(withDetailStatus(list, ROLE, "archived")).toBe(list);
+    expect(withDetailStatus(undefined, ROLE, "archived")).toBeUndefined();
   });
 });
 

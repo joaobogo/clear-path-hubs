@@ -57,6 +57,12 @@ export interface GeneratedBlueprintPanelProps {
    * here are hidden. Starting, polling and retrying are unchanged.
    */
   hideStageList?: boolean;
+  /**
+   * Presentational only: hides the "we will email you / first activity"
+   * notes. Used for a draft with the client experience switch on, where the
+   * page says one thing: nothing is running until the role is sent (QA H3).
+   */
+  hideClientNotes?: boolean;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -145,6 +151,7 @@ export function GeneratedBlueprintPanel({
   onConfirm,
   confirming,
   hideStageList = false,
+  hideClientNotes = false,
 }: GeneratedBlueprintPanelProps) {
   const router = useRouter();
   const retry = useServerFn(retryBlueprintAnalysis);
@@ -282,8 +289,8 @@ export function GeneratedBlueprintPanel({
                 : failed
                   ? position?.blueprint_error === "job_description_unreadable" 
                     ? "TaaSFlow could not read the job description document. Please upload a clear PDF/DOCX or paste the text instead."
-                    : "Your role was saved, but TaaSFlow could not finish analyzing the document. Try the analysis again or paste the job description."
-                  : "TaaSFlow is analyzing the job description, completing the role brief, calibrating the screening criteria, and preparing the sourcing plan. You can review or edit every detail as soon as the brief is ready."}
+                    : "Your role was saved, but TaaSFlow could not finish analysing the document. Try the analysis again or paste the job description."
+                  : "TaaSFlow is analysing the job description, completing the role brief, calibrating the screening criteria, and preparing the sourcing plan. You can review or edit every detail as soon as the brief is ready."}
             </p>
           </div>
         </div>
@@ -305,7 +312,7 @@ export function GeneratedBlueprintPanel({
           )}
           {failedOrStalled && (
             <Button size="sm" onClick={handleRetry} disabled={retrying} data-testid="retry-analysis">
-              {retrying ? "Analyzing…" : "Try analysis again"}
+              {retrying ? "Analysing…" : "Try analysis again"}
             </Button>
           )}
 
@@ -365,13 +372,13 @@ export function GeneratedBlueprintPanel({
           </ol>
           </>
           )}
-          {!failed && audience === "client" && (
+          {!failed && audience === "client" && !hideClientNotes && (
             <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
               <p>You do not need to keep this page open. TaaSFlow will email you when the role brief is ready.</p>
-              <p>
-                First candidate activity usually begins within 3–5 days after the search goes live. Your
-                complete pilot runs in days.
-              </p>
+              {/* The pilot sentence used to print "runs in days" with no number
+                  (QA H3): this panel does not know the role's pilot, so it says
+                  nothing about one. */}
+              <p>First candidate activity usually begins within 3–5 days after the search goes live.</p>
             </div>
           )}
           {failed && audience === "admin" && position?.blueprint_error && (

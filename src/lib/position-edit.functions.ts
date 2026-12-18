@@ -148,6 +148,7 @@ export async function getPositionForEditHandler({ data, context }: {
       // where "Restore" puts an archived role.
       updated_at: (p.updated_at as string | null) ?? null,
       submitted_at: (p.submitted_at as string | null) ?? null,
+      approved_at: (p.approved_at as string | null) ?? null,
     };
   }
 

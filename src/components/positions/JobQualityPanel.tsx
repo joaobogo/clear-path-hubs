@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getRequisitionQuality } from "@/lib/requisition.functions";
 import { assessJobQuality, isDraftLikeStatus } from "@/lib/requisition-schema";
 import type { QualityGap, QualityInput } from "@/lib/requisition-schema";
+import { fixActionLabel } from "@/lib/positions/fix-label";
 
 const TONE: Record<string, string> = {
   not_scoreable: "border-destructive/40 bg-destructive/5",
@@ -41,7 +42,7 @@ function GapList({
             </span>
             {g.step && onJumpToStep ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => onJumpToStep(g.step!)}>
-                Fix {g.label}
+                {fixActionLabel(g.label)}
               </Button>
             ) : g.step && editTo ? (
               <Button asChild size="sm" variant="ghost">

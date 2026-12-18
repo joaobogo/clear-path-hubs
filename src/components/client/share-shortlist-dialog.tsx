@@ -31,6 +31,7 @@ import {
   withActionTimeout,
 } from "@/lib/client/action-timeout";
 import { formatDateTime } from "@/lib/format/datetime";
+import { shareNamesSummary } from "@/lib/client/share-names";
 
 type Props = {
   open: boolean;
@@ -38,6 +39,8 @@ type Props = {
   orgId: string;
   positionId?: string | null;
   matchIds: string[];
+  /** The selected candidates' names, in the same order as matchIds. */
+  names?: string[];
   suggestedTitle?: string;
 };
 
@@ -47,8 +50,10 @@ export function ShareShortlistDialog({
   orgId,
   positionId,
   matchIds,
+  names,
   suggestedTitle,
 }: Props) {
+  const named = shareNamesSummary(names ?? []);
   const [title, setTitle] = useState(suggestedTitle ?? "");
   const [message, setMessage] = useState("");
   const [mode, setMode] = useState<ShareMode>("review");
@@ -128,8 +133,16 @@ export function ShareShortlistDialog({
               </div>
             )}
             <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-              {matchIds.length} candidate{matchIds.length === 1 ? "" : "s"}{" "}
-              selected
+              <p>
+                {matchIds.length} candidate{matchIds.length === 1 ? "" : "s"}{" "}
+                selected
+              </p>
+              {named.shown.length > 0 ? (
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="share-selected-names">
+                  {named.shown.join(", ")}
+                  {named.more > 0 ? ` +${named.more} more` : ""}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">

@@ -175,7 +175,7 @@ function NewRolePage() {
                 id="new-role-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Senior Backend Engineer (or leave blank and we'll read it)"
+                placeholder="e.g. Senior Backend Engineer"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void startRole();
@@ -223,7 +223,7 @@ function NewRolePage() {
                 id="new-role-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Senior Backend Engineer (or leave blank and we'll read it)"
+                placeholder="e.g. Senior Backend Engineer"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === "Enter") void startRole();

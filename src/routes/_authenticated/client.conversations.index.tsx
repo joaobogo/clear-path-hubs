@@ -22,6 +22,7 @@ import { resolveNoMessagesState } from "@/lib/empty-states/empty-state-catalogue
 import { useEmptyStateSignals } from "@/hooks/use-empty-state-signals";
 import { makeWorkspacePending } from "@/components/workspace/pending-states";
 import { relTime } from "@/components/client/overview/utils";
+import { conversationSubtitle } from "@/lib/conversations/display";
 
 
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: false, width: "6xl" });
@@ -128,7 +129,9 @@ function ConversationsPage() {
   const totalCount = threadData?.items?.length ?? 0;
 
   return (
-    <div className="space-y-5">
+    // data-mc-surface: Wave 1 paint (mission-control.css). Inert unless the
+    // workspace's new look wraps the page, so with it off nothing changes.
+    <div className="space-y-5" data-mc-surface="messages">
       <header>
         <h1 className="flex items-center gap-2 text-2xl font-semibold">
           <MessageSquare className="h-6 w-6 text-primary" />
@@ -266,7 +269,8 @@ function ConversationsPage() {
 
             const conversationId = isHistory ? c.conversation_id : c.id;
             const title = isHistory ? c.sender_name : c.subject;
-            const subtitle = isHistory ? c.subject : c.context_label;
+            // Never the title twice: a role thread's label is its title (review 3).
+            const subtitle = isHistory ? c.subject : conversationSubtitle(c.subject, c.context_label);
             const body = isHistory ? c.body : c.last_body;
             const timestamp = isHistory ? c.created_at : c.last_message_at;
             const senderName = isHistory ? null : c.last_sender_name;

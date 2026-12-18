@@ -7,6 +7,7 @@ import { resolveNoRolesState } from "@/lib/empty-states/empty-state-catalogue";
 import { clientRoleStatusLabel, type ClientRoleStatus } from "@/lib/client-role-status";
 import type { PipelineActionTarget } from "@/lib/client-pipeline-language";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { DeleteRoleButton } from "@/components/client/delete-role-button";
 import { isRoleArchived } from "@/lib/positions/role-archive";
 
 export type Row = {
@@ -20,6 +21,8 @@ export type Row = {
   updated_at: string | null;
   /** First submission; decides where Restore puts an archived role. */
   submitted_at?: string | null;
+  /** First approval (went live); decides Restore and Delete on an archived role. */
+  approved_at?: string | null;
   kpis: {
     delivered: number;
     top: number;
@@ -199,12 +202,15 @@ export function PositionCard({ p, restoreOrgId }: { p: Row; restoreOrgId?: strin
         />
       )}
       {showRestore && (
-        <div className="absolute bottom-4 left-5">
-          <RestoreRoleButton
+        <div className="absolute bottom-4 left-5 flex items-center gap-2">
+          <RestoreRoleButton orgId={restoreOrgId!} positionId={p.id} title={p.title} />
+          <DeleteRoleButton
             orgId={restoreOrgId!}
             positionId={p.id}
             title={p.title}
-            submittedAt={p.submitted_at ?? null}
+            status={p.status}
+            approvedAt={p.approved_at ?? null}
+            candidateCount={p.kpis.delivered}
           />
         </div>
       )}

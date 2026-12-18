@@ -15,8 +15,20 @@ export function MissionLaunchPanel(props: {
   model: MissionLaunchModel;
   roleTitle: string;
   positionId: string;
+  /**
+   * A live role: the finished setup steps fold into a disclosure ("Setup
+   * complete · show steps") so the search numbers lead (QA review 3).
+   */
+  collapseSetup?: { complete: boolean };
 }) {
   const m = props.model;
+  const steps = (
+    <ol className="mt-2">
+      {m.stages.map((s) => (
+        <TimelineStep key={s.key} stage={s} />
+      ))}
+    </ol>
+  );
   return (
     <section id="search-channels" className="scroll-mt-24 space-y-4" aria-labelledby="launch-headline">
       <div>
@@ -40,14 +52,28 @@ export function MissionLaunchPanel(props: {
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card className="p-4 sm:p-5" aria-labelledby="launch-setup">
-          <h3 id="launch-setup" className="text-sm font-semibold">
-            Role setup
-          </h3>
-          <ol className="mt-2">
-            {m.stages.map((s) => (
-              <TimelineStep key={s.key} stage={s} />
-            ))}
-          </ol>
+          {props.collapseSetup ? (
+            <details className="group">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+                <span id="launch-setup">
+                  {props.collapseSetup.complete ? "Setup complete" : "Role setup"}
+                  <span className="font-medium" style={{ color: "var(--mc-link)" }}>
+                    {" · "}
+                    <span className="group-open:hidden">show steps</span>
+                    <span className="hidden group-open:inline">hide steps</span>
+                  </span>
+                </span>
+              </summary>
+              {steps}
+            </details>
+          ) : (
+            <>
+              <h3 id="launch-setup" className="text-sm font-semibold">
+                Role setup
+              </h3>
+              {steps}
+            </>
+          )}
         </Card>
         <Card className="p-4 sm:p-5" aria-labelledby="launch-channels">
           <h3 id="launch-channels" className="text-sm font-semibold">

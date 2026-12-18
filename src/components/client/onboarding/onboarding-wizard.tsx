@@ -1,4 +1,5 @@
 import { formatEnumLabel } from "@/lib/human-labels";
+import { CONTACT_DETAILS_SENTENCE, oversightReviewRow, roleSummaryReviewRow } from "@/lib/onboarding/review-rows";
 import { deriveOnboardingState } from "@/lib/account-state";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1121,8 +1122,7 @@ function EntryStep({ state, onDone, back, goTo }: BodyProps) {
           />
           <ReviewRow
             label="Role summary"
-            value={pos?.blueprint_confirmed_at ? "Confirmed" : "Not confirmed"}
-            done={state.complete.includes("blueprint")}
+            {...roleSummaryReviewRow(pos, state.complete.includes("blueprint"))}
             onEdit={() => goTo("blueprint")}
           />
           <ReviewRow
@@ -1139,10 +1139,7 @@ function EntryStep({ state, onDone, back, goTo }: BodyProps) {
           />
           <ReviewRow
             label="Oversight choices"
-            value={
-              pos && Object.keys(pos.oversight).length > 0 ? "Configured" : "Not configured"
-            }
-            done={state.complete.includes("oversight")}
+            {...oversightReviewRow(pos, state.complete.includes("oversight"))}
             onEdit={() => goTo("oversight")}
           />
           <ReviewRow
@@ -1169,7 +1166,7 @@ function EntryStep({ state, onDone, back, goTo }: BodyProps) {
       />
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <ArrowRight className="size-3" aria-hidden />
-        Candidates appear here only after review. Contact details are released separately.
+        {CONTACT_DETAILS_SENTENCE}
       </p>
     </div>
   );

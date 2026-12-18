@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Briefcase, User } from "lucide-react";
 import { QueryErrorCard } from "@/components/client/query-error";
 import { useDetailCrumb } from "@/lib/workspace/crumb-label";
+import { conversationSubtitle } from "@/lib/conversations/display";
 
 export const Route = createFileRoute("/_authenticated/client/conversations/$conversationId")({
   errorComponent: makeRouteErrorComponent("client", "src/routes/_authenticated/client.conversations.$conversationId.tsx"),
@@ -49,11 +50,13 @@ function ConversationDetail() {
   const isViewer = ctx?.active?.role === "client_viewer";
   const canPost = !support.readOnly && !isViewer;
   const convo = data?.conversation;
+  const subtitle = conversationSubtitle(convo?.subject, convo?.context_label);
   // Breadcrumb: the thread/role name, never the raw conversation uuid.
   useDetailCrumb(convo?.subject ?? convo?.context_label ?? null);
 
   return (
-    <div className="space-y-4">
+    // data-mc-surface: Wave 1 paint (mission-control.css); inert with the new look off.
+    <div className="space-y-4" data-mc-surface="thread">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1">
@@ -65,9 +68,8 @@ function ConversationDetail() {
             </Link>
           </Button>
           <h1 className="truncate text-xl font-semibold">{convo?.subject ?? "Conversation"}</h1>
-          {convo?.context_label && (
-            <p className="mt-0.5 text-sm text-muted-foreground">{convo.context_label}</p>
-          )}
+          {/* The role title once, not twice: a role thread's label is its title. */}
+          {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {convo?.scope === "position" && convo.position_id && (
           <Button asChild variant="outline" size="sm">

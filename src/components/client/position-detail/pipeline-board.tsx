@@ -80,8 +80,11 @@ export function PipelineBoard({
           {plural(matches.length, "candidate")}
         </div>
       </div>
+      {/* Six columns side by side only with room for each (QA M4: at 1150px
+          beside the sidebar they clipped "SHORTLISTE" and "Exceptiona"). From
+          lg the columns keep a minimum width and the row scrolls sideways. */}
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-[minmax(13rem,1fr)] lg:overflow-x-auto lg:overscroll-x-contain lg:pb-2"
         role="list"
         aria-label="Candidates by stage"
       >
@@ -113,7 +116,9 @@ export function PipelineBoard({
               }}
             >
               <div className="flex items-start justify-between gap-2 px-1 mb-2 select-none pointer-events-none">
-                <div className="min-w-0 text-xs font-medium uppercase tracking-wide">{col.label}</div>
+                <div className="min-w-0 text-xs font-medium uppercase tracking-wide [overflow-wrap:normal] [word-break:keep-all]">
+                  {col.label}
+                </div>
                 <div className="shrink-0 rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
                   {byStage[col.key].length}
                 </div>

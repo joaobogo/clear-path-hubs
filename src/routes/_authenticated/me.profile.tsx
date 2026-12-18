@@ -142,7 +142,9 @@ function ProfilePage() {
     );
 
   return (
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8">
+    // data-mc-surface: Wave 1 paint (mission-control.css). Only a client
+    // workspace with the new look wraps this page in it; elsewhere it is inert.
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8" data-mc-surface="profile">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold">Your profile</h1>
         <p className="text-sm text-muted-foreground">

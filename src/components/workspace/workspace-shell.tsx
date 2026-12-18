@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, HelpCircle, Menu, Search, X } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import { activeTab, type SectionTab } from "@/components/workspace/section-tabs";
@@ -84,6 +84,11 @@ export type WorkspaceShellProps = {
   primaryAction?: WorkspacePrimaryAction;
   /** Optional slot rendered in the top bar, before the notification bell. */
   headerSlot?: ReactNode;
+  /**
+   * Look of the notifications panel. The layout that knows the workspace's
+   * look passes it; omitted, the panel renders as it always has.
+   */
+  notificationPanel?: { className?: string; collapseRuleDetails?: boolean };
   children: ReactNode;
 };
 
@@ -133,6 +138,32 @@ export function sectionTabsAsCrumbSources(
     .map((g) => activeTab(pathname, g.tabs, search))
     .filter((t): t is SectionTab => t !== null)
     .map((t) => ({ to: t.to, label: t.label, exact: true }) as WorkspaceNavItem);
+}
+
+/**
+ * Client top bar: a panel that shares its section's landing URL (the Account
+ * page's tabs, addressed by ?tab=) is named under its section, so the top bar
+ * reads "Account / Workspace" beside a menu entry named "Account" instead of
+ * a lone "Workspace" (review 3, 18 Dec 2026). A tab with its own URL (Talent
+ * pool, Setup) and every admin screen keep their single crumb; the last crumb
+ * is always the tab's own label.
+ */
+export function withSectionGroupCrumb(
+  role: WorkspaceRole,
+  pathname: string,
+  search: Record<string, unknown> | undefined,
+  crumbs: { label: string | ReactNode; to?: string }[],
+): { label: string | ReactNode; to?: string }[] {
+  if (role !== "client" || crumbs.length !== 1) return crumbs;
+  for (const group of CLIENT_SECTION_GROUPS) {
+    const tab = activeTab(pathname, group.tabs, search);
+    if (!tab) continue;
+    const landing = group.tabs[0];
+    if (!landing || tab.to !== landing.to || tab.label === group.label) return crumbs;
+    if (crumbs[0]?.label !== tab.label) return crumbs;
+    return [{ label: group.label, to: landing.to }, crumbs[0]];
+  }
+  return crumbs;
 }
 
 /** "publish-desk" -> "Publish Desk". One definition, used by both branches. */
@@ -432,6 +463,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     primaryAction,
     children,
     headerSlot,
+    notificationPanel,
   } = props;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const search = useRouterState({ select: (s) => s.location.search }) as Record<string, unknown>;
@@ -449,7 +481,12 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   // while the tab strip under it read "Scoring review". Tab sources are exact,
   // so a detail page below still falls through to the sidebar entry.
   const crumbSources = [...sectionTabsAsCrumbSources(role, pathname, search), ...navItems];
-  const crumbs = buildBreadcrumbs(pathname, crumbSources, detailLabel);
+  const crumbs = withSectionGroupCrumb(
+    role,
+    pathname,
+    search,
+    buildBreadcrumbs(pathname, crumbSources, detailLabel),
+  );
   const lastCrumb = crumbs[crumbs.length - 1];
   const currentPage = typeof lastCrumb?.label === "string" ? lastCrumb.label : contextLabel;
   const [searchOpen, setSearchOpen] = useState(false);
@@ -485,7 +522,14 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     <div
       data-workspace-role={role}
       className="flex min-h-dvh w-full"
-      style={{ background: "var(--taas-shell-bg-gradient)" }}
+      style={
+        {
+          background: "var(--taas-shell-bg-gradient)",
+          // Read by fixed bars (the compare tray) so they sit in the content
+          // column, never over the sidebar (QA L2). Desktop width only.
+          "--ws-sidebar-w": collapsed ? "3.5rem" : "16rem",
+        } as CSSProperties
+      }
     >
       {/* Desktop sidebar */}
       <aside
@@ -754,7 +798,11 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 
           {headerSlot}
 
-          <NotificationBell role={role ?? "client"} />
+          <NotificationBell
+            role={role ?? "client"}
+            panelClassName={notificationPanel?.className}
+            collapseRuleDetails={notificationPanel?.collapseRuleDetails}
+          />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

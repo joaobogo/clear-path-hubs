@@ -16,6 +16,11 @@ import {
  WorkspaceShell,
  type WorkspaceNavItem,
 } from "@/components/workspace/workspace-shell";
+import { getClientContext } from "@/lib/client-context.functions";
+import { clientNavItems } from "@/config/client-nav";
+import { useClientExperienceV2QueryState } from "@/hooks/use-client-experience-v2";
+import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
 
 const CANDIDATE_REFRESH_KEYS = [
  ["me-context"],
@@ -89,6 +94,15 @@ function MeLayout() {
   }
 
   const seat = data?.seat ?? "candidate";
+  if (seat === "client") {
+    return (
+      <ClientPersonalShell email={data?.email ?? null}>
+        <PortalBoundary>
+          <Outlet />
+        </PortalBoundary>
+      </ClientPersonalShell>
+    );
+  }
   const nav = NAV.filter((item) => {
     if (seat !== "candidate") {
       return ["/me/profile", "/me/privacy"].includes(item.to);
@@ -114,6 +128,53 @@ function MeLayout() {
       </PortalBoundary>
     </WorkspaceShell>
   );
+}
+
+/**
+ * M9 (review 3, 18 Dec 2026): a client who opened My profile or Privacy &
+ * settings from the account menu lost the workspace menu: the sidebar showed
+ * only Profile and Privacy, with no way back but the browser's Back button.
+ * A client now gets the workspace shell here: the same menu (Overview, Roles,
+ * Candidates, Messages, Account), the workspace name, and the two personal
+ * pages listed under it. With the workspace's new look switched on, the page
+ * wears it too, exactly as the workspace does; off, the shell is the
+ * workspace's usual one. Candidates and staff keep their own shell above.
+ */
+const PERSONAL_NAV: WorkspaceNavItem[] = [
+ { to: "/me/profile", label: "My profile", icon: User, group: "You", subdued: true },
+ { to: "/me/privacy", label: "Privacy & settings", icon: Shield, group: "You", subdued: true },
+];
+
+function ClientPersonalShell({ email, children }: { email: string | null; children: ReactNode }) {
+  const getCtx = useServerFn(getClientContext);
+  // Same key as the client layout, so a client arriving from the workspace
+  // already has it and nothing is fetched twice.
+  const { data } = useQuery({
+    queryKey: ["client-context", null],
+    queryFn: () => getCtx({ data: {} }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const active = data?.active ?? null;
+  const role = (active?.role as string | undefined) ?? "client_viewer";
+  const canManage = role === "client_admin";
+  const { v2 } = useClientExperienceV2QueryState(active?.organization_id ?? null);
+  const roleLabel = role.replace(/_/g, " ");
+
+  const shell = (
+    <WorkspaceShell
+      role="client"
+      contextKicker="Workspace"
+      contextLabel={active?.name ?? "Your workspace"}
+      contextSubLabel={active ? roleLabel : undefined}
+      accountLabel={data?.onboarding?.display_name?.trim() || "My account"}
+      accountSubLabel={email ?? undefined}
+      navItems={[...clientNavItems(canManage), ...PERSONAL_NAV]}
+      notificationPanel={v2 ? MISSION_BELL_PANEL : undefined}
+    >
+      {children}
+    </WorkspaceShell>
+  );
+  return v2 ? <MissionControlScope>{shell}</MissionControlScope> : shell;
 }
 
 /**

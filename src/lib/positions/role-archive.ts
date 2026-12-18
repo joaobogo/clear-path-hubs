@@ -7,44 +7,144 @@ import { computeClientRoleStatus, type ClientRoleStatus } from "@/lib/client-rol
 /** How long the "Undo" toast after an archive stays on screen. */
 export const ARCHIVE_UNDO_TOAST_MS = 10_000;
 
-/** Statuses restoreWorkspacePosition can put a role back to. */
-export const ROLE_RESTORE_TARGETS = ["draft", "submitted", "needs_clarification"] as const;
+/**
+ * Statuses an archived role can be restored to. The database's lifecycle
+ * guard (tg_positions_lifecycle_guard) decides which of these a given role may
+ * take, from its own submitted_at / approved_at; restoreTargetStatus mirrors
+ * that rule exactly so the request it makes is one the database accepts.
+ */
+export const ROLE_RESTORE_TARGETS = [
+  "draft",
+  "submitted",
+  "under_review",
+  "needs_clarification",
+  "active",
+  "paused",
+  "filled",
+  "closed",
+] as const;
 export type RoleRestoreTarget = (typeof ROLE_RESTORE_TARGETS)[number];
+
+/** Never submitted: back to the drafts. */
+const RESTORE_UNSUBMITTED = ["draft"] as const;
+/** Submitted but never approved: back into review. */
+const RESTORE_SUBMITTED = ["submitted", "under_review", "needs_clarification"] as const;
+/** Approved (went live) at some point: a live-side status. */
+const RESTORE_APPROVED = ["active", "paused", "filled", "closed"] as const;
 
 export function isRoleArchived(status: string | null | undefined): boolean {
   return String(status ?? "").trim() === "archived";
 }
 
-/** Only an untouched draft can be deleted; anything else can only be archived. */
-export function canDeleteRole(status: string | null | undefined): boolean {
-  return String(status ?? "").trim() === "draft";
-}
+const present = (v: string | null | undefined) => !!String(v ?? "").trim();
 
 /**
- * Where "Restore" puts an archived role. The status it had before the archive
- * wins when it is known (the Undo toast knows it). Otherwise a role that was
- * ever submitted goes back to review, and one that never was goes back to the
- * drafts. Restore never publishes anything.
+ * Where "Restore" puts an archived role, decided from the role's own record so
+ * it matches what the database allows:
+ *
+ * - never submitted and never approved: Draft;
+ * - submitted but never approved: Submitted (back under review);
+ * - approved at some point: Closed, from where the client can reopen it.
+ *
+ * When the status it had before the archive is known (the Undo toast knows it)
+ * and the same rule allows it, that status wins instead.
  */
 export function restoreTargetStatus(role: {
   previousStatus?: string | null;
   submittedAt?: string | null;
+  approvedAt?: string | null;
 }): RoleRestoreTarget {
   const previous = String(role.previousStatus ?? "").trim();
-  if ((ROLE_RESTORE_TARGETS as readonly string[]).includes(previous)) {
-    return previous as RoleRestoreTarget;
-  }
-  return role.submittedAt ? "submitted" : "draft";
+  const allowed: readonly RoleRestoreTarget[] = present(role.approvedAt)
+    ? RESTORE_APPROVED
+    : present(role.submittedAt)
+      ? RESTORE_SUBMITTED
+      : RESTORE_UNSUBMITTED;
+  if ((allowed as readonly string[]).includes(previous)) return previous as RoleRestoreTarget;
+  return allowed === RESTORE_APPROVED
+    ? "closed"
+    : allowed === RESTORE_SUBMITTED
+      ? "submitted"
+      : "draft";
 }
 
-export function roleRestoredMessage(target: RoleRestoreTarget): string {
-  return target === "draft"
-    ? "Role restored. It is back in your drafts."
-    : "Role restored. It is back under review.";
+export function roleRestoredMessage(target: string): string {
+  switch (target) {
+    case "draft":
+      return "Role restored. It is back in your drafts.";
+    case "submitted":
+    case "under_review":
+    case "needs_clarification":
+      return "Role restored. It is back under review.";
+    case "active":
+      return "Role restored. The search is live again.";
+    case "paused":
+      return "Role restored. The search is paused.";
+    case "filled":
+      return "Role restored as filled.";
+    default:
+      return "Role restored as closed. Reopen it from the role page when you want the search to start again.";
+  }
 }
 
 export const SUBMITTED_ROLE_DELETE_EXPLANATION =
   "This role has already been submitted, so it can only be archived, not deleted.";
+export const LIVE_ROLE_DELETE_EXPLANATION =
+  "This role went live, so only TaaSFlow can remove it. Contact us and we'll take care of it.";
+export const CANDIDATES_ROLE_DELETE_EXPLANATION =
+  "This role has candidates, so only TaaSFlow can remove it. Contact us and we'll take care of it.";
+
+/**
+ * What "Delete" does for a role. Mirrors hard_delete_position for a workspace
+ * editor: a draft, or an archived role that never went live, with no
+ * candidates attached, can be deleted permanently. Anything else either gets
+ * archived instead (a role still in play) or needs TaaSFlow (an archived role
+ * that went live or holds candidates).
+ */
+export type RoleDeleteEligibility =
+  | { kind: "delete" }
+  | { kind: "archive_instead"; explanation: string }
+  | { kind: "contact_us"; explanation: string };
+
+export function roleDeleteEligibility(role: {
+  status: string | null | undefined;
+  approvedAt?: string | null;
+  /** Candidates on the role, when known. Unknown counts as none: the server checks. */
+  candidateCount?: number | null;
+}): RoleDeleteEligibility {
+  const status = String(role.status ?? "").trim();
+  const hasCandidates = Number(role.candidateCount ?? 0) > 0;
+  if (status === "archived") {
+    if (present(role.approvedAt))
+      return { kind: "contact_us", explanation: LIVE_ROLE_DELETE_EXPLANATION };
+    if (hasCandidates)
+      return { kind: "contact_us", explanation: CANDIDATES_ROLE_DELETE_EXPLANATION };
+    return { kind: "delete" };
+  }
+  if (status === "draft") {
+    if (hasCandidates)
+      return {
+        kind: "archive_instead",
+        explanation:
+          "This role already has candidates attached, so it can only be archived, not deleted.",
+      };
+    return { kind: "delete" };
+  }
+  return { kind: "archive_instead", explanation: SUBMITTED_ROLE_DELETE_EXPLANATION };
+}
+
+/** True when Delete removes the role for good (no explanation dialog first). */
+export function canDeleteRole(role: Parameters<typeof roleDeleteEligibility>[0]): boolean {
+  return roleDeleteEligibility(role).kind === "delete";
+}
+
+/**
+ * Whether "Pause search" makes sense: only a role whose search is running.
+ * A draft, a role in review or an archived role has no search to pause.
+ */
+export function canPauseRole(status: string | null | undefined): boolean {
+  return ["active", "approved", "open", "published"].includes(String(status ?? "").trim());
+}
 
 type ListRow = {
   id?: unknown;
@@ -88,6 +188,35 @@ export function withRoleStatus<T>(data: T, positionId: string, status: string): 
     };
   });
   return (changed ? next : data) as T;
+}
+
+/**
+ * The cached role page payload ({ position, summary }) with the role moved to
+ * a new status, so the badge on a page still showing it reads the new status
+ * at once (QA: after Archive the role page badge still said Draft). Anything
+ * else is returned unchanged.
+ */
+export function withDetailStatus<T>(data: T, positionId: string, status: string): T {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const d = data as {
+    position?: { id?: unknown; status?: unknown } | null;
+    summary?: { client_status?: unknown } | null;
+  };
+  if (!d.position || typeof d.position !== "object" || d.position.id !== positionId) return data;
+  const next: Record<string, unknown> = {
+    ...(data as Record<string, unknown>),
+    position: { ...d.position, status },
+  };
+  if (d.summary && typeof d.summary === "object") {
+    next.summary = {
+      ...d.summary,
+      client_status:
+        status === "archived"
+          ? { key: "closed", label: "Archived" }
+          : computeClientRoleStatus({ status }),
+    };
+  }
+  return next as T;
 }
 
 /** The cached roles list without one role (after a delete). */
@@ -147,6 +276,12 @@ export async function applyRoleStatusChange(
   qc.setQueriesData({ queryKey: caches.list }, (data: unknown) =>
     status === null ? withoutRole(data, positionId) : withRoleStatus(data, positionId, status),
   );
+  if (status !== null) {
+    for (const queryKey of caches.role)
+      qc.setQueriesData({ queryKey, type: "active" }, (data: unknown) =>
+        withDetailStatus(data, positionId, status),
+      );
+  }
   for (const queryKey of caches.role) qc.removeQueries({ queryKey, type: "inactive" });
   await Promise.all(
     [...caches.role, ...caches.summaries].map((queryKey) => qc.invalidateQueries({ queryKey })),

@@ -58,10 +58,15 @@ export const Route = createFileRoute("/_authenticated/client/positions/")({
 });
 
 import { SurfaceState } from "@/components/ds/surface-state";
-import { resolveFilteredEmptyState } from "@/lib/empty-states/empty-state-catalogue";
+import { resolveFilteredRolesEmptyState } from "@/lib/empty-states/empty-state-catalogue";
 import { makeWorkspacePending, WorkspaceRowsSkeleton } from "@/components/workspace/pending-states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { countRolesByTab, roleStatusTabLabel, roleTabForRow } from "@/lib/client-role-status-tabs";
+import {
+  countRolesByTab,
+  roleStatusTabLabel,
+  roleTabForRow,
+  roleTabFromParam,
+} from "@/lib/client-role-status-tabs";
 import { plural } from "@/lib/format/plural";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { MissionRolesGrid } from "@/components/client/mission/roles-grid";
@@ -71,7 +76,9 @@ function PositionsPage() {
   // Client experience switch: the Overview's role cards and look. Same rows,
   // same filters, same tabs; switch off renders exactly as before.
   const experienceV2 = useClientExperienceV2();
-  const { status, q, location, view, sort, shortlist } = Route.useSearch();
+  const { status: statusParam, q, location, view, sort, shortlist } = Route.useSearch();
+  // "archived", "under_review" and the like select the tab their roles sit in.
+  const status = roleTabFromParam(statusParam);
   const navigate = Route.useNavigate();
   const [searchInput, setSearchInput] = useState(q);
   useEffect(() => setSearchInput(q), [q]);
@@ -340,11 +347,11 @@ function PositionsPage() {
         <EmptyState
           status={status}
           hasAnyRole={allRows.length > 0}
-          pendingSetup={statusCounts.draft}
+          pendingSetup={statusCounts.review}
         />
       ) : filtered.length === 0 ? (
         <SurfaceState
-          content={resolveFilteredEmptyState(activeChips.map((c) => c.label))}
+          content={resolveFilteredRolesEmptyState(activeChips.map((c) => c.label))}
           onAction={clearAll}
         />
       ) : experienceV2 && view !== "list" ? (

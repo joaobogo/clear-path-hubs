@@ -6,15 +6,13 @@ import { toast } from "sonner";
 import { restoreWorkspacePosition } from "@/lib/client-positions.functions";
 import { lifecycleFailureMessage } from "@/lib/positions/lifecycle-failure";
 import { logTechnical, normalizeError } from "@/lib/error-taxonomy";
-import {
-  applyRoleStatusChange,
-  roleRestoredMessage,
-  type RoleRestoreTarget,
-} from "@/lib/positions/role-archive";
+import { applyRoleStatusChange, roleRestoredMessage } from "@/lib/positions/role-archive";
 
 /**
  * Put an archived role back with restoreWorkspacePosition, then bring every
- * cache that shows its status in line.
+ * cache that shows its status in line. The server decides where the role goes
+ * from its own record (restoreTargetStatus); the caller may pass the status it
+ * had before the archive (Undo knows it), which wins when the rule allows it.
  */
 export function useRestoreRole({
   orgId,
@@ -28,12 +26,14 @@ export function useRestoreRole({
   const queryClient = useQueryClient();
   const restoreFn = useServerFn(restoreWorkspacePosition);
   return useMutation({
-    mutationFn: async (toStatus: RoleRestoreTarget) => {
-      const res = await restoreFn({ data: { orgId, positionId, toStatus } });
-      return { toStatus, status: String((res as { status?: string }).status ?? toStatus) };
+    mutationFn: async (previousStatus?: string | null) => {
+      const res = await restoreFn({
+        data: { orgId, positionId, previousStatus: previousStatus ?? null },
+      });
+      return { status: String((res as { status?: string }).status ?? "") };
     },
-    onSuccess: ({ toStatus, status }) => {
-      toast.success(roleRestoredMessage(toStatus));
+    onSuccess: ({ status }) => {
+      toast.success(roleRestoredMessage(status));
       void applyRoleStatusChange(queryClient, { orgId, positionId, status });
       onRestored?.(status);
     },

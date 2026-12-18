@@ -34,13 +34,16 @@ export function RadarScan(props: {
 }) {
   const m = props.model;
   return (
-    <Card emphasis="hero" className="p-5 sm:p-8" aria-labelledby="radar-scan-title" data-radar-scan={m.phase}>
+    <Card emphasis="hero" className="mc-scan p-5 sm:p-8" aria-labelledby="radar-scan-title" data-radar-scan={m.phase}>
       <p className="mc-eyebrow">{m.eyebrow}</p>
       <h2 id="radar-scan-title" className="mt-2 text-2xl font-semibold leading-tight sm:text-3xl" aria-live="polite">
         {m.title}
       </h2>
 
-      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,520px)_1fr]">
+      {/* Two columns only when the card itself is wide enough (a container
+          query, not the viewport): beside a sidebar at 1150px the tiles used
+          to get ~200px and broke "Must-haves" one letter per line (QA H2). */}
+      <div className="mc-scan__layout mt-6">
         {m.phase === "failed" ? (
           <div className="grid place-items-center py-6">
             <RadarOrb size="L" state="attention" />
@@ -75,10 +78,10 @@ export function RadarScan(props: {
           </ul>
         ) : null}
 
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mc-scan__side space-y-5">
+          <div className="mc-scan__tiles">
             {m.tiles.map((t) => (
-              <div key={t.label} className="mc-stat">
+              <div key={t.label} className="mc-stat" data-kind={/^[\d…]/.test(t.value) ? "number" : "text"}>
                 <div className="mc-stat__label">{t.label}</div>
                 {t.pending ? (
                   <div className="mc-stat__value mc-num" style={{ color: "var(--mc-faint)" }}>

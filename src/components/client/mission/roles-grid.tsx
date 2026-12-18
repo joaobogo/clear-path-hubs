@@ -2,6 +2,7 @@ import { MissionRoleCard } from "./role-card";
 import { roleCardModel } from "@/lib/client/mission-role-card";
 import type { Row } from "@/components/client/position-list/position-cards";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
+import { DeleteRoleButton } from "@/components/client/delete-role-button";
 import { isRoleArchived } from "@/lib/positions/role-archive";
 
 /**
@@ -47,13 +48,22 @@ export function MissionRolesGrid({
             )}
             extraAction={
               restoreOrgId && isRoleArchived(r.status) ? (
-                <RestoreRoleButton
-                  orgId={restoreOrgId}
-                  positionId={r.id}
-                  title={r.title}
-                  submittedAt={r.submitted_at ?? null}
-                  className="w-full"
-                />
+                <div className="flex w-full items-center gap-2">
+                  <RestoreRoleButton
+                    orgId={restoreOrgId}
+                    positionId={r.id}
+                    title={r.title}
+                    className="flex-1"
+                  />
+                  <DeleteRoleButton
+                    orgId={restoreOrgId}
+                    positionId={r.id}
+                    title={r.title}
+                    status={r.status}
+                    approvedAt={r.approved_at ?? null}
+                    candidateCount={r.kpis.delivered}
+                  />
+                </div>
               ) : undefined
             }
           />

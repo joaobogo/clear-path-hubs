@@ -89,6 +89,34 @@ export const Route = createFileRoute("/_authenticated/client/candidates/")({
   ),
   notFoundComponent: makeRouteNotFoundComponent("client"),
   validateSearch: zodValidator(searchSchema),
+  // One loading state (QA M7): the first list is fetched before the page
+  // paints, so the route skeleton is the only one shown. Only the workspace
+  // is a dependency: changing a filter keeps the list on screen (placeholder
+  // data) instead of returning to the route skeleton.
+  loaderDeps: ({ search }) => ({ org: search.org ?? null }),
+  loader: async ({ context, deps, location }) => {
+    try {
+      const org = deps.org;
+      const ctx = await context.queryClient.ensureQueryData({
+        queryKey: ["client-context", org],
+        queryFn: () => getClientContext({ data: org ? { orgId: org } : {} }),
+      });
+      const orgId = (ctx as { active?: { organization_id?: string } } | null)?.active?.organization_id;
+      if (!orgId) return;
+      const s = searchSchema.parse(location.search ?? {});
+      await context.queryClient.ensureQueryData({
+        queryKey: ["client-candidates", orgId, s.position, s.stage, s.fit, s.filter],
+        queryFn: () =>
+          withQueryTimeout(
+            getClientCandidates({
+              data: { orgId, positionId: s.position || undefined, fitBand: s.fit !== "all" ? s.fit : undefined },
+            }),
+          ),
+      });
+    } catch {
+      // The page's own queries retry and show the reason.
+    }
+  },
   head: () => ({
     meta: [{ title: "Candidates · Client workspace" }, { name: "robots", content: "noindex" }],
   }),
@@ -469,7 +497,10 @@ function CandidatesPage() {
         <ListeningStrip
           orgId={orgId}
           positionId={search.position || null}
-          rows={rowsStatus === "success" ? (filtered as ClientCandidateDTO[]) : null}
+          // Every loaded candidate, not the filtered view: "Scored" is what
+          // the radar did, and typing in the search box must not change it
+          // (QA L3).
+          rows={rowsStatus === "success" ? (rowsRaw as ClientCandidateDTO[]) : null}
         />
       ) : null}
 
@@ -525,7 +556,7 @@ function CandidatesPage() {
 
       <HiringSnapshot
         kpis={mergedKpis}
-        loading={kpiPanel.loading}
+        loading={kpiPanel.loading || (rowsStatus !== "success" && !kpiPanel.isError)}
         isError={kpiPanel.isError}
         error={kpiPanel.error}
         onRetry={retryAll}

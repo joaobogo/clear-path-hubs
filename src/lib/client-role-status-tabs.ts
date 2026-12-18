@@ -96,3 +96,24 @@ export function roleTabForRow(row: {
   if (raw && STATUS_TO_TAB[raw]) return STATUS_TO_TAB[raw];
   return roleStatusTab(row.client_status?.key);
 }
+
+/**
+ * The tab a `?status=` value selects. Links and people use the raw lifecycle
+ * word ("archived", "under_review", "submitted") as well as the tab key, and
+ * an unknown value matched no tab: /client/positions?status=archived showed
+ * "0 roles in archived", no tab highlighted and the wrong empty state (QA M2).
+ * Every lifecycle status maps to the tab its roles sit in; anything unknown
+ * falls back to All.
+ */
+export function roleTabFromParam(value: unknown): RoleStatusTabKey | "all" {
+  const raw = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (!raw || raw === "all") return "all";
+  if (ROLE_STATUS_TABS.some((t) => t.key === raw)) return raw as RoleStatusTabKey;
+  if (STATUS_TO_TAB[raw]) return STATUS_TO_TAB[raw];
+  if (raw === "drafts") return "draft";
+  if (raw === "live" || raw === "open") return "active";
+  return "all";
+}

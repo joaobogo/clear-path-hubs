@@ -461,6 +461,14 @@ export type QualityInput = {
 
 
 /** Statuses in which the role has not been submitted yet. */
+/**
+ * Nothing missing. These read "Every answer scoring depends on is present."
+ * before, which parsed as a broken sentence (QA M3).
+ */
+export const READY_TO_SUBMIT_SUMMARY =
+  "Ready to submit. You've answered everything we need to rank candidates.";
+export const BRIEF_COMPLETE_SUMMARY = "Nothing is missing. You've answered everything we need to rank candidates.";
+
 export function isDraftLikeStatus(status: string | null | undefined): boolean {
   const v = String(status ?? "draft") || "draft";
   return v === "draft" || v === "needs_clarification";
@@ -583,12 +591,12 @@ export function assessJobQuality(i: QualityInput): {
       ? `${n} required answer${n === 1 ? "" : "s"} still missing — you can keep editing, but you can't submit this role yet.`
       : readiness === "scoreable_with_gaps"
         ? `Ready to submit. ${d} optional answer${d === 1 ? "" : "s"} would improve your shortlist.`
-        : "Ready to submit — every answer scoring depends on is present."
+        : READY_TO_SUBMIT_SUMMARY
     : readiness === "not_scoreable"
       ? `${n} answer${n === 1 ? "" : "s"} sourcing needs ${n === 1 ? "is" : "are"} still missing — add ${n === 1 ? "it" : "them"} to keep the brief complete.`
       : readiness === "scoreable_with_gaps"
         ? `Brief complete enough to source. ${d} optional answer${d === 1 ? "" : "s"} would improve your shortlist.`
-        : "Every answer scoring depends on is present.";
+        : BRIEF_COMPLETE_SUMMARY;
 
 
   return { gaps, blocking, degrades, optional, readiness, summary };

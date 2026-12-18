@@ -17,7 +17,7 @@ import { blueprintToPrefill, withTypedBasics, type JdPrefill } from "@/lib/posit
  */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const WORK = [
-  ["", "Not sure / in the description"],
+  ["", "Not sure"],
   ["remote", "Remote"],
   ["hybrid", "Hybrid"],
   ["onsite", "On-site"],
@@ -120,7 +120,7 @@ export function JdQuickStartFields({ jd, disabled }: { jd: JdQuickStart; disable
             id="new-role-location"
             value={jd.location}
             onChange={(e) => jd.setLocation(e.target.value)}
-            placeholder="e.g. Lisbon, or Remote in the EU"
+            placeholder="e.g. Lisbon or Remote"
             disabled={disabled}
           />
         </div>

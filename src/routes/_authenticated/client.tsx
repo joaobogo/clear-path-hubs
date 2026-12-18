@@ -36,15 +36,8 @@ import {
   markOnboardingTourSeenLocally,
   shouldShowOnboardingTour,
 } from "@/lib/client/onboarding-tour-gate";
-import {
-  LayoutDashboard,
-  Briefcase,
-  Users,
-  MessageSquare,
-  Building2,
-  Gauge,
-  Plus,
-} from "lucide-react";
+import { Building2, Plus } from "lucide-react";
+import { clientNavItems } from "@/config/client-nav";
 import { WorkspaceShell, type WorkspaceNavItem } from "@/components/workspace/workspace-shell";
 import { SectionTabs } from "@/components/workspace/section-tabs";
 import { CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
@@ -56,6 +49,7 @@ import {
   useClientExperienceV2QueryState,
 } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
+import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
 
 /**
  * A bad workspace id in the URL is a bad LINK, not a page failure.
@@ -97,53 +91,10 @@ export const Route = createFileRoute("/_authenticated/client")({
   component: ClientLayout,
 });
 
-type NavDef = WorkspaceNavItem & { everyone: boolean };
-
-// Five primary destinations (Overview, Roles, Candidates, Messages, Account)
-// carry the whole client job; everything else is demoted into "More" or into
-// tabs inside those pages (see CLIENT_SECTION_GROUPS). Nothing was deleted and
-// no URL changed — demotion only, so every bookmark still resolves.
-const TABS: NavDef[] = [
-  {
-    to: "/client",
-    label: "Overview",
-    icon: LayoutDashboard,
-    exact: true,
-    everyone: true,
-    hint: "What needs you today",
-  },
-  {
-    to: "/client/positions",
-    label: "Roles",
-    icon: Briefcase,
-    everyone: true,
-    hint: "Roles, interviews, offers",
-  },
-  {
-    to: "/client/candidates",
-    label: "Candidates",
-    icon: Users,
-    everyone: true,
-    hint: "Shortlist, pipeline, talent pool",
-    // D9: the talent pool is a tab under Candidates, not its own sidebar entry.
-    alsoMatches: ["/client/talent-pool"],
-  },
-
-  {
-    to: "/client/conversations",
-    label: "Messages",
-    icon: MessageSquare,
-    everyone: true,
-    hint: "Threads, inbox, all messages",
-  },
-  {
-    to: "/client/account",
-    label: "Account",
-    icon: Building2,
-    everyone: false,
-    hint: "Team, plan, settings",
-  },
-];
+// The left menu (Overview, Roles, Candidates, Messages, Account) lives in
+// src/config/client-nav.ts so the personal pages show the same one (M9).
+// Nothing was deleted and no URL changed — demotion only, so every bookmark
+// still resolves.
 
 // Manage-only areas are gated by path, not by whether they appear in the rail —
 // several of them are now tabs inside the Account section.
@@ -346,7 +297,7 @@ function ClientLayout() {
           contextLabel="Loading workspace…"
           contextSubLabel="Resolving your account"
           accountLabel="My account"
-          navItems={TABS.filter((t) => t.everyone).map(({ everyone: _e, ...rest }) => rest)}
+          navItems={clientNavItems(false)}
         >
           <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
             <div className="space-y-6">
@@ -404,9 +355,7 @@ function ClientLayout() {
   );
   const permissionDenied = !canManage && !!deniedTab;
 
-  const navItems: WorkspaceNavItem[] = TABS.filter((t) => t.everyone || canManage).map(
-    ({ everyone: _e, ...rest }) => rest,
-  );
+  const navItems: WorkspaceNavItem[] = clientNavItems(canManage);
   const linkSearch = supportView.active
     ? { org: active.organization_id, preview: permissionPreview }
     : undefined;
@@ -458,6 +407,8 @@ function ClientLayout() {
         navItems={navItems}
         linkSearch={linkSearch}
         topBanner={topBanner}
+        // Switch on only: the portalled notifications panel wears the scope.
+        notificationPanel={experienceV2 ? MISSION_BELL_PANEL : undefined}
         primaryAction={
           // "New role" lives on Overview and Roles only; on other screens the
           // phone bar covered content (fix brief B1, C7).
