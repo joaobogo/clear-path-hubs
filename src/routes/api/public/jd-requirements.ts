@@ -18,7 +18,6 @@ import {
 import { assertFieldLength, readJsonWithLimit } from "@/lib/public-api/body-limit";
 import { cleanBlueprint, cleanRequirements } from "@/lib/jd-blueprint";
 
-
 /**
  * Reads a job description and returns the role blueprint it states: the tagged
  * requirements, and the rest of the fields the intake would otherwise ask the
@@ -93,6 +92,24 @@ const MODEL_TIMEOUT_MS = 14_000;
 const MODEL_MAX_TOKENS = 1_600;
 const MAX_REDIRECTS = 3;
 
+/**
+ * The gateway request for a read. `fast` turns the model's thinking off
+ * (reasoning_effort "none"): a structured read needs no deliberation. Pure.
+ */
+function jdReadRequestBody(prompt: string, fast: boolean): Record<string, unknown> {
+  return {
+    model: MODEL,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: prompt },
+    ],
+    response_format: { type: "json_object" },
+    temperature: 0.1,
+    max_tokens: MODEL_MAX_TOKENS,
+    ...(fast ? { reasoning_effort: "none" } : {}),
+  };
+}
+
 function decodeBase64(b64: string): Uint8Array {
   const clean = b64.includes(",") ? b64.slice(b64.indexOf(",") + 1) : b64;
   const binary = atob(clean.replace(/\s+/g, ""));
@@ -103,8 +120,7 @@ function decodeBase64(b64: string): Uint8Array {
 
 type TextSource = "text" | "file" | "url";
 type ResolvedText =
-  | { ok: true; text: string; source: TextSource }
-  | { ok: false; error: string; message: string };
+  { ok: true; text: string; source: TextSource } | { ok: false; error: string; message: string };
 
 const URL_FAILED = "That site wouldn't let us read the page — paste the text instead.";
 
@@ -132,13 +148,25 @@ async function resolveText(
     try {
       bytes = decodeBase64(input.file.base64);
     } catch {
-      return { ok: false, error: "file_unreadable", message: "That file could not be read — paste the text instead." };
+      return {
+        ok: false,
+        error: "file_unreadable",
+        message: "That file could not be read — paste the text instead.",
+      };
     }
     if (bytes.length > MAX_FILE_BYTES) {
-      return { ok: false, error: "file_too_large", message: "That file is larger than 10 MB — paste the text instead." };
+      return {
+        ok: false,
+        error: "file_too_large",
+        message: "That file is larger than 10 MB — paste the text instead.",
+      };
     }
     if (bytes.length === 0) {
-      return { ok: false, error: "jd_unreadable", message: "That file is empty — paste the text instead." };
+      return {
+        ok: false,
+        error: "jd_unreadable",
+        message: "That file is empty — paste the text instead.",
+      };
     }
     const { extractJdFile } = await import("@/lib/jd-extract.server");
     const res = await extractJdFile(
@@ -167,7 +195,11 @@ async function resolveText(
     }
     const { checkPublicUrl, fetchPublicPage } = await import("@/lib/jd-url-guard");
     if (!checkPublicUrl(parsedUrl).ok) {
-      return { ok: false, error: "url_blocked", message: "That link isn't a public web page — paste the text instead." };
+      return {
+        ok: false,
+        error: "url_blocked",
+        message: "That link isn't a public web page — paste the text instead.",
+      };
     }
     const page = await fetchPublicPage(parsedUrl.toString(), {
       maxBytes: MAX_FETCH_BYTES,
@@ -178,7 +210,10 @@ async function resolveText(
       return {
         ok: false,
         error: page.reason === "blocked" ? "url_blocked" : "url_failed",
-        message: page.reason === "timeout" ? "That page took too long to load — paste the text instead." : URL_FAILED,
+        message:
+          page.reason === "timeout"
+            ? "That page took too long to load — paste the text instead."
+            : URL_FAILED,
       };
     }
     const { jobPageToText } = await import("@/lib/jd-html");
@@ -218,7 +253,7 @@ const SYSTEM_PROMPT = [
   "requiresExistingWorkAuth: true only if the text says the employer will not sponsor, or requires existing authorisation to work.",
   "screeningQuestions: up to 8 short questions the description implies an employer would ask.",
   "",
-  "Read the WHOLE text, prose included: a seniority word in the title or first sentence (Senior, Lead, Junior…), \"hybrid\", \"remote\" or \"on-site\" anywhere, a city named as where the role or office is, and an inline list such as \"Must-haves: a; b; c\" all count as stated.",
+  'Read the WHOLE text, prose included: a seniority word in the title or first sentence (Senior, Lead, Junior…), "hybrid", "remote" or "on-site" anywhere, a city named as where the role or office is, and an inline list such as "Must-haves: a; b; c" all count as stated.',
   "Every blueprint field is an object with value and confidence, never a bare value. Vocabulary values are lower case exactly as listed.",
   'Reply with JSON only, in exactly this shape (the values below are placeholders, never copy them; omit fields the text does not support): {"requirements":[{"text":"<requirement>","tag":"must_have"},{"text":"<requirement>","tag":"nice_to_have"}],"blueprint":{"title":{"value":"<title>","confidence":"high"},"seniority":{"value":"<seniority>","confidence":"high"},"workModel":{"value":"<workModel>","confidence":"high"},"location":{"value":"<city, country>","confidence":"high"},"employmentType":{"value":"<employmentType>","confidence":"medium"},"salaryMin":{"value":0,"confidence":"high"},"salaryMax":{"value":0,"confidence":"high"},"currency":{"value":"<currency>","confidence":"high"},"compensationPeriod":{"value":"<period>","confidence":"high"}}}',
 ].join(" ");
@@ -233,7 +268,11 @@ export const Route = createFileRoute("/api/public/jd-requirements")({
       POST: async ({ request }) => {
         const ip = clientIp(request);
         const traceId = newTraceId("jd_requirements");
-        const decision = consumeRateLimit("jd_requirements", ip, PUBLIC_RATE_LIMITS.jd_requirements);
+        const decision = consumeRateLimit(
+          "jd_requirements",
+          ip,
+          PUBLIC_RATE_LIMITS.jd_requirements,
+        );
         if (decision.limited) {
           await auditRateLimited({
             scope: "jd_requirements",
@@ -256,193 +295,210 @@ export const Route = createFileRoute("/api/public/jd-requirements")({
         cvModule?.catch(() => {});
 
         const response = await (async (): Promise<Response> => {
-        // This endpoint spends money on every call: an unauthenticated caller can
-        // push 60k characters into a paid LLM gateway. Throttle before parsing.
+          // This endpoint spends money on every call: an unauthenticated caller can
+          // push 60k characters into a paid LLM gateway. Throttle before parsing.
 
-        // The wire ceiling has to admit a base64 file (about 4/3 of 10 MB).
-        // What protects the paid gateway is not this number but MAX_JD_CHARS
-        // on the RESOLVED text plus the 6-per-minute limit above, both of
-        // which apply however the description arrived.
-        const read = await readJsonWithLimit(request, MAX_UPLOAD_BODY_BYTES);
-        if (!read.ok) {
-          if (read.status === 413) {
+          // The wire ceiling has to admit a base64 file (about 4/3 of 10 MB).
+          // What protects the paid gateway is not this number but MAX_JD_CHARS
+          // on the RESOLVED text plus the 6-per-minute limit above, both of
+          // which apply however the description arrived.
+          const read = await readJsonWithLimit(request, MAX_UPLOAD_BODY_BYTES);
+          if (!read.ok) {
+            if (read.status === 413) {
+              await auditPayloadTooLarge({
+                scope: "jd_requirements",
+                traceId,
+                ip,
+                path: "/api/public/jd-requirements",
+                reason: read.error,
+                detail: read.detail,
+              });
+            }
+            return Response.json(
+              {
+                ok: false,
+                error: read.error,
+                message:
+                  read.status === 413
+                    ? `Job description is too large. Limit is ${MAX_BODY_BYTES} bytes.`
+                    : "Request body could not be read as JSON.",
+                limits: { maxBodyBytes: MAX_BODY_BYTES, maxCharacters: MAX_JD_CHARS },
+                traceId,
+              },
+              { status: read.status },
+            );
+          }
+
+          // Character ceilings are checked separately from Zod so an oversized
+          // paste reads as "too long" (413), not as a malformed request (400).
+          const fields = (read.body ?? {}) as Record<string, unknown>;
+          const tooLong =
+            assertFieldLength("jobDescriptionText", fields["jobDescriptionText"], MAX_JD_CHARS) ??
+            assertFieldLength("roleTitle", fields["roleTitle"], MAX_TITLE_CHARS);
+          if (tooLong) {
             await auditPayloadTooLarge({
               scope: "jd_requirements",
               traceId,
               ip,
               path: "/api/public/jd-requirements",
-              reason: read.error,
-              detail: read.detail,
+              reason: tooLong.error,
+              detail: tooLong.detail,
             });
-          }
-          return Response.json(
-            {
-              ok: false,
-              error: read.error,
-              message:
-                read.status === 413
-                  ? `Job description is too large. Limit is ${MAX_BODY_BYTES} bytes.`
-                  : "Request body could not be read as JSON.",
-              limits: { maxBodyBytes: MAX_BODY_BYTES, maxCharacters: MAX_JD_CHARS },
-              traceId,
-            },
-            { status: read.status },
-          );
-        }
-
-        // Character ceilings are checked separately from Zod so an oversized
-        // paste reads as "too long" (413), not as a malformed request (400).
-        const fields = (read.body ?? {}) as Record<string, unknown>;
-        const tooLong =
-          assertFieldLength("jobDescriptionText", fields["jobDescriptionText"], MAX_JD_CHARS) ??
-          assertFieldLength("roleTitle", fields["roleTitle"], MAX_TITLE_CHARS);
-        if (tooLong) {
-          await auditPayloadTooLarge({
-            scope: "jd_requirements",
-            traceId,
-            ip,
-            path: "/api/public/jd-requirements",
-            reason: tooLong.error,
-            detail: tooLong.detail,
-          });
-          return Response.json(
-            {
-              ok: false,
-              error: tooLong.error,
-              message: `${String(tooLong.detail["field"])} exceeds the ${MAX_JD_CHARS} character limit. Trim it and try again.`,
-              limits: { maxBodyBytes: MAX_BODY_BYTES, maxCharacters: MAX_JD_CHARS },
-              traceId,
-            },
-            { status: 413 },
-          );
-        }
-
-        const parsed = bodySchema.safeParse(read.body);
-        if (!parsed.success) {
-          return Response.json({ ok: false, error: "invalid_request", traceId }, { status: 400 });
-        }
-
-        const key = process.env["LOVABLE_API_KEY"];
-
-        // Upload and URL become text here, so everything below this line is
-        // the same path pasted text has always taken.
-        const tExtract = Date.now();
-        const resolved = await resolveText(
-          {
-            jobDescriptionText: parsed.data.jobDescriptionText,
-            file: parsed.data.file,
-            url: parsed.data.url,
-          },
-          cvModule,
-        );
-        const ms = { extract: Date.now() - tExtract, model: 0, total: 0 };
-        // Timings only — never any of the content — so a slow stage is visible.
-        const done = (body: Record<string, unknown>, status = 200) => {
-          ms.total = Date.now() - t0;
-          return Response.json(
-            { ...body, ms },
-            { status, headers: { "Server-Timing": timing(ms) } },
-          );
-        };
-        if (!resolved.ok) {
-          return done({ ok: false, error: resolved.error, message: resolved.message });
-        }
-        const jd = resolved.text;
-        if (jd.trim().length === 0) {
-          return done({ ok: false, error: "no_suggestions" });
-        }
-        // Text read out of a file or a link goes back even when the model read
-        // fails, so the wizard can show it, save it and read it instantly.
-        const readText = resolved.source === "text" ? undefined : jd;
-        if (!key) return done({ ok: false, error: "suggestions_unavailable", source: resolved.source, text: readText });
-
-        const prompt = [
-          `Job title given by the client: ${parsed.data.roleTitle || "not stated"}`,
-          "",
-          "Job description:",
-          jd,
-        ].join("\n");
-
-        const tModel = Date.now();
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
-        // The caller hanging up (a newer description replaced this one) stops
-        // the gateway call too, instead of paying for a reply nobody reads.
-        const onClientAbort = () => controller.abort();
-        request.signal?.addEventListener?.("abort", onClientAbort);
-        try {
-          const res = await fetch(GATEWAY_URL, {
-            method: "POST",
-            signal: controller.signal,
-            headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: MODEL,
-              messages: [
-                { role: "system", content: SYSTEM_PROMPT },
-                { role: "user", content: prompt },
-              ],
-              response_format: { type: "json_object" },
-              temperature: 0.1,
-              max_tokens: MODEL_MAX_TOKENS,
-            }),
-          });
-
-          if (!res.ok) {
-            ms.model = Date.now() - tModel;
-            // A gateway 5xx is worth one retry from the wizard; a 4xx is not.
-            return done(
+            return Response.json(
               {
                 ok: false,
-                error: res.status === 429 ? "rate_limited" : "suggestions_failed",
-                source: resolved.source,
-                text: readText,
+                error: tooLong.error,
+                message: `${String(tooLong.detail["field"])} exceeds the ${MAX_JD_CHARS} character limit. Trim it and try again.`,
+                limits: { maxBodyBytes: MAX_BODY_BYTES, maxCharacters: MAX_JD_CHARS },
+                traceId,
               },
-              res.status >= 500 ? 502 : 200,
+              { status: 413 },
             );
           }
 
-          const json = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          ms.model = Date.now() - tModel;
-          const content = json.choices?.[0]?.message?.content ?? "";
-          let payload: unknown;
-          try {
-            // Some gateways wrap JSON mode output in a ```json fence anyway.
-            payload = JSON.parse(content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
-          } catch {
-            return done({ ok: false, error: "suggestions_unreadable", source: resolved.source, text: readText });
+          const parsed = bodySchema.safeParse(read.body);
+          if (!parsed.success) {
+            return Response.json({ ok: false, error: "invalid_request", traceId }, { status: 400 });
           }
-          const body = (payload as Record<string, unknown> | null) ?? {};
-          const suggestions = cleanRequirements(body["requirements"]);
-          const blueprint = cleanBlueprint(body["blueprint"]);
-          const readAnything = suggestions.length > 0 || Object.keys(blueprint).length > 0;
-          if (!readAnything) {
-            return done({ ok: false, error: "no_suggestions", source: resolved.source, text: readText });
-          }
-          // `suggestions` keeps its original name and shape so the existing
-          // caller is unaffected; `blueprint` and `source` are additive.
-          return done({
-            ok: true,
-            suggestions,
-            blueprint,
-            source: resolved.source,
-            // Returned so the wizard can show the client what was read when the
-            // text came from a file or a link, and save it with the draft.
-            text: readText,
-          });
-        } catch (e) {
-          ms.model = Date.now() - tModel;
-          const timedOut = (e as Error)?.name === "AbortError";
-          return done(
-            { ok: false, error: timedOut ? "suggestions_timeout" : "suggestions_failed", source: resolved.source, text: readText },
-            timedOut ? 200 : 502,
+
+          const key = process.env["LOVABLE_API_KEY"];
+
+          // Upload and URL become text here, so everything below this line is
+          // the same path pasted text has always taken.
+          const tExtract = Date.now();
+          const resolved = await resolveText(
+            {
+              jobDescriptionText: parsed.data.jobDescriptionText,
+              file: parsed.data.file,
+              url: parsed.data.url,
+            },
+            cvModule,
           );
-        } finally {
-          clearTimeout(timer);
-          request.signal?.removeEventListener?.("abort", onClientAbort);
-        }
-      
+          const ms = { extract: Date.now() - tExtract, model: 0, total: 0 };
+          // Timings only — never any of the content — so a slow stage is visible.
+          const done = (body: Record<string, unknown>, status = 200) => {
+            ms.total = Date.now() - t0;
+            return Response.json(
+              { ...body, ms },
+              { status, headers: { "Server-Timing": timing(ms) } },
+            );
+          };
+          if (!resolved.ok) {
+            return done({ ok: false, error: resolved.error, message: resolved.message });
+          }
+          const jd = resolved.text;
+          if (jd.trim().length === 0) {
+            return done({ ok: false, error: "no_suggestions" });
+          }
+          // Text read out of a file or a link goes back even when the model read
+          // fails, so the wizard can show it, save it and read it instantly.
+          const readText = resolved.source === "text" ? undefined : jd;
+          if (!key)
+            return done({
+              ok: false,
+              error: "suggestions_unavailable",
+              source: resolved.source,
+              text: readText,
+            });
+
+          const prompt = [
+            `Job title given by the client: ${parsed.data.roleTitle || "not stated"}`,
+            "",
+            "Job description:",
+            jd,
+          ].join("\n");
+
+          const tModel = Date.now();
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
+          // The caller hanging up (a newer description replaced this one) stops
+          // the gateway call too, instead of paying for a reply nobody reads.
+          const onClientAbort = () => controller.abort();
+          request.signal?.addEventListener?.("abort", onClientAbort);
+          try {
+            const send = (fast: boolean) =>
+              fetch(GATEWAY_URL, {
+                method: "POST",
+                signal: controller.signal,
+                headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+                body: JSON.stringify(jdReadRequestBody(prompt, fast)),
+              });
+            // Thinking off first: it is most of the 10 s a read took (QA 18 Dec
+            // round 3) and it also eats the reply's token budget. A gateway that
+            // refuses the setting answers 400 at once; then ask again without it.
+            let res = await send(true);
+            if (res.status === 400) res = await send(false);
+
+            if (!res.ok) {
+              ms.model = Date.now() - tModel;
+              // A gateway 5xx is worth one retry from the wizard; a 4xx is not.
+              return done(
+                {
+                  ok: false,
+                  error: res.status === 429 ? "rate_limited" : "suggestions_failed",
+                  source: resolved.source,
+                  text: readText,
+                },
+                res.status >= 500 ? 502 : 200,
+              );
+            }
+
+            const json = (await res.json()) as {
+              choices?: Array<{ message?: { content?: string } }>;
+            };
+            ms.model = Date.now() - tModel;
+            const content = json.choices?.[0]?.message?.content ?? "";
+            let payload: unknown;
+            try {
+              // Some gateways wrap JSON mode output in a ```json fence anyway.
+              payload = JSON.parse(content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
+            } catch {
+              return done({
+                ok: false,
+                error: "suggestions_unreadable",
+                source: resolved.source,
+                text: readText,
+              });
+            }
+            const body = (payload as Record<string, unknown> | null) ?? {};
+            const suggestions = cleanRequirements(body["requirements"]);
+            const blueprint = cleanBlueprint(body["blueprint"]);
+            const readAnything = suggestions.length > 0 || Object.keys(blueprint).length > 0;
+            if (!readAnything) {
+              return done({
+                ok: false,
+                error: "no_suggestions",
+                source: resolved.source,
+                text: readText,
+              });
+            }
+            // `suggestions` keeps its original name and shape so the existing
+            // caller is unaffected; `blueprint` and `source` are additive.
+            return done({
+              ok: true,
+              suggestions,
+              blueprint,
+              source: resolved.source,
+              // Returned so the wizard can show the client what was read when the
+              // text came from a file or a link, and save it with the draft.
+              text: readText,
+            });
+          } catch (e) {
+            ms.model = Date.now() - tModel;
+            const timedOut = (e as Error)?.name === "AbortError";
+            return done(
+              {
+                ok: false,
+                error: timedOut ? "suggestions_timeout" : "suggestions_failed",
+                source: resolved.source,
+                text: readText,
+              },
+              timedOut ? 200 : 502,
+            );
+          } finally {
+            clearTimeout(timer);
+            request.signal?.removeEventListener?.("abort", onClientAbort);
+          }
         })();
 
         return withRateLimitHeaders(response, decision, traceId);
