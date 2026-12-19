@@ -3,7 +3,7 @@ import { SkeletonTimeout } from "@/components/ds/skeleton-timeout";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
 import { getClientContext } from "@/lib/client-context.functions";
@@ -48,6 +48,14 @@ import { ButtonLink } from "@/components/client/mission/buttons";
 import { SetupStepsDisclosure } from "@/components/client/mission/launch-panel";
 import { RadarLoading, RoleNotFoundCard } from "@/components/client/mission/radar-loading";
 import { DraftBriefKeyDetails, draftBriefKeyDetailsShown } from "@/components/client/mission/role-brief-key-details";
+import { getRoleReplayTimes } from "@/lib/client/role-replay.functions";
+import { buildReplayTimeline } from "@/lib/client/radar-replay";
+import {
+  publishedScore,
+  withVideoIntroBonus,
+  hasVideoIntro,
+  scoreVoidedByUnreadableCv,
+} from "@/lib/scoring/published-score";
 import {
   isArchivedRole,
   isDraftRole,
@@ -196,6 +204,36 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
 
   // Published before any early return / throw so hook order stays stable.
   useDetailCrumb((data as { position?: { title?: string } } | undefined)?.position?.title);
+
+  // Wave 5 · Radar replay (live role, switch on): the stored timestamps the
+  // payload does not carry, read in the background; the control appears once
+  // they arrive. Names and scores come from the payload already here.
+  const replayLive = experienceV2 && isLiveRole((data as AnyRow)?.position?.status as string | null);
+  const replayTimesFn = useServerFn(getRoleReplayTimes);
+  const replayTimes = useQuery({
+    queryKey: ["client-role-replay", orgId, id],
+    queryFn: () => replayTimesFn({ data: { orgId, positionId: id } }),
+    enabled: replayLive,
+    staleTime: 5 * 60_000,
+  });
+  const replayEvents = useMemo(() => {
+    if (!replayLive || !replayTimes.data || !data?.position) return null;
+    return buildReplayTimeline({
+      position: data.position as AnyRow,
+      channels: ((data as AnyRow).launch?.channels ?? []) as AnyRow[],
+      applications: replayTimes.data.applications,
+      candidates: (((data as AnyRow).matches ?? []) as AnyRow[]).map((m) => ({
+        matchId: String(m.id),
+        name: (m.candidate_profiles?.full_name as string | null) ?? null,
+        // The published number, resolved exactly as the role story does.
+        score: scoreVoidedByUnreadableCv(m)
+          ? null
+          : publishedScore(withVideoIntroBonus(m.score_runs ?? null, hasVideoIntro(m))),
+      })),
+      scored: replayTimes.data.scored,
+      stages: replayTimes.data.stages,
+    });
+  }, [replayLive, replayTimes.data, data]);
 
   // Load failures raise to the route errorComponent; a missing role is a 404.
   if (!data) throw notFound();
@@ -358,6 +396,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
           model={liveRadar}
           facts={liveFacts}
           note={launchUnderRadar ? launchModel?.expectedLine : null}
+          replayEvents={replayEvents}
           // QA 18 Dec round 2 (live role overview): the radar card is the one
           // place that says what is waiting, with ONE primary button (it
           // replaces the "Next step" row), and "Where we are" folds into a

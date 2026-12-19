@@ -237,7 +237,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       // client's own message "TaaSFlow" made the panel read as if we wrote it.
       context.supabase
         .from("messages")
-        .select("id, body, created_at, sender_user_id, thread_id")
+        .select("id, body, created_at, sender_user_id, thread_id, conversation_id")
         .eq("thread_id", data.orgId)
         .order("created_at", { ascending: false })
         .limit(3),
@@ -312,13 +312,16 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         // nothing happened this week (below). Read in this round rather than
         // after it (round 3 speed pass: most workspaces have a quiet week, so
         // it was one more round trip on almost every load).
+        // The same read also feeds "While you were away" (recent_changes), so
+        // it takes the latest 20 and who made each change; the dated feed
+        // still shows only the first 5.
         (auditDb as AnyRow)
           .from("audit_events")
-          .select("id, action, entity_type, entity_id, created_at")
+          .select("id, action, entity_type, entity_id, created_at, actor_user_id")
           .eq("organization_id", data.orgId)
           .in("action", [...CLIENT_RELEVANT_ACTIONS])
           .order("created_at", { ascending: false })
-          .limit(5)
+          .limit(20)
           .then(
             (res: AnyRow) => res,
             () => ({ data: [] as AnyRow[] }),
@@ -779,9 +782,14 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     // Nothing this week: the latest few client-relevant events of any age, so
     // the mission control feed shows the workspace's real history (dated)
     // instead of looking empty. Same whitelist, same organization.
+    // The actor id never leaves the server: each change only says whether
+    // this user made it ("While you were away" skips your own changes).
+    const latestChanges = (((earlierActivityRes as AnyRow)?.data as AnyRow[]) ?? []).map(
+      ({ actor_user_id, ...e }: AnyRow) => ({ ...e, by_you: actor_user_id === context.userId }),
+    );
     let earlierActivity: AnyRow[] = [];
     if (!events || events.length === 0) {
-      earlierActivity = ((earlierActivityRes as AnyRow)?.data as AnyRow[]) ?? [];
+      earlierActivity = latestChanges.slice(0, 5).map(({ by_you: _byYou, ...e }: AnyRow) => e);
     }
     const lastEvent = (events as AnyRow[] | undefined)?.[0];
     const last_updated: string | null =
@@ -813,6 +821,9 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       recent_messages,
       recent_activity: (events as AnyRow[]) ?? [],
       earlier_activity: earlierActivity,
+      // The latest 20 client-relevant changes of any age, newest first, for
+      // "While you were away" (filtered by the last visit in the browser).
+      recent_changes: latestChanges,
       week_activity: {
         window_start: weekActivity.windowStart,
         window_end: weekActivity.windowEnd,

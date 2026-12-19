@@ -200,3 +200,11 @@
 .taas-frame__navitem { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px 0 40px; }
 .taas-frame__navlabel { font-size: 15px; font-weight: 500; color: #5b6b8c; white-space: nowrap; }
 .taas-frame__count { display: block; width: 24px; height: 16px; margin-left: auto; border-radius: 999px; }
+
+/* wave 5 · phone 390: the workspace's phone drawer (workspace-shell.tsx,
+   [data-shell-drawer]). Its rows and footer controls are thumb-sized (44px),
+   whichever look the workspace wears; desktop's 36px sidebar is untouched. */
+@media (max-width: 767.98px) {
+  [data-shell-drawer] nav a { min-height: 44px; }
+  [data-shell-drawer] > div:last-child :is(button, a) { min-height: 44px; }
+}

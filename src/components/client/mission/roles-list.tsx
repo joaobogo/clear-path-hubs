@@ -16,6 +16,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { clientRoleStatusLabel } from "@/lib/client-role-status";
 import { archivedRoleCaption, isRoleArchived, roleDeleteEligibility } from "@/lib/positions/role-archive";
 import { ROW_COLLAPSE_MS, rowDotTone, rowHoverKind, rowNextAction, rowStage } from "./roles-list-model";
+import { listRowBuildProps } from "./list-build-in";
 
 /**
  * Round 3/4 · Roles list, switch on ("Linear-style rows", spec 4). One dense
@@ -32,14 +33,17 @@ import { ROW_COLLAPSE_MS, rowDotTone, rowHoverKind, rowNextAction, rowStage } fr
 export function MissionRolesList({
   rows,
   restoreOrgId,
+  animate = false,
 }: {
   rows: Row[];
   restoreOrgId?: string | null;
+  /** First load of the session: rows rise in with a short stagger (list-build.ts). */
+  animate?: boolean;
 }) {
   return (
     <ul className="mc-role-rows" data-mc-role-rows="true" aria-label="Roles">
-      {rows.map((r) => (
-        <RoleRow key={r.id} r={r} restoreOrgId={restoreOrgId ?? null} />
+      {rows.map((r, i) => (
+        <RoleRow key={r.id} r={r} restoreOrgId={restoreOrgId ?? null} animate={animate} index={i} />
       ))}
     </ul>
   );
@@ -62,7 +66,18 @@ function MiniStageBar({ r }: { r: Row }) {
   );
 }
 
-function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
+function RoleRow({
+  r,
+  restoreOrgId,
+  animate,
+  index,
+}: {
+  r: Row;
+  restoreOrgId: string | null;
+  animate: boolean;
+  index: number;
+}) {
+  const build = listRowBuildProps(animate, index);
   const hydrated = useHydrated();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [collapsing, setCollapsing] = useState(false);
@@ -88,7 +103,8 @@ function RoleRow({ r, restoreOrgId }: { r: Row; restoreOrgId: string | null }) {
   const isDraft = r.status === "draft";
   return (
     <li
-      className="mc-role-row"
+      className={build.className ? `mc-role-row ${build.className}` : "mc-role-row"}
+      style={build.style}
       data-role-row="true"
       data-archived={archived ? "true" : undefined}
       data-collapsing={collapsing ? "true" : undefined}

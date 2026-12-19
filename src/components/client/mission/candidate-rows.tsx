@@ -7,6 +7,7 @@ import { candidateLineFor } from "@/lib/client-fit-presentation";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { ScoreRing, ringTone } from "./score-ring";
 import { whyFitSnippet } from "./candidate-evidence-model";
+import { listRowBuildProps } from "./list-build-in";
 
 /**
  * Round 3 · Candidates list rows, switch on (report 18 Dec: "list rows with
@@ -21,16 +22,20 @@ export function MissionCandidateRows({
   orgSearch,
   compareIds,
   onToggleCompare,
+  animate = false,
 }: {
   rows: ClientCandidateDTO[];
   orgId?: string | null;
   orgSearch?: string;
   compareIds: string[];
   onToggleCompare: (id: string) => void;
+  /** First load of the session: rows rise in with a short stagger (list-build.ts). */
+  animate?: boolean;
 }) {
   return (
     <ul className="mc-cand-rows mb-16" aria-label="Candidates" data-mc-candidate-rows="true">
-      {rows.map((c) => {
+      {rows.map((c, i) => {
+        const build = listRowBuildProps(animate, i);
         const why = c.fit?.assessed === false ? null : whyFitSnippet(c);
         const headline = candidateLineFor({
           headline: c.candidate.headline,
@@ -41,7 +46,11 @@ export function MissionCandidateRows({
         });
         const selected = compareIds.includes(c.match_id);
         return (
-          <li key={c.match_id} className="mc-cand-row" data-candidate-row="" data-selected={selected ? "true" : undefined}>
+          <li
+            key={c.match_id}
+            className={build.className ? `mc-cand-row ${build.className}` : "mc-cand-row"}
+            style={build.style}
+            data-candidate-row="" data-selected={selected ? "true" : undefined}>
             <label className="mc-tap mc-cand-row__tick">
               <input
                 type="checkbox"

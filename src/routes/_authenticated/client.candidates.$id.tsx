@@ -61,6 +61,8 @@ import {
 import { InterviewPlan } from "@/components/client/mission/interview-plan";
 import { CandidatePrevNext } from "@/components/client/mission/candidate-prev-next";
 import { HowScoreIsMade, MissionScoreHero } from "@/components/client/mission/score-hero";
+import { EvidenceCard } from "@/components/client/mission/evidence-card";
+import { mustHaveEvidence } from "@/components/client/mission/evidence-card-model";
 import { reviewKeyAction, reviewKeyHint } from "@/components/client/mission/review-keys";
 
 import { ScoreFreshnessNote } from "@/components/client/score-freshness-note";
@@ -505,6 +507,8 @@ function CandidateDetailPage() {
   // that contradicted the current run — beside a notice saying the assessment
   // was still in review (audit #4, H6).
   const assessmentVisible = (candidate as AnyRow).published !== false;
+  // Wave 5: the evidence card renders when there is a requirement to show.
+  const hasEvidenceCard = experienceV2 && candidate.fit.assessed && mustHaveEvidence(candidate).length > 0;
 
   // Switch off: today's Tabs. Switch on: the same content as sections.
   const Root = experienceV2 ? SectionsRoot : Tabs;
@@ -602,8 +606,16 @@ function CandidateDetailPage() {
               ) : (
                 <div id="sec-fit" className="scroll-mt-24 space-y-3">
                   {experienceV2 ? (
-                    // Round 3: ring + band + one count + three quotes.
-                    <MissionScoreHero candidate={candidate} keyHint={keyHint} />
+                    // Round 3 hero, then the evidence card.
+                    <>
+                      <MissionScoreHero
+                        candidate={candidate}
+                        keyHint={keyHint}
+                        evidenceBelow={hasEvidenceCard}
+                      />
+                      {/* Wave 5: each must-have, its status and the quote. */}
+                      <EvidenceCard candidate={candidate} orgId={orgId} canCreateLink={!readOnly} />
+                    </>
                   ) : (
                     <>
                       <FitHero candidate={candidate} />

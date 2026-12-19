@@ -113,7 +113,10 @@ export function ShareShortlistDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Share2 className="h-4 w-4" /> Share shortlist with a stakeholder
+            <Share2 className="h-4 w-4" />{" "}
+            {matchIds.length === 1
+              ? `Share ${names?.[0] ?? "this candidate"} with a colleague`
+              : "Share shortlist with a stakeholder"}
           </DialogTitle>
           <DialogDescription>
             Generate a read-only link — no TaaSFlow login required. You control

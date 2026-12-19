@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import type { ReplayEvent } from "@/lib/client/radar-replay";
 import { ARCHIVED_ROLE_LINE, DRAFT_ROLE_LINE, type LiveRadarHeader } from "@/lib/client/role-radar-header";
 import { RestoreRoleButton } from "@/components/client/restore-role-button";
 import { Card } from "./card";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
 import { StageBar } from "./stage-bar";
+import { RadarReplayControl, RadarReplayPanel, prefersReducedMotion } from "./radar-replay";
 
 /**
  * Top of a live role (QA review 3): the radar and one line of what it found
@@ -28,13 +30,28 @@ export function LiveRoleRadarHeader(props: {
    */
   facts?: string[];
   note?: string | null;
+  /**
+   * Wave 5 · Radar replay: the role's real history, oldest first (from
+   * buildReplayTimeline). Undefined or null while it loads: no control.
+   */
+  replayEvents?: ReplayEvent[] | null;
 }) {
   const stage = props.stage;
+  const [replay, setReplay] = useState<null | { still: boolean; n: number }>(null);
   return (
-    <Card emphasis="hero" className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-6" aria-labelledby="role-radar-line">
-      <RadarOrb size="M" state={props.model.orb} />
+    <Card emphasis="hero" className="flex flex-col gap-4 p-4 sm:p-6" aria-labelledby="role-radar-line">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      {/* One orb per screen: while the replay's radar shows, the orb steps aside. */}
+      {replay ? null : <RadarOrb size="M" state={props.model.orb} />}
       <div className="min-w-0 flex-1">
-        <p className="mc-eyebrow">DEEP SEARCH RADAR</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="mc-eyebrow">DEEP SEARCH RADAR</p>
+          <RadarReplayControl
+            events={props.replayEvents}
+            open={!!replay}
+            onOpen={() => setReplay((r) => ({ still: prefersReducedMotion(), n: (r?.n ?? 0) + 1 }))}
+          />
+        </div>
         <p id="role-radar-line" className="mt-1 text-lg font-semibold leading-snug sm:text-xl" aria-live="polite">
           {props.model.line}
         </p>
@@ -60,6 +77,16 @@ export function LiveRoleRadarHeader(props: {
         ) : null}
       </div>
       {props.action ? <div className="flex flex-wrap gap-2">{props.action}</div> : null}
+    </div>
+      {replay && props.replayEvents ? (
+        <RadarReplayPanel
+          // A fresh panel per press, so Replay always starts from the beginning.
+          key={replay.n}
+          events={props.replayEvents}
+          reducedMotion={replay.still}
+          onClose={() => setReplay(null)}
+        />
+      ) : null}
     </Card>
   );
 }

@@ -56,23 +56,12 @@ export function RadarScan(props: {
             <RadarOrb size="L" state="attention" />
           </div>
         ) : (
-          <div className="mc-radar" data-phase={m.phase} aria-hidden="true">
-            <span className="mc-radar__ring" style={{ inset: "8%" }} />
-            <span className="mc-radar__ring" style={{ inset: "22%" }} />
-            <span className="mc-radar__ring" style={{ inset: "36%" }} />
-            <span className="mc-radar__cross mc-radar__cross--h" />
-            <span className="mc-radar__cross mc-radar__cross--v" />
-            <span className="mc-radar__sweep" />
-            {BLIP_POS.slice(0, m.blips).map((p, i) => (
-              <span key={i} className="mc-radar__blip mc-rise" style={p} />
-            ))}
-            {RADAR_SCAN_LABELS.map((label, i) => (
-              <span key={label} className="mc-radar__label" data-lit={i < m.lit ? "true" : "false"} style={LABEL_POS[i]}>
-                {label}
-              </span>
-            ))}
-            <span className="mc-radar__centre">{m.centre}</span>
-          </div>
+          <RadarDisc
+            phase={m.phase}
+            blips={BLIP_POS.slice(0, m.blips).map((p, i) => ({ key: String(i), ...p }))}
+            labels={RADAR_SCAN_LABELS.map((label, i) => ({ label, lit: i < m.lit, ...LABEL_POS[i] }))}
+            centre={m.centre}
+          />
         )}
         {m.phase !== "failed" ? (
           // Phones: the same labels, under the radar instead of on its rim.
@@ -135,5 +124,43 @@ export function RadarScan(props: {
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * The radar itself: rings, the sweep, blips and rim labels. Shared by the
+ * preparation scan and the live role's replay, so both read as one picture.
+ * "preparing" spins the sweep (motion on only); "ready" holds it still.
+ */
+export function RadarDisc(props: {
+  phase: "preparing" | "ready";
+  blips: Array<{ key: string; top: string; left: string; tone?: "unicorn" | "default" }>;
+  labels: Array<{ label: string; lit: boolean; top: string; left: string }>;
+  centre: string;
+  className?: string;
+}) {
+  return (
+    <div className={props.className ? `mc-radar ${props.className}` : "mc-radar"} data-phase={props.phase} aria-hidden="true">
+      <span className="mc-radar__ring" style={{ inset: "8%" }} />
+      <span className="mc-radar__ring" style={{ inset: "22%" }} />
+      <span className="mc-radar__ring" style={{ inset: "36%" }} />
+      <span className="mc-radar__cross mc-radar__cross--h" />
+      <span className="mc-radar__cross mc-radar__cross--v" />
+      <span className="mc-radar__sweep" />
+      {props.blips.map((b) => (
+        <span
+          key={b.key}
+          className="mc-radar__blip mc-rise"
+          data-tone={b.tone && b.tone !== "default" ? b.tone : undefined}
+          style={{ top: b.top, left: b.left }}
+        />
+      ))}
+      {props.labels.map((l) => (
+        <span key={l.label} className="mc-radar__label" data-lit={l.lit ? "true" : "false"} style={{ top: l.top, left: l.left }}>
+          {l.label}
+        </span>
+      ))}
+      <span className="mc-radar__centre">{props.centre}</span>
+    </div>
   );
 }

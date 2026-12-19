@@ -3,7 +3,7 @@ import {
   makeRouteErrorComponent,
   makeRouteNotFoundComponent,
 } from "@/components/workspace/route-states";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -45,7 +45,13 @@ const searchSchema = z.object({
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: true, width: "7xl" });
 export const Route = createFileRoute("/_authenticated/client/positions/")({
   pendingMs: 150,
-  pendingComponent: RoutePending,
+  // Switch on (wave 5): the page header at once and exact-height row
+  // skeletons; switch off: today's skeleton.
+  pendingComponent: () => (
+    <ListRoutePending page="roles">
+      <RoutePending />
+    </ListRoutePending>
+  ),
   errorComponent: makeRouteErrorComponent(
     "client",
     "src/routes/_authenticated/client.positions.index.tsx",
@@ -83,6 +89,13 @@ import {
 import { plural } from "@/lib/format/plural";
 import { useClientExperienceV2 } from "@/hooks/use-client-experience-v2";
 import { MissionRolesList } from "@/components/client/mission/roles-list";
+import {
+  CountUp,
+  MissionRolesListSkeleton,
+  rolesListCached,
+  useListBuild,
+} from "@/components/client/mission/list-build-in";
+import { ListRoutePending } from "@/components/client/mission/list-route-pending";
 import { RadarLineView } from "@/components/client/mission/radar-line";
 import { rolesRadarSentence } from "@/components/client/mission/roles-list-model";
 import { useSupportView } from "@/lib/support-view";
@@ -111,6 +124,10 @@ function PositionsPage() {
 
   const ctxFn = useServerFn(getClientContext);
   const listFn = useServerFn(getClientPositions);
+  // Wave 5: were the roles already cached when the page opened (warm start,
+  // another screen)? Then they show at once; otherwise they build in.
+  const qc = useQueryClient();
+  const [rolesWarmAtStart] = useState(() => rolesListCached(qc));
   const orgSearch = useClientOrgSearch();
   const ctxQuery = useQuery({
     queryKey: ["client-context", orgSearch ?? null],
@@ -249,6 +266,10 @@ function PositionsPage() {
     return acc;
   }, [allRows]);
 
+  // First load of the session, switch on: rows rise in, the count counts up.
+  const listBuild = useListBuild("roles", rolesWarmAtStart, hasRoleData, filtered.length);
+  const listAnimate = experienceV2 && listBuild;
+
   const actionItems = useMemo(() => rows.filter((p) => !!p.action_required), [rows]);
 
   const lastUpdated = useMemo(() => {
@@ -318,7 +339,9 @@ function PositionsPage() {
           <div>
             {hasRoleData ? (
               <>
-                {plural(rows.length, "role")}
+                <CountUp value={rows.length} animate={listAnimate}>
+                  {(n) => plural(n, "role")}
+                </CountUp>
                 {status === "active" || status === "all"
                   ? ""
                   : ` in ${roleStatusTabLabel(status).toLowerCase()}`}
@@ -403,7 +426,11 @@ function PositionsPage() {
         // refreshed (QA: right after an archive the Archived tab said nothing
         // was archived while the refetch that brought the role was running).
         // Not after Restore empties the tab: see showRolesRefreshSkeleton.
-        <WorkspaceRowsSkeleton rows={5} />
+        experienceV2 ? (
+          <MissionRolesListSkeleton />
+        ) : (
+          <WorkspaceRowsSkeleton rows={5} />
+        )
       ) : rows.length === 0 ? (
         <EmptyState
           status={status}
@@ -416,7 +443,7 @@ function PositionsPage() {
           onAction={clearAll}
         />
       ) : experienceV2 ? (
-        <MissionRolesList rows={filtered} restoreOrgId={restoreOrgId} />
+        <MissionRolesList rows={filtered} restoreOrgId={restoreOrgId} animate={listAnimate} />
       ) : (
         <CompactList rows={filtered} restoreOrgId={restoreOrgId} />
       )}

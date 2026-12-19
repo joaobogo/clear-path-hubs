@@ -4,6 +4,12 @@ import { ListeningStrip } from "@/components/client/mission/listening-strip";
 import { MissionCompareTray } from "@/components/client/mission/compare-tray";
 import { StageChips } from "@/components/client/mission/stage-chips";
 import { MissionCandidateRows } from "@/components/client/mission/candidate-rows";
+import {
+  candidatesListCached,
+  MissionCandidateRowsSkeleton,
+  useListBuild,
+} from "@/components/client/mission/list-build-in";
+import { experienceV2Known, ListRoutePending } from "@/components/client/mission/list-route-pending";
 import { topTitle } from "@/lib/client/listening-strip";
 import { classifyBand } from "@/lib/scoring/bands";
 import {
@@ -86,7 +92,13 @@ const searchSchema = z.object({
 const RoutePending = makeWorkspacePending({ shape: "rows", kpis: true, width: "7xl" });
 export const Route = createFileRoute("/_authenticated/client/candidates/")({
   pendingMs: 150,
-  pendingComponent: RoutePending,
+  // Switch on (wave 5): the page header at once and exact-height row
+  // skeletons; switch off: today's skeleton.
+  pendingComponent: () => (
+    <ListRoutePending page="candidates">
+      <RoutePending />
+    </ListRoutePending>
+  ),
   errorComponent: makeRouteErrorComponent(
     "client",
     "src/routes/_authenticated/client.candidates.index.tsx",
@@ -98,17 +110,25 @@ export const Route = createFileRoute("/_authenticated/client/candidates/")({
   // is a dependency: changing a filter keeps the list on screen (placeholder
   // data) instead of returning to the route skeleton.
   loaderDeps: ({ search }) => ({ org: search.org ?? null }),
-  loader: async ({ context, deps, location }) => {
+  //
+  // Wave 5: the loader also says whether the list was cold (nothing cached)
+  // when it started, so the page knows to build its rows in. With the new
+  // look already known to be on, the page does not wait for the list: its
+  // header shows at once and the rows rise in when they arrive.
+  loader: async ({ context, deps, location }): Promise<{ cold: boolean } | undefined> => {
     try {
       // Last visit's workspace answer when there is one (warm start), so the
       // list read does not wait for the context round trip first.
       const orgId = await loaderClientOrgId(context.queryClient, deps.org);
       if (!orgId) return;
       const s = searchSchema.parse(location.search ?? {});
-      await context.queryClient.ensureQueryData({
-        queryKey: ["client-candidates", orgId, s.position, s.stage, s.fit, s.filter],
+      const queryKey = ["client-candidates", orgId, s.position, s.stage, s.fit, s.filter];
+      const sharesAll = !s.position && s.fit === "all";
+      const cold = !candidatesListCached(context.queryClient, queryKey, orgId, sharesAll);
+      const read = context.queryClient.ensureQueryData({
+        queryKey,
         // The Overview already read every candidate: open with that answer.
-        ...(!s.position && s.fit === "all" ? allCandidatesInitial(context.queryClient, orgId) : {}),
+        ...(sharesAll ? allCandidatesInitial(context.queryClient, orgId) : {}),
         queryFn: () =>
           withQueryTimeout(
             getClientCandidates({
@@ -116,6 +136,12 @@ export const Route = createFileRoute("/_authenticated/client/candidates/")({
             }),
           ),
       });
+      if (cold && experienceV2Known(context.queryClient, orgId)) {
+        void read.catch(() => undefined);
+        return { cold };
+      }
+      await read;
+      return { cold };
     } catch {
       // The page's own queries retry and show the reason.
     }
@@ -135,6 +161,7 @@ function CandidatesPage() {
   const positionsFn = useServerFn(getClientPositions);
   const orgSearch = useClientOrgSearch();
   const qc = useQueryClient();
+  const loaderData = Route.useLoaderData();
   // Client experience switch (Phase 4, Screens 6 and 8).
   const experienceV2 = useClientExperienceV2();
   // Switch on: J / K move through the candidates (spec 9B).
@@ -203,6 +230,17 @@ function CandidatesPage() {
     // at once (refreshed in place when it is old) instead of a skeleton.
     ...(!search.position && search.fit === "all" ? allCandidatesInitial(qc, orgId) : {}),
   });
+
+  // Wave 5: build the rows in on the first load of the session, unless they
+  // were already cached when the page started loading (warm: show at once).
+  const [rowsWarmAtStart] = useState(() => loaderData?.cold !== true && rowsStatus === "success");
+  const listBuild = useListBuild(
+    "candidates",
+    rowsWarmAtStart,
+    rowsStatus === "success",
+    Math.min((rowsRaw as ClientCandidateDTO[]).length, 24),
+  );
+  const listAnimate = experienceV2 && listBuild;
 
   // "Scored" on the Radar line is what the radar did for the role, so it must
   // not follow the fit-band filter (known bug, report 18 Dec): the list query
@@ -597,6 +635,7 @@ function CandidatesPage() {
           active={search.stage}
           onSelect={(stage) => setF({ stage })}
           loading={rowsStatus !== "success"}
+          animate={listAnimate}
         />
       ) : (
       <HiringSnapshot
@@ -642,7 +681,10 @@ function CandidatesPage() {
       )}
 
       {/* Results — loading, failure and "none approved yet" are distinct states */}
-      {listPanel.loading ? (
+      {listPanel.loading && experienceV2 && search.view !== "board" ? (
+        // Switch on: the real row boxes, so the rows land where these sit.
+        <MissionCandidateRowsSkeleton />
+      ) : listPanel.loading ? (
         <div className="rounded-xl border bg-card p-4 space-y-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-12 w-full rounded-lg" />
@@ -691,6 +733,7 @@ function CandidatesPage() {
           orgSearch={orgSearch}
           compareIds={compareIds}
           onToggleCompare={toggleCompare}
+          animate={listAnimate}
         />
       ) : (
         <CompactList

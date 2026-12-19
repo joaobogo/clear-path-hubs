@@ -736,7 +736,7 @@
 }
 .tf-mc .mc-chip:hover { border-color: var(--mc-blue); color: var(--mc-link); }
 .tf-mc .mc-chip:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
-.tf-mc [data-candidate-sections] > [role="tablist"] { position: sticky; top: 56px; z-index: 5; background: var(--mc-bg); padding-top: 6px; scrollbar-width: none; }
+.tf-mc [data-candidate-sections] > [role="tablist"] { position: sticky; top: 64px; flex-wrap: nowrap; overflow-x: auto; z-index: 5; background: var(--mc-bg); padding-top: 6px; scrollbar-width: none; }
 .tf-mc [data-candidate-sections] > [role="tablist"]::-webkit-scrollbar { display: none; }
 .tf-mc .mc-tab { cursor: pointer; flex-shrink: 0; }
 .tf-mc .mc-tab[data-active] { background: var(--mc-blue); border-color: var(--mc-blue); color: #fff; }
@@ -2284,3 +2284,272 @@
 .tf-mc.mc-toaster [data-sonner-toast] { transition: opacity 150ms var(--mc-ease), transform 150ms var(--mc-ease); }
 .tf-mc.mc-toaster [data-sonner-toast][data-removed="true"] { --y: translateY(0); opacity: 0; }
 .tf-mc.mc-toaster [data-sonner-toast][data-mounted="false"] { --y: translateY(0); }
+
+/* round 3 · candidate profile (wave 5: "Why this score" evidence card) ─────
+   Elevation 1, radius 12, no orb. Status is a small dot plus a word, never a
+   coloured panel; quotes are body 15 with a thin left rule. */
+.tf-mc .mc-why { border-radius: var(--mc-r-card); box-shadow: none; }
+.tf-mc .mc-why__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tf-mc .mc-why__title { font-family: var(--mc-font-display); font-size: var(--mc-fs-h3); font-weight: 600; line-height: 1.2; color: var(--mc-text); }
+.tf-mc .mc-why__tally { margin-top: 4px; font-size: var(--mc-fs-small); color: var(--mc-muted); }
+.tf-mc .mc-why__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tf-mc .mc-why__actions .mc-btn { gap: 6px; }
+.tf-mc .mc-why__list { margin-top: 16px; display: flex; flex-direction: column; }
+.tf-mc .mc-why__item { padding: 14px 0; border-top: 1px solid var(--mc-border); min-width: 0; }
+.tf-mc .mc-why__item:first-child { border-top: 0; padding-top: 4px; }
+.tf-mc .mc-why__req { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.tf-mc .mc-why__name { font-size: var(--mc-fs-body); font-weight: 600; color: var(--mc-text); min-width: 0; overflow-wrap: anywhere; }
+.tf-mc .mc-why__status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mc-fs-small); color: var(--mc-text-2); white-space: nowrap; }
+.tf-mc .mc-why__dot { width: 8px; height: 8px; border-radius: var(--mc-r-full); background: var(--mc-faint); flex: none; }
+.tf-mc .mc-why__dot[data-tone="green"] { background: var(--mc-green); }
+.tf-mc .mc-why__dot[data-tone="amber"] { background: var(--mc-amber); }
+.tf-mc .mc-why__dot[data-tone="neutral"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mc-faint); }
+.tf-mc .mc-why__quote { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--mc-border-2); }
+.tf-mc .mc-why__quote p { font-size: var(--mc-fs-body); line-height: 1.55; color: var(--mc-text); overflow-wrap: anywhere; }
+.tf-mc .mc-why__source { margin-top: 4px; font-size: var(--mc-fs-small); color: var(--mc-muted); }
+.tf-mc .mc-why__more {
+  margin-top: 8px; min-height: 44px; padding: 0 2px; font-size: var(--mc-fs-small); font-weight: 600;
+  color: var(--mc-link); background: none; border: 0; cursor: pointer;
+  transition: color var(--mc-dur-hover) var(--mc-ease);
+}
+.tf-mc .mc-why__more:hover { color: var(--mc-blue); }
+@media (max-width: 480px) {
+  .tf-mc .mc-why__actions { width: 100%; }
+  .tf-mc .mc-why__actions .mc-btn:first-child { flex: 1 1 auto; }
+}
+
+/* wave 5 · lists build in (agent lists: Roles and Candidates rows) ────────── */
+/* First load of a session only, and only when the rows were not already
+   cached (list-build.ts): each row fades and rises 6px into place, 240ms,
+   40ms apart for the first 8 rows, then the rest together. Transform and
+   opacity only; the skeleton rows above use the same row classes, so the swap
+   moves nothing. Reduced motion: the global rule turns it off. */
+@keyframes tf-mc-list-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tf-mc .mc-list-in {
+  animation: tf-mc-list-in 240ms cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: var(--mc-list-delay, 0ms);
+}
+/* Skeleton rows never take hover or clicks. */
+.tf-mc [data-role-row-skeleton],
+.tf-mc [data-candidate-row-skeleton] { pointer-events: none; }
+
+/* round 3 · overview "While you were away" (wave 5) ─────────────────────────
+   Elevation 1 card (mc-card), lines are whole-row links. Hover is colour
+   only; nothing moves. */
+.tf-mc .mc-away-line { color: inherit; text-decoration: none; }
+.tf-mc .mc-away-line__text { color: var(--mc-text); }
+.tf-mc .mc-away-line:hover .mc-away-line__text { color: var(--mc-link); }
+.tf-mc [data-while-away] .mc-pill { background: var(--mc-bg-subtle); color: var(--mc-text); }
+
+/* round 3 · radar replay (wave 5, live role Radar card) ──────────────────────
+   The Replay control sits in the card header; the panel opens inside the
+   card (no card-in-card, no second orb: the header orb steps aside while the
+   replay radar shows). Blips use mc-rise (transform/opacity); played lines
+   fade in with opacity only. Reduced motion: the panel opens at the end with
+   the whole list (global rule stops the sweep). */
+.tf-mc .mc-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--mc-radius-btn);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-panel);
+  color: var(--mc-link);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 180ms cubic-bezier(.2, .8, .2, 1), border-color 180ms cubic-bezier(.2, .8, .2, 1);
+}
+.tf-mc .mc-replay-btn:hover { background: var(--mc-input); border-color: var(--mc-border-2); }
+.tf-mc .mc-replay-btn:focus-visible,
+.tf-mc .mc-replay-icon:focus-visible,
+.tf-mc .mc-replay__scrub:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
+.tf-mc .mc-replay-note { color: var(--mc-muted); white-space: nowrap; }
+.tf-mc .mc-replay {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 1rem;
+  border-top: 1px solid var(--mc-border);
+}
+@media (min-width: 768px) {
+  .tf-mc .mc-replay { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
+}
+.tf-mc .mc-replay__stage { min-width: 0; }
+.tf-mc .mc-replay .mc-replay__radar { width: calc(100% - 6rem); max-width: 260px; }
+.tf-mc .mc-replay .mc-radar__centre { font-size: 16px; }
+.tf-mc .mc-replay .mc-radar__label { font-size: 11px; padding: 2px 6px; }
+.tf-mc .mc-replay .mc-radar__blip { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+.tf-mc .mc-replay .mc-radar__blip[data-tone="unicorn"] {
+  width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  background: var(--mc-amber);
+  box-shadow: 0 0 0 4px rgba(184, 110, 0, 0.18);
+}
+@media (max-width: 640px) {
+  .tf-mc .mc-replay .mc-replay__radar { width: min(220px, calc(100% - 2rem)); }
+  .tf-mc .mc-replay .mc-replay__legend { margin-top: 0.75rem; }
+}
+.tf-mc .mc-replay__side { min-width: 0; display: flex; flex-direction: column; }
+.tf-mc .mc-replay__controls { display: flex; align-items: center; gap: 8px; margin-bottom: 0.75rem; }
+.tf-mc .mc-replay-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--mc-border);
+  background: var(--mc-panel);
+  color: var(--mc-text);
+  transition: background-color 180ms cubic-bezier(.2, .8, .2, 1);
+}
+.tf-mc .mc-replay-icon:hover:not(:disabled) { background: var(--mc-input); }
+.tf-mc .mc-replay-icon:active:not(:disabled) { transform: scale(0.96); transition: transform 120ms cubic-bezier(.2, .8, .2, 1); }
+.tf-mc .mc-replay-icon:disabled { color: var(--mc-faint); cursor: default; }
+.tf-mc .mc-replay__scrub { flex: 1 1 auto; min-width: 0; accent-color: var(--mc-blue); height: 36px; }
+.tf-mc .mc-replay__list {
+  max-height: 15rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tf-mc .mc-replay__item {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 6px;
+  border-radius: var(--mc-radius-input);
+  font-size: 13px;
+  opacity: 0.4;
+  transition: opacity 240ms cubic-bezier(.2, .8, .2, 1);
+}
+.tf-mc .mc-replay__item[data-played="true"] { opacity: 1; }
+.tf-mc .mc-replay__item[data-current="true"] { background: var(--mc-input); }
+.tf-mc .mc-replay__stamp { font-size: 12px; color: var(--mc-faint); white-space: nowrap; }
+.tf-mc .mc-replay__text { color: var(--mc-text-2); overflow-wrap: anywhere; }
+.tf-mc .mc-replay__item[data-kind="shortlisted"] .mc-replay__text,
+.tf-mc .mc-replay__item[data-kind="hired"] .mc-replay__text { color: var(--mc-text); font-weight: 600; }
+@media (max-width: 400px) {
+  .tf-mc .mc-replay__item { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* wave 5 · phone 390 ─────────────────────────────────────────────────────
+   One pass over the whole client app at 390px (and 768). Nothing here
+   changes what is shown, only how it sits on a phone: no side scroll, no
+   text under 13px (the 11px uppercase micro label is the one exception, per
+   the type scale), 44px tap targets, 16px fields so iOS does not zoom in,
+   dialogs as bottom sheets, and sticky bars that respect the home-indicator
+   safe area. Below 640px unless a rule says otherwise. */
+@media (max-width: 639.98px) {
+  /* Fields: 16px text, or iOS zooms the page on focus. */
+  .tf-mc .mc-input,
+  .tf-mc [data-client-workspace] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select) { font-size: 16px; }
+
+  /* Thumb-sized controls. The Radar sizes (36px small buttons, 30px filter
+     pills, 36px icon buttons) out-ranked client-mobile.css's 44px floor. */
+  .tf-mc [data-client-workspace] :is(.mc-btn, .mc-chip, .mc-filter-chip, .mc-filter-select) { min-height: 44px; height: auto; }
+  .tf-mc [data-client-workspace] .mc-icon-btn { width: 44px; height: 44px; }
+  .tf-mc [data-section-tabs] > nav > a { min-height: 44px; }
+
+  /* Text floor: 13px for the Radar's 12px / 11px sentence-case text. */
+  .tf-mc :is(.mc-pill, .mc-mini-chip, .mc-role-row__stage, .mc-ws-pill__role, .mc-orbit__state, .mc-launch-node) { font-size: 13px; }
+
+  /* Sign-in and /start: the small helper lines and their buttons. Links
+     inside a sentence keep the sentence's height (WCAG inline exception). */
+  .tf-mc .mc-start-card :is(.text-xs, .text-\[11px\]):not(.uppercase) { font-size: 13px; line-height: 1.45; }
+  .tf-mc .mc-start-card form button.text-xs { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* The editor's deploy bar: the status line gets its own row so "Fix" is
+     never cut off, the two buttons share the row under it, and the bar
+     clears the home indicator. Fixed layout: nothing moves while saving. */
+  .tf-mc .mc-deploy-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    row-gap: 6px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .tf-mc .mc-deploy-bar__status { flex: 1 1 100%; min-height: 24px; }
+  .tf-mc .mc-deploy-bar__line--fix { min-height: 32px; align-items: center; }
+  .tf-mc .mc-deploy-bar__actions { flex: 1 1 100%; }
+  .tf-mc .mc-deploy-bar__actions > * { flex: 1 1 0; min-height: 44px; }
+
+  /* Dialogs become bottom sheets: full width, 20px top corners, scroll
+     inside, clear of the home indicator. The search palette stays at the
+     top, where the keyboard cannot cover it. */
+  .tf-mc.mc-portal--dialog:not(.overflow-hidden.p-0) {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: var(--mc-r-hero) var(--mc-r-hero) 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+    --tw-enter-translate-y: 32px;
+    --tw-exit-translate-y: 32px;
+  }
+  .tf-mc.mc-portal--dialog.overflow-hidden.p-0 {
+    top: 8px;
+    translate: -50% 0;
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .tf-mc.mc-portal--dialog > button.absolute:last-child {
+    display: grid;
+    place-items: center;
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+  }
+  .tf-mc.mc-portal--dialog :is(button, a.mc-btn):not([role="checkbox"], [role="radio"], [role="switch"], .absolute) { min-height: 44px; }
+
+  /* Menus and select lists: 44px rows, never wider than the screen. */
+  .tf-mc.mc-portal--menu { max-width: calc(100vw - 16px); }
+  .tf-mc.mc-portal--menu :is([role="option"], [role^="menuitem"]) { min-height: 44px; }
+
+  /* Bell panel: 26rem was wider than a 390px phone. */
+  .tf-mc.mc-bell-panel { width: calc(100vw - 16px); max-width: 26rem; }
+  .tf-mc.mc-bell-panel > div:first-child :is(p, button) { font-size: 13px; }
+  .tf-mc.mc-bell-panel > div:first-child button { min-height: 44px; }
+  .tf-mc.mc-bell-panel button[aria-pressed] { padding-inline: 14px; }
+  .tf-mc.mc-bell-panel [role="status"],
+  .tf-mc.mc-bell-panel [role="status"] :is(a, button) { font-size: 13px; }
+  .tf-mc.mc-bell-panel :is(.mc-bell-row__sub, .mc-bell-row__time) { font-size: 13px; }
+  .tf-mc.mc-bell-panel .mc-bell-row__done { width: 44px; height: 44px; }
+}
+
+/* Toasts on a phone: readable description, a 44px hit area on the action
+   without making the dark pill taller. */
+@media (max-width: 600px) {
+  .tf-mc.mc-toaster .mc-toast [data-description],
+  .tf-mc.mc-toaster .mc-toast__desc { font-size: 13px; }
+  .tf-mc.mc-toaster :is(.mc-toast [data-button], .mc-toast__action, .mc-toast__cancel) { position: relative; height: 32px; }
+  .tf-mc.mc-toaster :is(.mc-toast [data-button], .mc-toast__action, .mc-toast__cancel)::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
+}
+
+/* Phone and small tablet (the drawer breakpoint): the "+ New role" bar
+   clears the side safe areas in landscape. */
+@media (max-width: 767.98px) {
+  .tf-mc [data-phone-action-bar] { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}

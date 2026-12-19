@@ -9,7 +9,6 @@
  * then the briefing, roles and activity, and everything else in "More".
  */
 import { useAuthUserId } from "@/hooks/use-auth-user-id";
-import { newSinceLastVisit, readSeen, seenKey } from "@/lib/client/scoring-reveal";
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -40,6 +39,9 @@ import { roleCardModel, rolesSummary, setupRoleCardModel } from "@/lib/client/mi
 import { sentForReview } from "@/lib/client/roles-in-setup";
 import { PAYMENTS_ENABLED } from "@/config/commerce";
 import { formatDateTime } from "@/lib/format/datetime";
+import { clientStageLabel } from "@/lib/client-stage-labels";
+import { WhileAwayCard, useWhileAway } from "./while-away-card";
+import { whileAwayModel, type AwayCandidate, type AwayEvent, type AwayMessage } from "./while-away";
 import { ActivityFeed, type ActivityItem } from "./activity-feed";
 import { RadarBriefingCard } from "./radar-briefing-card";
 import { MissionRoleCard, MissionRoleCardSkeleton } from "./role-card";
@@ -143,20 +145,12 @@ export function MissionControlHome() {
     [visibleRoles, queue, kpis, selectedRole, data, o.rolesNeedingDetails, o.pendingRoles, showOnboarding, o.hasSubmittedRole, allRolesInSetup, rolesInSetup],
   );
 
-  // Same rule as the reveal page: delivered since the last visit, published,
-  // not yet played for this user.
+  // Wave 5 · "While you were away": the previous visit of this user on this
+  // workspace (kept in this browser; rules in while-away.ts). Its candidate
+  // lines replace the old "N new candidates since your last visit" row and
+  // link to the same scoring reveal.
   const userId = useAuthUserId();
-  const newCandidates = useMemo(() => {
-    const rows = (o.candidatesQuery.data ?? null) as ClientCandidateDTO[] | null;
-    if (!rows || !userId || !orgId) return 0;
-    let seen: Set<string> | null = null;
-    try {
-      seen = readSeen(window.localStorage, seenKey(userId, orgId));
-    } catch {
-      seen = null;
-    }
-    return newSinceLastVisit(rows, o.lastSeen ?? null, seen ?? new Set()).length;
-  }, [o.candidatesQuery.data, o.lastSeen, userId, orgId]);
+  const away = useWhileAway({ userId, orgId, legacyLastSeen: o.lastSeen ?? null });
 
   const liveCards = useMemo(
     () =>
@@ -223,6 +217,23 @@ export function MissionControlHome() {
 
   const loadingFirst = overviewPanel.loading && !data;
 
+  const awayModel = useMemo(
+    () =>
+      whileAwayModel({
+        since: away.since,
+        dismissedAt: away.dismissedAt,
+        now: Date.now(),
+        candidates: (o.candidatesQuery.data ?? []) as AwayCandidate[],
+        events: (((data as Any)?.recent_changes as AwayEvent[] | undefined) ?? []),
+        messages: (((data as Any)?.recent_messages as AwayMessage[] | undefined) ?? []),
+        roleTitles: lookup.roles,
+        stageLabel: clientStageLabel,
+      }),
+    [away.since, away.dismissedAt, o.candidatesQuery.data, data, lookup],
+  );
+  // Org-wide, so it steps aside while a role filter narrows the page.
+  const showAway = !showOnboarding && !selectedRole && awayModel.state !== "hidden";
+
   // ── Round 3 · the Overview builds itself (John, 18 Dec) ──────────────────
   // First load of a session: the page is already here at its final shape
   // (skeletons sized like the real pieces), and the sections arrive in order,
@@ -274,16 +285,18 @@ export function MissionControlHome() {
       rolesInSetup.length === 0 &&
       queue.length === 0 &&
       !overviewPanel.isError);
-  const [heroShown, stripShown, rolesShown, activityShown] = useStagedReveal(
+  const [heroShown, stripShown, awayShown, rolesShown, activityShown] = useStagedReveal(
     [
       !heroLoading,
       !heroLoading && !loadingFirst && (!showStrip || candidatesSettled),
+      // While you were away: once its names are in and the last visit is read.
+      !loadingFirst && candidatesSettled && (away.resolved || !userId),
       !loadingFirst && spineSettled,
       !loadingFirst && candidatesSettled,
     ],
     mode,
   );
-  const allShown = heroShown && stripShown && rolesShown && activityShown;
+  const allShown = heroShown && stripShown && awayShown && rolesShown && activityShown;
   const expectStrip = overviewIn ? showStrip : shape.strip;
   const expectRoles = overviewIn ? Math.min(cards.length, 6) : shape.roles;
   const expectActivity = Math.max(1, overviewIn ? feed.length : shape.activity);
@@ -427,22 +440,16 @@ export function MissionControlHome() {
         slim
       />
 
-      {/* Screen 7 entry: candidates delivered since this user's last visit. */}
-      {newCandidates > 0 && o.lastSeen ? (
-        <p className="mc-card flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-          <span>
-            <span className="font-semibold">{newCandidates}</span>{" "}
-            {newCandidates === 1 ? "new candidate" : "new candidates"} since your last visit
-          </span>
-          <Link
-            to="/client/candidates/reveal"
-            search={{ since: o.lastSeen } as never}
-            className="font-semibold"
-            style={{ color: "var(--mc-link)" }}
-          >
-            Watch {newCandidates === 1 ? "it" : "them"}
-          </Link>
-        </p>
+      {/* While you were away: what changed since this user's last visit,
+          each line linking to the exact place. Screen 7 (the scoring reveal)
+          is reached from its new-candidate lines. */}
+      {awayShown && showAway && !loadingFirst ? (
+        <WhileAwayCard
+          model={awayModel}
+          onDismiss={away.dismiss}
+          animate={animate}
+          revealSince={away.since}
+        />
       ) : null}
 
       {/* Your roles */}

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, HelpCircle, Menu, Search, X } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import { activeTab, type SectionTab } from "@/components/workspace/section-tabs";
@@ -584,6 +584,33 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
     setMobileOpen(false);
   }, [pathname, setMobileOpen]);
 
+  // Phone drawer (wave 5 · phone 390): a proper modal. Escape closes it, the
+  // page behind does not scroll, focus moves to its close button and goes
+  // back to the menu button when it closes.
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  useEffect(() => {
+    if (!mobileOpen) {
+      if (drawerWasOpen.current) menuButtonRef.current?.focus();
+      drawerWasOpen.current = false;
+      return;
+    }
+    drawerWasOpen.current = true;
+    drawerCloseRef.current?.focus();
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen, setMobileOpen]);
+
   return (
     <div
       data-workspace-role={role}
@@ -678,15 +705,27 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true">
+        <div
+          className="fixed inset-0 z-50 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation"
+        >
           <div
             className="absolute inset-0 bg-foreground/50 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
           <aside
-            className="motion-menu-open absolute inset-y-0 left-0 flex w-72 flex-col shadow-2xl"
-            style={{ background: "var(--taas-shell-sidebar-bg)" }}
+            // data-shell-drawer: 44px rows on a phone (styles/app-frame.css).
+            data-shell-drawer=""
+            className="motion-menu-open absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col shadow-2xl"
+            style={{
+              background: "var(--taas-shell-sidebar-bg)",
+              paddingTop: "env(safe-area-inset-top, 0px)",
+              paddingBottom: "env(safe-area-inset-bottom, 0px)",
+              paddingLeft: "env(safe-area-inset-left, 0px)",
+            }}
           >
             <div
               className="flex h-16 items-center justify-between border-b px-4"
@@ -716,9 +755,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                 {sidebar ? null : <span className="truncate text-sm font-semibold">{contextLabel}</span>}
               </div>
               <button
+                ref={drawerCloseRef}
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
+                className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted"
                 aria-label="Close navigation"
               >
                 <X className="h-4 w-4" />
@@ -767,8 +807,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           }}
         >
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen(true)}
+            aria-expanded={mobileOpen}
             className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted md:hidden"
             aria-label="Open navigation"
           >
@@ -777,7 +819,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
             {/* On phones the sidebar is hidden, so this is the one place the
                 workspace is named. On desktop the sidebar owns it. */}
-            <div className="truncate text-[11px] text-muted-foreground md:hidden">
+            <div className="truncate text-[13px] leading-4 text-muted-foreground md:hidden">
               {contextLabel}
             </div>
             {/* Phone, client: a detail page reads "← Roles", not a truncated
@@ -832,7 +874,8 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 
           <button
             type="button"
-            className="h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border bg-card px-3 text-xs text-muted-foreground shadow-sm hover:text-foreground inline-flex cursor-pointer"
+            // 44x44 icon on a phone, the labelled 36px button from sm up.
+            className="h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border bg-card px-0 text-xs text-muted-foreground shadow-sm hover:text-foreground inline-flex cursor-pointer sm:h-9 sm:w-auto sm:justify-start sm:px-3"
             // Open on pointer-down: a click that lands while the shell is
             // re-rendering used to be dropped before the click event fired.
             onPointerDown={() => setSearchOpen(true)}

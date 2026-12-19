@@ -14,8 +14,14 @@ import { evidenceQuotes, profileEvidenceCount } from "./candidate-evidence-model
 export function MissionScoreHero({
   candidate,
   keyHint,
+  evidenceBelow = false,
 }: {
   candidate: ClientCandidateDTO;
+  /**
+   * The "Why this score" card sits right under the hero (wave 5): the quotes
+   * live there once, so the hero keeps the ring, band and count only.
+   */
+  evidenceBelow?: boolean;
   /** "Keys: S shortlist · N not a fit · → next", when keys apply. */
   keyHint?: string | null;
 }) {
@@ -39,7 +45,7 @@ export function MissionScoreHero({
     );
   }
   const count = profileEvidenceCount(candidate.requirement_rows);
-  const quotes = evidenceQuotes(candidate, 3);
+  const quotes = evidenceBelow ? [] : evidenceQuotes(candidate, 3);
   return (
     <section className="mc-card mc-score-hero p-5 sm:p-6" aria-labelledby="score-hero-heading" data-score-hero="true">
       <p className="mc-eyebrow flex items-center gap-2">
@@ -80,7 +86,7 @@ export function MissionScoreHero({
             </li>
           ))}
         </ul>
-      ) : candidate.summary ? (
+      ) : candidate.summary && !evidenceBelow ? (
         <p className="mt-4 text-sm leading-relaxed" style={{ color: "var(--mc-text-2)" }}>
           {candidate.summary}
         </p>

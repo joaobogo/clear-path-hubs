@@ -101,7 +101,8 @@ describe("round 3 · Overview activity is specific", () => {
   });
   it("the server sends the event's subject", () => {
     const src = readFileSync("src/lib/client-overview.functions.ts", "utf8");
-    expect(src.match(/select\("id, action, entity_type, entity_id, created_at"\)/g)?.length).toBe(2);
+    // The second read also carries who made the change, for "While you were away".
+    expect(src.match(/select\("id, action, entity_type, entity_id, created_at(, actor_user_id)?"\)/g)?.length).toBe(2);
   });
 });
 

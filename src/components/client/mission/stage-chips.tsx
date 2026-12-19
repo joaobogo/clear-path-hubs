@@ -1,5 +1,6 @@
 import { stageDisplayName } from "@/lib/client/stage-display";
 import type { ClientCandidateKpis } from "@/lib/client/candidate-kpi";
+import { CountUp } from "./list-build-in";
 
 /**
  * Round 3 · Candidates list stage chips, switch on (report 18 Dec: "replace
@@ -32,11 +33,14 @@ export function StageChips({
   active,
   onSelect,
   loading,
+  animate = false,
 }: {
   kpis: Partial<ClientCandidateKpis> | undefined;
   active: string;
   onSelect: (stage: string) => void;
   loading: boolean;
+  /** First load of the session: each real count counts up once it has arrived. */
+  animate?: boolean;
 }) {
   const chips = stageChips(kpis?.stage_partition, kpis?.delivered);
   return (
@@ -53,7 +57,7 @@ export function StageChips({
             onClick={() => onSelect(c.key)}
           >
             <span>{c.label}</span>
-            <span className="mc-stage-chip__n mc-num">{loading || c.count == null ? "…" : c.count}</span>
+            <span className="mc-stage-chip__n mc-num">{loading || c.count == null ? "…" : <CountUp value={c.count} animate={animate} />}</span>
           </button>
         );
       })}
