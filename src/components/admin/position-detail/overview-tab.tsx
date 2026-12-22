@@ -1,3 +1,4 @@
+import { usePositionPrivateLink } from "./private-application-link";
 // Default tab of the position workspace: requisition editor + pipeline stats.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -36,6 +37,7 @@ export function OverviewTab({
   screening: Any[];
 }) {
   const qc = useQueryClient();
+  const privateLink = usePositionPrivateLink(position.id, position.visibility === "private");
   const updateFn = useServerFn(updatePosition);
   const [form, setForm] = useState({
     title: position.title ?? "",
@@ -221,7 +223,9 @@ export function OverviewTab({
           </h3>
           <div className="mt-2 space-y-2">
             <p className="text-xs text-muted-foreground">
-              Only <code>active + public</code> positions with a complete description and at least one requirement appear on the board.
+              {position.visibility === "private" && privateLink.data?.enabled
+                ? "Not on the job board. Candidates can apply with the private link."
+                : <>Only <code>active + public</code> positions with a complete description and at least one requirement appear on the board.</>}
             </p>
             {position.status === "active" && position.visibility === "public" && (
               <div className="rounded-md border bg-muted/30 p-2">
@@ -253,6 +257,7 @@ export function OverviewTab({
               </div>
             )}
           </div>
+          {position.visibility === "public" && (
           <Link
             to="/jobs/$id/apply"
             params={{ id: position.id }}
@@ -261,6 +266,7 @@ export function OverviewTab({
           >
             Open application form <ExternalLink className="h-3.5 w-3.5" />
           </Link>
+          )}
         </div>
       </aside>
     </div>

@@ -4,7 +4,7 @@ import { roleProtectedFindings, protectedFindingsMessage } from "@/lib/jobs/prot
 // on the position's organization. Mirrors the public intake wizard 1:1 so
 // admins and clients edit positions with the same questions candidates and
 // clients answered during intake.
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import {
@@ -430,10 +430,10 @@ const publishInput = z.object({
 /** Save job-post copy and optionally publish the role in one action. */
 export const publishPositionValidate = (i: unknown) => publishInput.parse(i);
 
-export async function publishPositionHandler({ data, context }: {
+export const publishPositionHandler = createServerOnlyFn(async ({ data, context }: {
   data: ReturnType<typeof publishPositionValidate>;
   context: StaffActionContext;
-}) {
+}) => {
     const before = await assertCanEdit(context.userId, data.id);
     const trace_id = traceId();
     const s = await getAdmin();
@@ -505,7 +505,7 @@ export async function publishPositionHandler({ data, context }: {
     });
 
     return { ok: true as const, trace_id, position: after };
-  }
+  });
 
 export const publishPosition = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

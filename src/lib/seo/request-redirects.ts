@@ -41,7 +41,7 @@ const RETIRED_ROUTE_PATHS: Readonly<Record<string, string>> = {
  * Paths whose case is meaningful, or not ours to change (see the comment on
  * `canonicalPathFor` in `src/start.ts`, which delegates here).
  */
-const CASE_SENSITIVE_PREFIXES = ["/share/", "/apply/", "/lovable/", "/api/", "/assets/", "/_"];
+const CASE_SENSITIVE_PREFIXES = ["/private-role/", "/share/", "/apply/", "/lovable/", "/api/", "/assets/", "/_"];
 
 /** The lower-case form of a path that must be lower case, or null. */
 export function lowerCasePathFor(pathname: string): string | null {

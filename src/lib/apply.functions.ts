@@ -31,9 +31,14 @@ export const submitApplication = createServerFn({ method: "POST" })
     const { isPubliclyApplyable } = await import("@/lib/jobs/public-applyable.server");
     // A hidden test copy opened with its pilot testing token (test records only).
     const { pilotPreviewAllowed } = await import("@/lib/screening/pilot-preview.server");
+    const { resolvePrivatePositionId } = await import("@/lib/jobs/private-link.server");
+    const privateAccess = data.private_link_token
+      ? (await resolvePrivatePositionId(data.private_link_token)) === data.position_id
+      : false;
     if (
-      !(await isPubliclyApplyable(data.position_id)) &&
-      !(await pilotPreviewAllowed(data.position_id))
+      (data.private_link_token && !privateAccess) ||
+      (!privateAccess && !(await isPubliclyApplyable(data.position_id)) &&
+      !(await pilotPreviewAllowed(data.position_id)))
     ) {
       return {
         ok: false,

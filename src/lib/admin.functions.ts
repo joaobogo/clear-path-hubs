@@ -6,7 +6,7 @@ import { pilotEndsAt } from "@/lib/pilot-state";
 // Every mutation validates input, enforces staff, writes an audit event, and returns
 // enough info for the caller to refresh its cache. Callers should use useMutation +
 // queryClient.invalidateQueries; no button should only display a toast.
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { humanizeCode } from "@/lib/humanize-codes";
@@ -1147,15 +1147,10 @@ const STATUS_MAP: Record<string, string> = {
 
 export const setPositionStatusValidate = (i: unknown) => statusTransition.parse(i);
 
-export const setPositionStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(setPositionStatusValidate)
-  .handler(setPositionStatusHandler);
-
-export async function setPositionStatusHandler({ data, context }: {
+export const setPositionStatusHandler = createServerOnlyFn(async ({ data, context }: {
   data: ReturnType<typeof setPositionStatusValidate>;
   context: StaffActionContext;
-}) {
+}) => {
     await requireStaff(context.userId);
     // A clarification request the client can see must carry the question.
     if (data.action === "request_clarification" && !(data.reason ?? "").trim()) {
@@ -1310,7 +1305,12 @@ export async function setPositionStatusHandler({ data, context }: {
     }
     return { ok: true as const, trace_id, position: after };
 
-  }
+  });
+
+export const setPositionStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(setPositionStatusValidate)
+  .handler(setPositionStatusHandler);
 
 // Staff-created role. Intake is still the primary path; this exists so ops can
 // open a role on a client's behalf (phone/email intake) without asking the

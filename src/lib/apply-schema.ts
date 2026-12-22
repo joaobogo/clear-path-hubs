@@ -25,6 +25,7 @@ const optionalUrl = z
 
 export const applySchema = z.object({
   position_id: z.string().uuid(),
+  private_link_token: z.string().max(128).optional(),
   full_name: z.string().trim().min(2, "Enter your full name").max(160),
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(255),
   phone: z.string().trim().min(6, "Enter a phone number we can reach you on").max(40),

@@ -123,10 +123,12 @@ const securityHeadersMiddleware = createMiddleware().server(async ({ next, reque
   if (!(response instanceof Response)) return result;
   const url = new URL(request.url);
   const extra: Array<[string, string]> = [...SECURITY_HEADERS];
+  const privateRole = url.pathname.toLowerCase().startsWith("/private-role/");
+  if (privateRole) extra.push(["referrer-policy", "no-referrer"], ["x-robots-tag", "noindex, nofollow"], ["cache-control", "no-store"]);
   // Preview and other non-production hosts must never compete with the
   // canonical domain in search. Canonical tags still point at taasflow.com.
   const host = request.headers.get("host") ?? url.host;
-  if (!isIndexableHost(host)) extra.push(["x-robots-tag", NON_PRODUCTION_ROBOTS]);
+  if (!privateRole && !isIndexableHost(host)) extra.push(["x-robots-tag", NON_PRODUCTION_ROBOTS]);
   // HTML must revalidate so a CDN cannot serve a stale copy of a public page.
   const cacheControl = htmlCacheControlFor({
     pathname: url.pathname,
@@ -135,7 +137,7 @@ const securityHeadersMiddleware = createMiddleware().server(async ({ next, reque
     hasCacheControl: response.headers.has("cache-control"),
     hasSetCookie: response.headers.has("set-cookie"),
   });
-  if (cacheControl) extra.push(["cache-control", cacheControl]);
+  if (cacheControl && !privateRole) extra.push(["cache-control", cacheControl]);
   try {
     for (const [name, value] of extra) response.headers.set(name, value);
     return result;

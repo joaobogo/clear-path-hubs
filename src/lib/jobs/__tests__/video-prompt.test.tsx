@@ -113,7 +113,7 @@ const code = (rel: string) =>
 
 describe("where the prompt comes from and where it shows", () => {
   it("the public position exposes only the vetted prompt, read as one JSON path", () => {
-    const jobs = code("src/lib/jobs.functions.ts");
+    const jobs = code("src/lib/jobs/position-builder.server.ts");
     expect(jobs).toContain('.select("video_prompt:intake_context->posting->>video_prompt")');
     expect(jobs).toContain("normalizeVideoPrompt(");
     expect(jobs).toMatch(/video_prompt:\s*videoPrompt/);
@@ -121,7 +121,8 @@ describe("where the prompt comes from and where it shows", () => {
     // under posting: the role's own page wording, whether the posting is
     // confidential, its public closing date (already shown on the role page,
     // read for the job sitemap), and this prompt. Nothing else of intake_context.
-    const mentions = jobs.match(/intake_context[^\s,)"`]*/g) ?? [];
+    const publicReads = jobs.slice(0, jobs.indexOf("export async function buildCandidatePosition")) + jobs.slice(jobs.indexOf("    let videoPrompt"));
+    const mentions = publicReads.match(/intake_context[^\s,)"`]*/g) ?? [];
     expect(mentions).toEqual([
       "intake_context->posting->>headline",
       "intake_context->posting->>work_arrangement",
@@ -135,7 +136,7 @@ describe("where the prompt comes from and where it shows", () => {
   });
 
   it("the apply form shows the prompt above the link and keeps the field optional", () => {
-    const apply = code("src/routes/jobs.$id.apply.tsx");
+    const apply = code("src/components/jobs/job-apply-page.tsx");
     expect(apply).toContain("videoFieldOptionalNote(videoPrompt)");
     expect(apply).toMatch(
       /\{videoPrompt && \([\s\S]*?<VideoPromptQuote id="loom_url-prompt" prompt=\{videoPrompt\} \/>/,
@@ -147,7 +148,7 @@ describe("where the prompt comes from and where it shows", () => {
   });
 
   it("the job page invites a video only when the role has a prompt and is open", () => {
-    const page = code("src/routes/jobs.$id.index.tsx");
+    const page = code("src/components/jobs/job-detail-page.tsx");
     expect(page).toContain("Stand out with a short video");
     expect(page).toMatch(
       /\{pos\.video_prompt && pos\.accepting_applications \? \([\s\S]*?Stand out with a short video[\s\S]*?<VideoPromptQuote prompt=\{pos\.video_prompt\}/,

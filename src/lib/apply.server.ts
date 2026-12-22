@@ -70,7 +70,16 @@ export async function submitApplicationImpl(
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-      // 1. Confirm the position is still public + active + complete.
+      // Recheck the capability in the write path too (never trust a browser flag).
+      const { resolvePrivatePositionId } = await import("./jobs/private-link.server");
+      const privateAccess = data.private_link_token
+        ? (await resolvePrivatePositionId(data.private_link_token, supabaseAdmin)) === data.position_id
+        : false;
+      if (data.private_link_token && !privateAccess) {
+        return { ok: false, trace_id, code: "position_unavailable", message: "This role is no longer accepting applications." };
+      }
+      if (privateAccess) data = { ...data, source: "private_link" };
+      // 1. Confirm the position is still active + complete, with authorized visibility.
       const { data: pos, error: posErr } = await supabaseAdmin
         .from("positions")
         .select("id,organization_id,title,status,visibility,description,requirements")
@@ -80,7 +89,7 @@ export async function submitApplicationImpl(
       if (
         !pos ||
         pos.status !== "active" ||
-        pos.visibility !== "public" ||
+        (pos.visibility !== "public" && !(pos.visibility === "private" && privateAccess)) ||
         (pos.description ?? "").trim().length < 40 ||
         !Array.isArray(pos.requirements) ||
         (pos.requirements as unknown[]).length === 0
@@ -518,7 +527,7 @@ export async function submitApplicationImpl(
             leadType: "candidate_application",
             sourceId: fileId,
             source: "unreadable_cv_on_submit",
-            sourcePage: `/jobs/${data.position_id}/apply`,
+            sourcePage: privateAccess ? "/private-role" : `/jobs/${data.position_id}/apply`,
             fullName: data.full_name,
             email: emailLower,
             facts: [
@@ -560,7 +569,7 @@ export async function submitApplicationImpl(
           // Pin the exact CV version submitted with this application so a later
           // CV replacement never rewrites this application's history.
           cv_file_id: fileRow.id,
-          source: `${data.source}:${data.idempotency_key}`,
+          source: privateAccess ? "private_link" : `${data.source}:${data.idempotency_key}`,
 
           source_channel: data.source,
           status: "submitted",
@@ -756,8 +765,8 @@ export async function submitApplicationImpl(
         await processLeadEvent({
           leadType: "candidate_application",
           sourceId: appRow.id,
-          source: "job_board_application",
-          sourcePage: `/jobs/${data.position_id}/apply`,
+          source: privateAccess ? "private_link" : "job_board_application",
+          sourcePage: privateAccess ? "/private-role" : `/jobs/${data.position_id}/apply`,
           fullName: data.full_name,
           email: data.email ?? null,
           facts: [
@@ -881,7 +890,7 @@ export async function submitApplicationImpl(
             leadType: "candidate_application",
             sourceId: orphanUpload.fileId,
             source: "application_submit_incomplete",
-            sourcePage: `/jobs/${data.position_id}/apply`,
+            sourcePage: data.private_link_token ? "/private-role" : `/jobs/${data.position_id}/apply`,
             fullName: orphanUpload.fullName,
             email: orphanUpload.email,
             facts: [

@@ -139,7 +139,7 @@ export const Route = createRootRouteWithContext<{
     ],
     // NOTE: the key is `scripts` — TanStack ignores a `script` key silently,
     // which is why this sitewide graph was absent from the served HTML.
-    scripts: [
+    scripts: pathname.toLowerCase().startsWith("/private-role/") ? [] : [
       // RB2B: external and async, so the preload scanner fetches it during
       // initial parse and it executes on arrival rather than waiting for the
       // stylesheets an inline loader would have to wait for. Absent entirely
@@ -238,11 +238,13 @@ function RootComponent() {
   // mounted the public tracking observer and the cookie banner on top of a
   // workspace page.
   const isWorkspace = isWorkspacePath(pathname);
+  const privateRole = pathname.toLowerCase().startsWith("/private-role/");
+  useEffect(() => setAnalyticsDisabledForRoute(isWorkspace), [isWorkspace]);
 
   return (
     <>
       {/* Workspace only: a marketing page has no dashboard to be loading. */}
-      {isWorkspace && <GlobalLoadingBar />}
+      {isWorkspace && !privateRole && <GlobalLoadingBar />}
       <Outlet />
       {/* The ONLY caller of initializeTrackers()/onConsentChange — without it
           mounted, consent could be granted and nothing ever injected. */}

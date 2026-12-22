@@ -1,3 +1,4 @@
+import { PrivateApplicationLinkCard } from "./private-application-link";
 /**
  * Secondary tabs of the admin position workspace.
  *
@@ -738,6 +739,8 @@ export function SettingsTab({ position, onDone }: { position: Any; onDone: () =>
           </Select>
         </div>
       </div>
+
+      {position.visibility === "private" && <PrivateApplicationLinkCard positionId={position.id} status={position.status} />}
 
       <div className="rounded-lg border bg-card p-5 text-sm">
         <h2 className="font-semibold">Identifiers</h2>

@@ -84,6 +84,16 @@ describe("the application-received email", () => {
     ]);
   });
 
+  it("links a private-role applicant to their status, never a public role URL or capability", async () => {
+    const { admin } = fakeAdmin({ title: "Private Counsel", organization_id: "org-1", visibility: "private", posting_confidentiality: "confidential" });
+    await sendApplicationConfirmationEmail(admin, APP_ID);
+    const data = sentTemplateData();
+    expect(data.statusUrl).toBe("https://taasflow.com/apply/status?ref=6A1F2C");
+    expect(JSON.stringify(data)).not.toContain("/jobs/");
+    expect(JSON.stringify(data)).not.toContain("/private-role/");
+    expect(data.organizationName).toBe("Confidential employer");
+  });
+
   it("names the client of a public role, as before", async () => {
     const { admin } = fakeAdmin({
       title: "Mushroom Harvesting Manager",

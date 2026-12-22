@@ -39,7 +39,7 @@ const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID || "G-HJ2ECKCNK4";
  * copy of the path list would be free to drift out of step with the React gate
  * in __root.tsx, which is how GA came to run inside the workspace at all.
  */
-export const WORKSPACE_PATH_PREFIXES = ["admin", "client", "me"] as const;
+export const WORKSPACE_PATH_PREFIXES = ["admin", "client", "me", "private-role"] as const;
 
 export function isWorkspacePath(pathname: string): boolean {
   // Case-INSENSITIVE, because the router is: TanStack matches routes with
@@ -707,7 +707,7 @@ function send(name: string, rawPayload: Record<string, unknown>) {
 }
 
 export function trackEvent(name: string, params: Record<string, unknown> = {}) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isWorkspacePath(window.location.pathname)) return;
   // GA4 accepts events pre-consent because it runs cookieless in that state.
   // Storage-writing tags below stay behind their own category gate.
   safe(() => {

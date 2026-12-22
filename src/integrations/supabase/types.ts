@@ -9268,6 +9268,73 @@ export type Database = {
           },
         ]
       }
+      position_private_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          enabled: boolean
+          id: string
+          position_id: string
+          rotated_at: string | null
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          enabled?: boolean
+          id?: string
+          position_id: string
+          rotated_at?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          enabled?: boolean
+          id?: string
+          position_id?: string
+          rotated_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "position_private_links_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: true
+            referencedRelation: "admin_pipeline_health"
+            referencedColumns: ["position_id"]
+          },
+          {
+            foreignKeyName: "position_private_links_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: true
+            referencedRelation: "admin_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "position_private_links_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: true
+            referencedRelation: "client_positions_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "position_private_links_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: true
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "position_private_links_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: true
+            referencedRelation: "v_position_time_to_submission"
+            referencedColumns: ["position_id"]
+          },
+        ]
+      }
       position_sourcing_plans: {
         Row: {
           created_at: string

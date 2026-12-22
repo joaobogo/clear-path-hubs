@@ -81,6 +81,7 @@ export function cleanUrl(value: string | null | undefined): string | null {
   if (!raw) return null;
   try {
     const u = new URL(raw);
+    if (u.pathname.toLowerCase().startsWith("/private-role/")) return `${u.origin}/private-role`;
     return `${u.origin}${u.pathname}`.replace(/\/$/, "") || u.origin;
   } catch {
     return raw.split(/[?#]/)[0] || null;
@@ -152,7 +153,7 @@ function readFirstTouch(): FirstTouch | null {
  * or the original campaign.
  */
 export function captureFirstTouch(): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || window.location.pathname.toLowerCase().startsWith("/private-role/")) return;
   getJourneyId();
   const store = safeStorage();
   if (!store) return;

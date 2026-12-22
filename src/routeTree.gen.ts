@@ -180,6 +180,8 @@ import { Route as BlogCategorySlugRouteImport } from './routes/blog.category.$sl
 import { Route as IndustriesSlugBriefingRouteImport } from './routes/industries_.$slug.briefing'
 import { Route as JobsIdIndexRouteImport } from './routes/jobs.$id.index'
 import { Route as JobsIdApplyRouteImport } from './routes/jobs.$id.apply'
+import { Route as PrivateRoleTokenIndexRouteImport } from './routes/private-role.$token.index'
+import { Route as PrivateRoleTokenApplyRouteImport } from './routes/private-role.$token.apply'
 import { Route as AuthenticatedAdminCandidatesIndexRouteImport } from './routes/_authenticated/admin.candidates.index'
 import { Route as AuthenticatedAdminCandidatesIdRouteImport } from './routes/_authenticated/admin.candidates.$id'
 import { Route as AuthenticatedAdminClientsIndexRouteImport } from './routes/_authenticated/admin.clients.index'
@@ -1139,6 +1141,16 @@ const JobsIdApplyRoute = JobsIdApplyRouteImport.update({
   path: '/jobs/$id/apply',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivateRoleTokenIndexRoute = PrivateRoleTokenIndexRouteImport.update({
+  id: '/private-role/$token/',
+  path: '/private-role/$token/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivateRoleTokenApplyRoute = PrivateRoleTokenApplyRouteImport.update({
+  id: '/private-role/$token/apply',
+  path: '/private-role/$token/apply',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminCandidatesIndexRoute =
   AuthenticatedAdminCandidatesIndexRouteImport.update({
     id: '/',
@@ -1590,10 +1602,12 @@ export interface FileRoutesByFullPath {
   '/blog/category/$slug': typeof BlogCategorySlugRoute
   '/industries/$slug/briefing': typeof IndustriesSlugBriefingRoute
   '/jobs/$id/apply': typeof JobsIdApplyRoute
+  '/private-role/$token/apply': typeof PrivateRoleTokenApplyRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/client/': typeof AuthenticatedClientIndexRoute
   '/me/': typeof AuthenticatedMeIndexRoute
   '/jobs/$id/': typeof JobsIdIndexRoute
+  '/private-role/$token/': typeof PrivateRoleTokenIndexRoute
   '/admin/candidates/$id': typeof AuthenticatedAdminCandidatesIdRoute
   '/admin/clients/$id': typeof AuthenticatedAdminClientsIdRoute
   '/admin/clients/new': typeof AuthenticatedAdminClientsNewRoute
@@ -1800,10 +1814,12 @@ export interface FileRoutesByTo {
   '/blog/category/$slug': typeof BlogCategorySlugRoute
   '/industries/$slug/briefing': typeof IndustriesSlugBriefingRoute
   '/jobs/$id/apply': typeof JobsIdApplyRoute
+  '/private-role/$token/apply': typeof PrivateRoleTokenApplyRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/client': typeof AuthenticatedClientIndexRoute
   '/me': typeof AuthenticatedMeIndexRoute
   '/jobs/$id': typeof JobsIdIndexRoute
+  '/private-role/$token': typeof PrivateRoleTokenIndexRoute
   '/admin/candidates/$id': typeof AuthenticatedAdminCandidatesIdRoute
   '/admin/clients/$id': typeof AuthenticatedAdminClientsIdRoute
   '/admin/clients/new': typeof AuthenticatedAdminClientsNewRoute
@@ -2022,10 +2038,12 @@ export interface FileRoutesById {
   '/blog/category/$slug': typeof BlogCategorySlugRoute
   '/industries_/$slug/briefing': typeof IndustriesSlugBriefingRoute
   '/jobs/$id/apply': typeof JobsIdApplyRoute
+  '/private-role/$token/apply': typeof PrivateRoleTokenApplyRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/client/': typeof AuthenticatedClientIndexRoute
   '/_authenticated/me/': typeof AuthenticatedMeIndexRoute
   '/jobs/$id/': typeof JobsIdIndexRoute
+  '/private-role/$token/': typeof PrivateRoleTokenIndexRoute
   '/_authenticated/admin/candidates/$id': typeof AuthenticatedAdminCandidatesIdRoute
   '/_authenticated/admin/clients/$id': typeof AuthenticatedAdminClientsIdRoute
   '/_authenticated/admin/clients/new': typeof AuthenticatedAdminClientsNewRoute
@@ -2244,10 +2262,12 @@ export interface FileRouteTypes {
     | '/blog/category/$slug'
     | '/industries/$slug/briefing'
     | '/jobs/$id/apply'
+    | '/private-role/$token/apply'
     | '/admin/'
     | '/client/'
     | '/me/'
     | '/jobs/$id/'
+    | '/private-role/$token/'
     | '/admin/candidates/$id'
     | '/admin/clients/$id'
     | '/admin/clients/new'
@@ -2454,10 +2474,12 @@ export interface FileRouteTypes {
     | '/blog/category/$slug'
     | '/industries/$slug/briefing'
     | '/jobs/$id/apply'
+    | '/private-role/$token/apply'
     | '/admin'
     | '/client'
     | '/me'
     | '/jobs/$id'
+    | '/private-role/$token'
     | '/admin/candidates/$id'
     | '/admin/clients/$id'
     | '/admin/clients/new'
@@ -2675,10 +2697,12 @@ export interface FileRouteTypes {
     | '/blog/category/$slug'
     | '/industries_/$slug/briefing'
     | '/jobs/$id/apply'
+    | '/private-role/$token/apply'
     | '/_authenticated/admin/'
     | '/_authenticated/client/'
     | '/_authenticated/me/'
     | '/jobs/$id/'
+    | '/private-role/$token/'
     | '/_authenticated/admin/candidates/$id'
     | '/_authenticated/admin/clients/$id'
     | '/_authenticated/admin/clients/new'
@@ -2830,7 +2854,9 @@ export interface RootRouteChildren {
   BlogCategorySlugRoute: typeof BlogCategorySlugRoute
   IndustriesSlugBriefingRoute: typeof IndustriesSlugBriefingRoute
   JobsIdApplyRoute: typeof JobsIdApplyRoute
+  PrivateRoleTokenApplyRoute: typeof PrivateRoleTokenApplyRoute
   JobsIdIndexRoute: typeof JobsIdIndexRoute
+  PrivateRoleTokenIndexRoute: typeof PrivateRoleTokenIndexRoute
   ApiPublicAdminStaffActionRoute: typeof ApiPublicAdminStaffActionRoute
   ApiPublicBlueprintStatusIntakeIdRoute: typeof ApiPublicBlueprintStatusIntakeIdRoute
   ApiPublicBookingCalendlyWebhookRoute: typeof ApiPublicBookingCalendlyWebhookRoute
@@ -4049,6 +4075,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JobsIdApplyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/private-role/$token/': {
+      id: '/private-role/$token/'
+      path: '/private-role/$token'
+      fullPath: '/private-role/$token/'
+      preLoaderRoute: typeof PrivateRoleTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/private-role/$token/apply': {
+      id: '/private-role/$token/apply'
+      path: '/private-role/$token/apply'
+      fullPath: '/private-role/$token/apply'
+      preLoaderRoute: typeof PrivateRoleTokenApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/candidates/': {
       id: '/_authenticated/admin/candidates/'
       path: '/'
@@ -4839,7 +4879,9 @@ const rootRouteChildren: RootRouteChildren = {
   BlogCategorySlugRoute: BlogCategorySlugRoute,
   IndustriesSlugBriefingRoute: IndustriesSlugBriefingRoute,
   JobsIdApplyRoute: JobsIdApplyRoute,
+  PrivateRoleTokenApplyRoute: PrivateRoleTokenApplyRoute,
   JobsIdIndexRoute: JobsIdIndexRoute,
+  PrivateRoleTokenIndexRoute: PrivateRoleTokenIndexRoute,
   ApiPublicAdminStaffActionRoute: ApiPublicAdminStaffActionRoute,
   ApiPublicBlueprintStatusIntakeIdRoute: ApiPublicBlueprintStatusIntakeIdRoute,
   ApiPublicBookingCalendlyWebhookRoute: ApiPublicBookingCalendlyWebhookRoute,
