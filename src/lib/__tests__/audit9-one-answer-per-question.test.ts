@@ -101,7 +101,7 @@ describe("the hidden-scope banner reports the set that is hidden", () => {
 
 describe("promises match the engine", () => {
   it("the apply form does not promise more video points than the engine awards", () => {
-    const apply = src("src/routes/jobs.$id.apply.tsx");
+    const apply = src("src/components/jobs/job-apply-page.tsx");
     expect(apply, "the number must come from the constant").toMatch(/VIDEO_INTRO_BONUS_PTS/);
     expect(apply).not.toMatch(/adds 10 points/);
   });

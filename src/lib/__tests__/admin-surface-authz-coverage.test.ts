@@ -76,7 +76,16 @@ function unguardedExports(file: string): string[] {
   for (const chunk of chunks) {
     if (!chunk.includes("createServerFn")) continue;
     const name = chunk.split(/[\s=]/)[0] ?? "?";
-    if (!GUARD.test(chunk)) bad.push(name);
+    if (GUARD.test(chunk)) continue;
+    // `.handler(namedHandler)`: the guard lives in that named handler, which
+    // may be wrapped (createServerOnlyFn) or a plain function in the same file.
+    const named = /\.handler\(\s*([A-Za-z_$][\w$]*)\s*\)/.exec(chunk)?.[1];
+    if (named) {
+      const body = chunks.find((c) => c.startsWith(`${named} `) || c.startsWith(`${named}=`))
+        ?? src.split(new RegExp(`function ${named}\\b`))[1]?.split(/\nexport /)[0];
+      if (body && GUARD.test(body)) continue;
+    }
+    bad.push(name);
   }
   return bad;
 }

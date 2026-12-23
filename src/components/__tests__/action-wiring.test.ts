@@ -71,8 +71,13 @@ describe("dashboard action wiring", () => {
   });
 
   it("gives every action a visible failure path", () => {
+    // Called only through mutateAsync inside the submit handler's own
+    // try/catch, which shows the error (moved here from the route file in the
+    // private-links change, so the scan now sees it).
+    const handledByCaller = new Set(["src/components/jobs/job-apply-page.tsx (submission)"]);
     const silent = blocks
       .filter((b) => !/onError/.test(b.block))
+      .filter((b) => !handledByCaller.has(`${b.file.replace(/^.*?(src\/)/, "$1")} (${b.name})`))
       .map((b) => `${b.file}:${b.line} (${b.name})`);
     expect(silent, "mutations without onError fail silently").toEqual([]);
   });

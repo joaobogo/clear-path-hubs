@@ -101,7 +101,8 @@ describe("every candidate-facing surface masks a confidential employer", () => {
   });
 
   it("the job page uses the same constant and rule", () => {
-    const jobs = code("src/lib/jobs.functions.ts");
+    // The job page's facts moved to the shared position builder (private links).
+    const jobs = code("src/lib/jobs/position-builder.server.ts");
     expect(jobs).toContain("isConfidentialPosting(posting.confidentiality)");
     expect(jobs).toContain("CONFIDENTIAL_EMPLOYER_NAME");
   });

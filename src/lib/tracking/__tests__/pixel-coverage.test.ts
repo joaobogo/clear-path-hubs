@@ -28,7 +28,7 @@ const strip = (s: string) =>
 
 /** Source of every module that may raise a tracking event. */
 const CALL_SITES = [
-  "src/routes/jobs.$id.apply.tsx",
+  "src/components/jobs/job-apply-page.tsx",
   "src/routes/intake.tsx",
   "src/routes/contact.tsx",
   "src/lib/tracking/fgv-events.ts",
@@ -113,7 +113,7 @@ describe("every mapped conversion is actually raised by something", () => {
   }
 
   it("the apply flow reaches the pixels, not only the server funnel", () => {
-    const apply = strip(src("src/routes/jobs.$id.apply.tsx"));
+    const apply = strip(src("src/components/jobs/job-apply-page.tsx"));
     expect(apply, "must import the pixel tracker").toMatch(
       /import \{ trackEvent \} from "@\/lib\/tracking\/pixels"/,
     );
@@ -137,7 +137,7 @@ describe("every mapped conversion is actually raised by something", () => {
 
 describe("no personal data leaves the browser", () => {
   it("the apply flow sends no name, email or file name with its events", () => {
-    const apply = strip(src("src/routes/jobs.$id.apply.tsx"));
+    const apply = strip(src("src/components/jobs/job-apply-page.tsx"));
     const calls = [...apply.matchAll(/trackEvent\((.{0,220}?)\)\;/gs)].map((m) => m[1]);
     expect(calls.length, "expected the apply flow to raise events").toBeGreaterThan(0);
     for (const call of calls) {

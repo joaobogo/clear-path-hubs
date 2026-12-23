@@ -91,7 +91,7 @@ describe("position field registry", () => {
   });
 
   it("the public listing takes its headings from the registry", () => {
-    const page = read("src/routes/jobs.$id.index.tsx");
+    const page = read("src/components/jobs/job-detail-page.tsx");
     expect(page).toContain("publicHeading(");
     expect(page).toContain("PUBLIC_FIELD_NAMES");
     expect(fieldLabel("title")).toBe("Job title");
