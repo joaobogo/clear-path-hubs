@@ -28,6 +28,7 @@ import {
 } from "@/lib/client/demo-launch.functions";
 import { toastError } from "@/lib/toast-error";
 import { confirmRoleBlueprint } from "@/lib/client-positions.functions";
+import { isPositionAnalysable } from "@/lib/blueprint-trigger";
 import { ConfirmBlueprintCard, awaitingBlueprintConfirm } from "@/components/client/mission/confirm-blueprint-card";
 
 /**
@@ -135,8 +136,12 @@ function LaunchView({
     // (getClientPositionDetail sends no-store), so "ready" lands within
     // seconds and the Confirm blueprint action appears right here.
     refetchInterval: (q) => {
-      const bs = String((q.state.data as Any)?.position?.blueprint_status ?? "");
-      return BLUEPRINT_IN_PROGRESS.has(bs) || keepPolling ? 4000 : false;
+      const pos = (q.state.data as Any)?.position;
+      const bs = String(pos?.blueprint_status ?? "");
+      // A live, paused or closed role is never analysed, whatever its
+      // analysis status says, so there is nothing to wait for.
+      const analysing = BLUEPRINT_IN_PROGRESS.has(bs) && isPositionAnalysable(pos?.status ?? null);
+      return analysing || keepPolling ? 4000 : false;
     },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,

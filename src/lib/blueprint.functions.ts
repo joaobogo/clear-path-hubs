@@ -2,7 +2,7 @@ import type { StaffActionContext } from "@/lib/staff-action-context";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { analysisDecision, isPositionAnalysable } from "@/lib/blueprint-trigger";
+import { analysisDecision, isBlueprintInProgress, isPositionAnalysable } from "@/lib/blueprint-trigger";
 
 const input = z.object({ positionId: z.string().uuid() });
 
@@ -80,11 +80,15 @@ export async function ensureRoleAnalysisHandler({ data, context }: {
     if (!isPositionAnalysable(pos.status)) {
       return { ok: true, started: false, state: "skipped" as const, reason: "role_status_not_analysable" };
     }
-    const decision = analysisDecision(pos);
+    const { blueprintHeartbeatAt, runBlueprintForPosition } = await import("@/lib/blueprint-pipeline.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const heartbeat = isBlueprintInProgress(pos.blueprint_status)
+      ? await blueprintHeartbeatAt(supabaseAdmin, data.positionId, pos.updated_at ?? null)
+      : (pos.updated_at ?? null);
+    const decision = analysisDecision({ ...pos, updated_at: heartbeat });
     if (!decision.shouldStart) {
       return { ok: true, started: false, state: decision.state, reason: null as string | null };
     }
-    const { runBlueprintForPosition } = await import("@/lib/blueprint-pipeline.server");
     const res = await runBlueprintForPosition(data.positionId);
     return {
       ok: res.ok,

@@ -470,6 +470,37 @@ export function absoluteUrl(path: string): string {
  * position + organization + creator profile. This is the canonical entry point
  * used by the public intake, client onboarding, retry buttons, and backfill jobs.
  */
+/**
+ * When the analysis last moved to a new stage. positions.updated_at is NOT a
+ * reliable heartbeat: every edit to the role (wizard save, submit, owner
+ * assignment) touches it, so a dead run on a role being edited looked alive
+ * until the role went live, and after that nothing reclaims it (GTM Recruiter,
+ * 22 Dec: stuck on "researching_company" while staff edited the role for 14
+ * minutes). The row-audit trigger records every blueprint_status change, so the
+ * newest change is the real heartbeat. Falls back to updated_at when the audit
+ * read gives nothing.
+ */
+export async function blueprintHeartbeatAt(
+  admin: Admin,
+  positionId: string,
+  fallback: string | null,
+): Promise<string | null> {
+  try {
+    const { data } = await admin
+      .from("audit_events")
+      .select("created_at, after:after_state->>blueprint_status, before:before_state->>blueprint_status")
+      .eq("entity_id", positionId)
+      .eq("action", "UPDATE")
+      .order("created_at", { ascending: false })
+      .limit(60);
+    const rows = (data ?? []) as Array<{ created_at: string; after: string | null; before: string | null }>;
+    const change = rows.find((r) => r.after != null && r.after !== r.before);
+    return change?.created_at ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function runBlueprintForPosition(
   positionId: string,
   opts: { force?: boolean } = {},
@@ -492,7 +523,10 @@ export async function runBlueprintForPosition(
   // A run that claimed the job and was then dropped (the request that carried
   // it ended) leaves the role "in progress" forever. Its heartbeat — updated_at,
   // touched at every stage — tells us it is dead, and it may be reclaimed.
-  const stale = isBlueprintStale(status, position.updated_at as string | null);
+  const heartbeat = isBlueprintInProgress(status)
+    ? await blueprintHeartbeatAt(admin, positionId, position.updated_at as string | null)
+    : (position.updated_at as string | null);
+  const stale = isBlueprintStale(status, heartbeat);
   // A live run is never taken over — not even by a forced "Try analysis
   // again" from a second tab. Claiming it would start a second pipeline
   // writing stages, the description, the brief and screening questions over
@@ -525,9 +559,12 @@ export async function runBlueprintForPosition(
   } else if (stale) {
     // Forced or not, a dead run is only reclaimed while it is still dead: if
     // its heartbeat moved since we read it, someone else has it.
+    // The claim bumps blueprint_attempts, so matching the count we read means
+    // nobody else reclaimed it in between (updated_at can't be used: any edit
+    // to the role moves it).
     claimQuery = claimQuery
       .eq("blueprint_status", status)
-      .lt("updated_at", new Date(Date.now() - BLUEPRINT_STALE_MS).toISOString());
+      .eq("blueprint_attempts", attempts);
   } else {
     // Forced re-run of a finished analysis (ready/confirmed): only take it if
     // nobody moved it meanwhile.

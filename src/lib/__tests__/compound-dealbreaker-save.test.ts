@@ -70,6 +70,7 @@ vi.mock("@/lib/authz/workspace-access", () => ({
   assertWorkspaceWrite: vi.fn(async () => ({ allowed: true, canWrite: true })),
 }));
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => {
     const b: Record<string, unknown> = {};
     b.middleware = () => b;
