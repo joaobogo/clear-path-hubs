@@ -384,10 +384,22 @@ function renderSnapEnd(text: string): string {
   return out.trim();
 }
 
+/**
+ * A real short word that opens a sentence ("No", "I", "At", "My") is never
+ * junk: dropping "No" from "No formal safety certification work" turned a gap
+ * into a claim (wave 5 QA). Only bullet letters and digit stubs go.
+ */
+const SHORT_OPENING_WORD = /^(?:[A-Z][a-z]?|I)$/;
+
 function renderStripLeadingJunk(text: string): string {
   let out = text.replace(/^[^A-Za-z0-9]+/, "").trim();
   const firstSpace = out.indexOf(" ");
-  if (firstSpace > 0 && firstSpace <= 2 && out.length - firstSpace >= 40) {
+  if (
+    firstSpace > 0 &&
+    firstSpace <= 2 &&
+    out.length - firstSpace >= 40 &&
+    !SHORT_OPENING_WORD.test(out.slice(0, firstSpace))
+  ) {
     out = out.slice(firstSpace + 1).trim();
   }
   return out;

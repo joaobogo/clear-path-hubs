@@ -2553,3 +2553,73 @@
 @media (max-width: 767.98px) {
   .tf-mc [data-phone-action-bar] { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
+
+/* wave 5 QA fixes ─────────────────────────────────────────────────────────
+   Found by rendering the wave 5 pieces with fixture data at 390 / 768 / 1440
+   (While you were away, Why this score, Radar replay, list build-in, phone
+   pass). Small corrections only; nothing here changes what is shown. */
+
+/* Roles rows: on touch screens the base layer gives every link a 44px
+   min-height. The title's link already covers the whole row (::after), so
+   its own box stays one line: the title sat 22px above its meta and a real
+   row was 20px taller than its skeleton row. */
+.tf-mc .mc-role-row__title { min-height: 0; }
+
+/* Candidate skeleton rows: the placeholder button sits on the top of its
+   line box like the real one (the inline baseline gap made the phone row
+   7px taller than a real row). */
+.tf-mc [data-candidate-row-skeleton] .mc-skel-btn { vertical-align: top; }
+
+/* While you were away: context and time on the 13px small step (12px is off
+   the type scale), and one time column so the score pills line up. */
+.tf-mc [data-while-away] .mc-away-line .text-xs { font-size: var(--mc-fs-small); line-height: 1.4; }
+.tf-mc [data-while-away] .mc-away-line time { min-width: 5.75rem; text-align: right; }
+
+/* Radar replay. "Not enough history yet" on the small step. The date in the
+   centre sits on a soft pill above the blips: an offer or hire blip (the
+   inner rings) covered it. The stamp column fits its "23 Dec, 01:39" so a
+   long line no longer wraps its 🦄 onto a line of its own. */
+.tf-mc .mc-replay-note { font-size: var(--mc-fs-small); }
+.tf-mc .mc-replay .mc-radar__centre {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 0 8px;
+  line-height: 1.5;
+  white-space: nowrap;
+  border-radius: var(--mc-r-full);
+  background: rgba(255, 255, 255, 0.85);
+}
+@media (min-width: 400.02px) {
+  .tf-mc .mc-replay__item { grid-template-columns: 6.25rem minmax(0, 1fr); }
+}
+
+/* A stage bar narrow enough to name only the current stage has room for
+   the 13px step (11px is for uppercase micro labels only). */
+@container (max-width: 330px) {
+  .tf-mc .mc-stagebar__label { font-size: 13px; }
+}
+
+@media (max-width: 639.98px) {
+  /* Replay / Close replay: a 44px hit area without making the card header
+     taller. */
+  .tf-mc .mc-replay-btn { position: relative; }
+  .tf-mc .mc-replay-btn::after { content: ""; position: absolute; inset: -6px -2px; }
+  /* Phone: stamps and the legend on the 13px floor. */
+  .tf-mc .mc-replay__stamp { font-size: 13px; }
+  .tf-mc .mc-replay__legend .mc-radar__label { font-size: 13px; }
+
+  /* The editor deploy bar's "2 things before you deploy · Fix" line: a 44px
+     hit area, the bar keeps its height. */
+  .tf-mc .mc-deploy-bar__line--fix { position: relative; }
+  .tf-mc .mc-deploy-bar__line--fix::after { content: ""; position: absolute; inset: -6px -4px; }
+
+  /* Candidate compare tick: 44px wide hit area (was 40). */
+  .tf-mc [data-client-workspace] .mc-cand-row__tick::after { inset: -12px; }
+
+  /* Bottom-sheet dialogs: the title reads left with the orb, and clears the
+     44px close button instead of running under it. */
+  .tf-mc.mc-portal--dialog:not(.overflow-hidden.p-0) > div:first-child:has(> .mc-portal__title) { text-align: left; padding-right: 36px; }
+}

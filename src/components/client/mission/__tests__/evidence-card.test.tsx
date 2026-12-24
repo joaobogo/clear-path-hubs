@@ -138,12 +138,23 @@ describe("wave 5 · Share why summary", () => {
         `- TypeScript: “${TS}” (CV)`,
         `- Incident response: “${SCREEN}” (Screening answer)`,
         `- Team leadership (partly): “${LEAD}” (CV)`,
+        "- Fintech: confirmed by our recruiter",
         "",
         "Not shown in the CV: Kubernetes",
         "",
         "Full profile (for workspace members): https://app.example.com/client/candidates/m1",
       ].join("\n"),
     );
+  });
+  it("lists a must-have the CV contradicts (wave 5 QA: it was left out of the shared summary)", () => {
+    const withDiffers = mustHaveEvidence({
+      requirement_rows: [
+        ...(rows as unknown as Array<Record<string, unknown>>),
+        row({ id: "r7", label: "Safety-critical systems", status: "contradicted", contradictions: [{ label: "", snippet: SCREEN, source: "cv:1-90" }] }),
+      ] as never,
+    });
+    const text = shareWhySummary({ name: "D", role: null, score: 72, band: "Consider", assessed: true, unicorn: false, items: withDiffers, profileUrl: null });
+    expect(text).toContain("\n\nThe CV says otherwise: Safety-critical systems\n\nNot shown in the CV: Kubernetes");
   });
   it("no unicorn under 95, no evidence claims before the assessment is approved", () => {
     const low = shareWhySummary({ name: "B", role: null, score: 80, band: "Strong", assessed: true, unicorn: false, items: [], profileUrl: null });

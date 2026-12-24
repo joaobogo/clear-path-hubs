@@ -84,7 +84,13 @@ export function LiveRoleRadarHeader(props: {
           key={replay.n}
           events={props.replayEvents}
           reducedMotion={replay.still}
-          onClose={() => setReplay(null)}
+          onClose={() => {
+            setReplay(null);
+            // Keyboard users land back on Replay, not at the top of the page.
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLButtonElement>('[data-testid="radar-replay-open"]')?.focus(),
+            );
+          }}
         />
       ) : null}
     </Card>

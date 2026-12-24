@@ -178,13 +178,27 @@ export function shareWhySummary(input: {
   if (input.assessed && input.items.length > 0) {
     const max = input.maxQuotes ?? 3;
     const quoted = input.items.filter((m) => m.quote && (m.state === "met" || m.state === "partial")).slice(0, max);
+    // A recruiter's call has no quote but counts in the tally above, so it
+    // is listed too; and a must-have the CV contradicts is never left out of
+    // a summary that is shared (wave 5 QA).
+    const confirmed = input.items.filter(
+      (m) => !m.quote && m.recruiterVerified && (m.state === "met" || m.state === "partial"),
+    );
+    const differs = input.items.filter((m) => m.state === "differs");
     const missing = input.items.filter((m) => m.state === "not_shown");
-    if (quoted.length > 0) {
+    if (quoted.length > 0 || confirmed.length > 0) {
       lines.push("", "Why:");
       for (const m of quoted) {
         const state = m.state === "partial" ? " (partly)" : "";
         lines.push(`- ${m.requirement}${state}: “${m.quote}”${m.source ? ` (${m.source})` : ""}`);
       }
+      for (const m of confirmed) {
+        const state = m.state === "partial" ? " (partly)" : "";
+        lines.push(`- ${m.requirement}${state}: confirmed by our recruiter`);
+      }
+    }
+    if (differs.length > 0) {
+      lines.push("", `The CV says otherwise: ${differs.map((m) => m.requirement).join(", ")}`);
     }
     if (missing.length > 0) {
       lines.push("", `Not shown in the CV: ${missing.map((m) => m.requirement).join(", ")}`);

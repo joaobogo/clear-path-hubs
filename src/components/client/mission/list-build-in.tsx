@@ -165,8 +165,13 @@ export function MissionCandidateRowsSkeleton({ rows = LIST_SKELETON_ROWS }: { ro
             <span className="mc-cand-row__sub">
               <Bar w={TITLE_W[i % TITLE_W.length]} />
             </span>
+            {/* Two lines: a real why-fit line is a quote of up to 140
+                characters, clamped at two lines (wave 5 QA: one skeleton
+                line left the real rows 20px taller than their skeletons). */}
             <span className="mc-cand-row__why">
-              <Bar w={["72%", "64%", "80%", "58%", "68%"][i % 5]} />
+              <Bar w={["92%", "88%", "95%", "90%", "86%"][i % 5]} />
+              <br />
+              <Bar w={["42%", "30%", "48%", "36%", "40%"][i % 5]} />
             </span>
           </div>
           <span className="mc-cand-row__stage">

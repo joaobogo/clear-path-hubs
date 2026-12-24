@@ -19,7 +19,7 @@ export function MissionScoreHero({
   candidate: ClientCandidateDTO;
   /**
    * The "Why this score" card sits right under the hero (wave 5): the quotes
-   * live there once, so the hero keeps the ring, band and count only.
+   * and the count live there once, so the hero keeps the ring and band only.
    */
   evidenceBelow?: boolean;
   /** "Keys: S shortlist · N not a fit · → next", when keys apply. */
@@ -62,7 +62,10 @@ export function MissionScoreHero({
               {fit.recommendation}
             </p>
           ) : null}
-          {count.line ? (
+          {/* With the evidence card below, its tally is the one count
+              (wave 5 QA: "4 of 6 requirements evidenced" here and "3 of 6
+              must-haves met" right under it read as two answers). */}
+          {count.line && !evidenceBelow ? (
             <p className="mt-2 text-sm" style={{ color: "var(--mc-muted)" }} data-testid="profile-evidence-count">
               {count.line}
             </p>
