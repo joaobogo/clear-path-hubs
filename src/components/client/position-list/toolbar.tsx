@@ -106,7 +106,13 @@ export function StatusTabs({
           {t.label}
           {counts ? (
             <span className="ml-1.5 text-xs text-muted-foreground">({counts[t.key] ?? 0})</span>
-          ) : null}
+          ) : (
+            // Keeps each tab its loaded width while the roles are read, so the
+            // counts arriving never reflow the tab row.
+            <span className="invisible ml-1.5 text-xs" aria-hidden="true">
+              (0)
+            </span>
+          )}
         </button>
       ))}
     </div>

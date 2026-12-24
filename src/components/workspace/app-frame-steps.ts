@@ -78,3 +78,21 @@ export function msToNextStep(clock: FrameClock, now: number, phase?: AppFramePha
   const nextAt = clock.startedAt + (step - clock.baseStep + 1) * APP_FRAME_STEP_MS;
   return Math.max(0, nextAt - now);
 }
+
+/**
+ * Cold load (wave 5 speed pass): on a client page the frame draws the page
+ * itself (header and the page's own blocks, shimmering) instead of the
+ * full-screen radar, so the workspace reads as "arriving" while its context
+ * loads. The shape follows the page the visitor opened; null elsewhere (staff
+ * pages keep the radar, their menu and pages depend on who signs in).
+ */
+export type AppFramePageShape = "overview" | "list" | "detail";
+
+export function appFramePageShape(pathname: string): AppFramePageShape | null {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p !== "/client" && !p.startsWith("/client/")) return null;
+  if (p === "/client") return "overview";
+  const parts = p.split("/").filter(Boolean); // ["client", section, id?, ...]
+  if (parts.length >= 3 && !["new", "reveal"].includes(parts[2])) return "detail";
+  return "list";
+}

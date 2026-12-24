@@ -185,3 +185,20 @@ export function skeletonShape(stored: OverviewShape | null, rolesFromList: numbe
   if (rolesFromList === null) return DEFAULT_OVERVIEW_SHAPE;
   return { ...DEFAULT_OVERVIEW_SHAPE, roles: rolesFromList };
 }
+
+/**
+ * Wave 5 verify (CLS): the role skeleton keeps the column count it was first
+ * drawn with. When the Roles list lands while the skeleton is on screen (a
+ * first visit draws the default three, the list then says two), switching
+ * the placeholders to two columns widened the cards in place: a layout
+ * shift. Kept columns, the extra placeholder simply goes; the real cards
+ * replace the skeleton as new elements, which never counts as a shift.
+ *
+ * `latched` is the count kept so far (null: none yet); `showing` is whether
+ * the skeleton is on screen. Returns the count to keep next.
+ */
+export function latchSkeletonCount(latched: number | null, expected: number, showing: boolean): number | null {
+  if (!showing) return null;
+  if (latched !== null) return latched;
+  return expected > 0 ? expected : null;
+}

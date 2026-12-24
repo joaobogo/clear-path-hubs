@@ -182,13 +182,15 @@ export function WhileAwayCard(props: {
                     {l.score}
                   </span>
                 ) : null}
-                <time
-                  dateTime={l.at}
-                  className="hidden shrink-0 text-[13px] sm:inline"
-                  style={{ color: "var(--mc-muted)" }}
-                >
-                  {formatRelative(l.at)}
-                </time>
+                {l.at ? (
+                  <time
+                    dateTime={l.at}
+                    className="hidden shrink-0 text-[13px] sm:inline"
+                    style={{ color: "var(--mc-muted)" }}
+                  >
+                    {formatRelative(l.at)}
+                  </time>
+                ) : null}
               </Link>
             </li>
           );

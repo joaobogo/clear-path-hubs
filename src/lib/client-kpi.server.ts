@@ -78,6 +78,8 @@ import { getEvidenceCounts } from "@/lib/client/evidence-counts";
 import { buildScoreComposition, type ScoreComposition } from "@/lib/scoring/score-composition";
 import { indexConfirmedHires, loadConfirmedHires } from "@/lib/hires/confirmed.server";
 import { orderCertificationsForRole } from "@/lib/client/certification-order";
+import { stageReachedAt } from "@/lib/client/stage-entry";
+import { completeFromCv } from "@/lib/evidence/cv-sentence-complete";
 
 /** A run whose requirement verdicts a person reviewed (apply_reviewed_verdicts / human verification). */
 export function isHumanReviewedRun(run: unknown): boolean {
@@ -90,7 +92,7 @@ export function isHumanReviewedRun(run: unknown): boolean {
  * the same item shape as the verified evidence view so requirement rows can
  * quote either source without knowing which one it came from.
  */
-function assessmentEvidenceItems(coverage: AnyRow | null | undefined): AnyRow[] {
+function assessmentEvidenceItems(coverage: AnyRow | null | undefined, cvText?: string | null): AnyRow[] {
   const assessed = Array.isArray((coverage as AnyRow)?.requirement_assessment)
     ? ((coverage as AnyRow).requirement_assessment as AnyRow[])
     : [];
@@ -99,15 +101,20 @@ function assessmentEvidenceItems(coverage: AnyRow | null | undefined): AnyRow[] 
     const label = String(req?.text ?? req?.label ?? "").trim();
     const list = Array.isArray(req?.evidence) ? (req.evidence as AnyRow[]) : [];
     for (const e of list) {
-      const snippet = String(e?.snippet ?? e?.quote ?? e?.factual_quote ?? "").trim();
-      if (!snippet) continue;
+      const stored = String(e?.snippet ?? e?.quote ?? e?.factual_quote ?? "").trim();
+      if (!stored) continue;
+      const location = e?.location ?? e?.source_location ?? null;
+      // A CV window cut mid-sentence is completed from the CV's own text, when
+      // the server read it for this candidate (wave 5 live QA). Never reworded.
+      const fromCv = !e?.source || /cv|resume|curriculum/i.test(String(e?.source ?? e?.source_kind ?? ""));
+      const snippet = cvText && fromCv ? completeFromCv(stored, location, cvText) : stored;
       out.push({
         requirement_id: req?.id != null ? String(req.id) : null,
         requirement: label,
         label,
         snippet,
         source: e?.source ?? e?.source_kind ?? null,
-        source_location: e?.location ?? e?.source_location ?? null,
+        source_location: location,
         result: req?.status ?? null,
         // Keyword-window passages list the terms that put them here; the
         // "Why this score" card drops a window whose visible text no longer
@@ -150,6 +157,12 @@ export type KpiRow = {
   approved_fit_band: string | null;
   /** When this candidate entered its current stage (falls back to delivery). */
   stage_entered_at: string | null;
+  /**
+   * The first recorded move into the stage the client sees today (the lane),
+   * the same moment the Radar replay plays; null when none was recorded.
+   * Never falls back to another date (wave 5 live QA, "While you were away").
+   */
+  stage_reached_at?: string | null;
   /** Recorded date the client's decision is due by, when one is stored. */
   client_decision_due_at: string | null;
   /** The client's recorded decision, or null/"pending" when none was made. */
@@ -206,6 +219,7 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
 
   const matchIds = (matches as AnyRow[]).map((m) => m.id);
   const stageEnteredAt = new Map<string, string>();
+  const movesByMatch = new Map<string, AnyRow[]>();
   // A recorded client decision is what closes "waiting on you" — never the
   // internal admin recommendation.
   const decidedMatches = new Set<string>();
@@ -237,6 +251,9 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
       (matches as AnyRow[]).map((m) => [m.id as string, String(m.stage)]),
     );
     for (const h of (history as AnyRow[]) ?? []) {
+      const list = movesByMatch.get(h.candidate_match_id);
+      if (list) list.push(h);
+      else movesByMatch.set(h.candidate_match_id, [h]);
       if (stageByMatch.get(h.candidate_match_id) !== h.to_stage) continue;
       const at = h.created_at as string | null;
       if (!at) continue;
@@ -248,6 +265,15 @@ export async function loadKpiRows(supabase: AnyRow, orgId: string): Promise<KpiR
   }
 
   return (matches as AnyRow[]).map((m) => ({
+    stage_reached_at: stageReachedAt(
+      movesByMatch.get(String(m.id)) ?? [],
+      laneFor({
+        stage: m.stage,
+        hire_confirmed:
+          confirmedHires.matchIds.has(String(m.id)) ||
+          confirmedHires.pairs.has(`${m.position_id}:${m.candidate_profile_id}`),
+      }) ?? m.stage,
+    ),
     id: m.id,
     candidate_profile_id: m.candidate_profile_id,
     candidate_name: (m.candidate_profiles?.full_name as string | null) ?? null,
@@ -957,7 +983,12 @@ function clientStageFromLane(stage: unknown, hireConfirmed: unknown): MatchStage
   return lane ?? raw;
 }
 
-export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
+/**
+ * `cvText`: the candidate's parsed CV, read on the server only to complete
+ * cut evidence windows to their sentences. It never leaves the server: only
+ * the completed quotes (contact details scrubbed as for every quote) do.
+ */
+export function toClientCandidateDTO(row: AnyRow, opts?: { cvText?: string | null }): ClientCandidateDTO {
   const cp = row.candidate_profiles ?? {};
   const pos = row.positions ?? null;
   // The published figure includes the Loom introduction bonus; every panel
@@ -1092,7 +1123,7 @@ export function toClientCandidateDTO(row: AnyRow): ClientCandidateDTO {
     coverage,
     [
       ...(((row as AnyRow).evidence_items as AnyRow[] | null) ?? []),
-      ...assessmentEvidenceItems(coverage),
+      ...assessmentEvidenceItems(coverage, opts?.cvText ?? null),
     ],
   );
 

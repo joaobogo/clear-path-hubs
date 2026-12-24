@@ -135,6 +135,10 @@ describe("the switch does not touch routing, links or per-user settings", () => 
       "src/components/client/candidate-comparison.tsx",
       "src/components/client/position-detail/pipeline-board.tsx",
       "src/components/client/position-detail/role-candidates.tsx",
+      // Wave 5 cold load: the workspace context read embeds the column so
+      // the look arrives with the context (one round trip). It only selects
+      // it; the layout is still the one place that branches on it.
+      "src/lib/client/context-boot.ts",
       "src/lib/client/radar-email.ts",
       // First-time flow (17 Dec): a workspace created on /start starts with
       // the switch on (it writes the column; it never branches on it).

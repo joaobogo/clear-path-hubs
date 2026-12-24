@@ -131,6 +131,10 @@ function ScoreComposition({ candidate }: { candidate: ClientCandidateDTO }) {
                       <button
                         type="button"
                         className="cursor-help underline decoration-dotted underline-offset-2"
+                        // Named even while the table is folded away (its
+                        // text is not read then), and a 44px target on phones.
+                        aria-label={`${k.label}: ${k.key === "review_adjustment" && k.displayPts > 0 ? "+" : ""}${k.displayPts} points`}
+                        data-points-tip=""
                       >
                         {k.key === "review_adjustment" && k.displayPts > 0 ? "+" : ""}
                         {k.displayPts} pts

@@ -2776,3 +2776,63 @@
   .tf-mc [data-client-workspace] table.taas-stack-table > thead th:nth-child(5) { width: 8rem; }
   .tf-mc [data-client-workspace] table.taas-stack-table td[data-label="Stage"] { white-space: normal; }
 }
+
+/* wave 5 verify fixes ─────────────────────────────────────────────────────
+   From the live re-test at 390 / 768 / 1440 (24 Dec 2026). Layout holds its
+   loaded shape while data arrives; tap areas grow without changing looks. */
+
+/* Roles page: the status tabs are one row that scrolls sideways (as on the
+   candidate profile), so their counts arriving never wraps them onto two or
+   three rows. Padding keeps the pressed tab's shadow inside the scroller. */
+.tf-mc [data-mc-surface="roles"] [data-status-tabs] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 2px 6px;
+  margin-inline: -2px;
+}
+.tf-mc [data-mc-surface="roles"] [data-status-tabs]::-webkit-scrollbar { display: none; }
+.tf-mc [data-mc-surface="roles"] [data-status-tabs] > button { flex: none; white-space: nowrap; }
+/* Roles page, phone: the Radar line keeps four lines' height while
+   "Reading your roles…" shows (the loaded summary plus the tab's sentence
+   is four lines at 390px). Shorter text centres in the same height. */
+@media (max-width: 639.98px) {
+  .tf-mc [data-roles-radar-line] .mc-radar-line > p {
+    min-height: 5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+/* Overview waiting strip: "Give feedback" stays on one line; from 640px the
+   buttons size to their words (width: 100% in a row let them squeeze). */
+.tf-mc [data-waiting-strip] .mc-btn { white-space: nowrap; }
+@media (min-width: 640px) {
+  .tf-mc [data-waiting-strip] .mc-btn--block { width: auto; flex: 1 0 auto; }
+}
+
+@media (max-width: 639.98px) {
+  /* Replay / Close replay: the earlier -6px hit area is measured from inside
+     the 1px border, so it was 42px tall, not 44. -7px makes it 44, and the
+     button sits above the line under it. */
+  .tf-mc .mc-replay-btn { z-index: 1; }
+  .tf-mc .mc-replay-btn::after { inset: -7px -2px; }
+}
+@media (max-width: 1023.98px) {
+  /* Candidate header "Why?" (38px wide) and the score table's "60 pts"
+     tooltips (42px): 44px+ wide targets, the text keeps its place. */
+  .tf-mc [data-testid="recheck-explanation"] > button,
+  .tf-mc [data-points-tip] { position: relative; }
+  .tf-mc [data-testid="recheck-explanation"] > button::after,
+  .tf-mc [data-points-tip]::after {
+    content: "";
+    position: absolute;
+    left: -6px;
+    right: -6px;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}

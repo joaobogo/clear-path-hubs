@@ -335,7 +335,17 @@ function PositionsPage() {
             <p className="text-sm text-muted-foreground mt-1">{tabSubtitle[status] ?? ""}</p>
           )}
         </div>
-        <div className="text-xs text-muted-foreground text-right">
+        {/* Switch on (wave 5 verify): the figures take their own row on a phone
+            and always keep two lines' height, so "2 roles / Last updated …"
+            arriving never pushes the page down. */}
+        <div
+          className={
+            experienceV2
+              ? "min-h-8 basis-full text-left text-xs text-muted-foreground sm:basis-auto sm:text-right"
+              : "text-xs text-muted-foreground text-right"
+          }
+          data-roles-header-meta="true"
+        >
           <div>
             {hasRoleData ? (
               <>
@@ -349,7 +359,7 @@ function PositionsPage() {
             ) : (
               /* Never a count before the roles list resolves — a zero here reads as
        "you have no roles". */
-              <Skeleton className="ml-auto h-3 w-20" />
+              <Skeleton className={experienceV2 ? "mt-0.5 h-3 w-20 sm:ml-auto" : "ml-auto h-3 w-20"} />
             )}
           </div>
           {lastUpdated && <div>Last updated {formatRelative(lastUpdated)}</div>}
@@ -362,10 +372,14 @@ function PositionsPage() {
         // rows' own next actions.
         <div className="mb-5" data-roles-radar-line="true">
           <RadarLineView state={portfolio.active > 0 ? "working" : "idle"} testId="roles-radar-line">
-            {hasRoleData ? rolesRadarSentence(allRows) : "Reading your roles…"}
-            {hasRoleData && tabSubtitle[status] ? (
-              <span style={{ color: "var(--mc-muted)" }}> · {tabSubtitle[status]}</span>
-            ) : null}
+            {/* One inline run, so the line can hold its loaded height while
+                "Reading your roles…" shows (wave 5 verify: no jump on phones). */}
+            <span>
+              {hasRoleData ? rolesRadarSentence(allRows) : "Reading your roles…"}
+              {hasRoleData && tabSubtitle[status] ? (
+                <span style={{ color: "var(--mc-muted)" }}> · {tabSubtitle[status]}</span>
+              ) : null}
+            </span>
           </RadarLineView>
         </div>
       ) : (

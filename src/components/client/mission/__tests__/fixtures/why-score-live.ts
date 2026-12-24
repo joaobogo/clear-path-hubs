@@ -4,6 +4,8 @@
  * "Why this score" card reads. Candidate names are replaced; the CV passages
  * are the engine's own snippets, byte for byte.
  */
+import { completeFromCv } from "@/lib/evidence/cv-sentence-complete";
+
 type Ev = [snippet: string, location: string, matchedTerm: string];
 type Req = { id: string; text: string; status: string; evidence: Ev[] };
 
@@ -227,13 +229,13 @@ export const CANDIDATE_D = coverage([
  * The evidence list getClientCandidate hands to buildRequirementRows for an
  * engine run (mirrors assessmentEvidenceItems in src/lib/client-kpi.server.ts).
  */
-export function engineEvidenceItems(cov: ReturnType<typeof coverage>) {
+export function engineEvidenceItems(cov: ReturnType<typeof coverage>, cvText?: string | null) {
   return cov.requirement_assessment.flatMap((req) =>
     req.evidence.map((e) => ({
       requirement_id: req.id,
       requirement: req.text,
       label: req.text,
-      snippet: e.snippet,
+      snippet: cvText ? completeFromCv(e.snippet, e.location, cvText) : e.snippet,
       source: e.source,
       source_location: e.location,
       result: req.status,
@@ -241,3 +243,16 @@ export function engineEvidenceItems(cov: ReturnType<typeof coverage>) {
     })),
   );
 }
+
+/**
+ * The parsed CV text (files.extracted_text) behind candidates A, B and D, from
+ * the SUMMARY heading on (the contact header is left out), byte for byte.
+ */
+export const CV_A =
+  "SUMMARY Nine years building production React and TypeScript applications for paying customers. Owned pricing and payroll features end to end, from schema design to shipped UI reviewed by finance. I work closest to the money in a product: billing, payroll and the guarantees a finance team needs before it trusts a number on screen. Comfortable being the most senior engineer in the room and still writing the difficult parts myself. CORE SKILLS Core skills: Node.js, GraphQL, Redis, Docker, GitHub Actions, AWS, OpenTelemetry, incident response, technical mentoring. PROFESSIONAL HISTORY Lead Full-Stack Engineer - Pluma HR, Lisbon Mar 2022 - Present - Wrote the SQL and relational data modelling for tenant billing in Postgres, shipping 40 migrations without a rollback. - Practical experience of the row-level security model that keeps 620 multi-tenant workspaces in strict isolation. - Maintain 1,900 automated tests, unit in Vitest and end-to-end in Playwright, green on every merge. - Built multi-tenant SaaS for 620 payroll clients with per-tenant data isolation audited twice a year. - Joined an early-stage, founder-led team as engineer number four and grew it to 22 people. - Reviewed an internal conversational assistant pilot for the support team over two weeks of prototyping.";
+
+export const CV_B =
+  "SUMMARY Three years of interface work at Lisbon agencies, mostly marketing sites and small internal editors built with React. I care about how a page behaves on a slow phone and about wording that does not confuse people. I am looking for my first in-house engineering role, where I can stay with something longer than a campaign. CORE SKILLS Core skills: CSS architecture, design systems, Figma handover, accessibility, image optimisation, content editing tools. PROFESSIONAL HISTORY Front-end Developer - Chiado Interactive, Lisbon Apr 2023 - Present - No hands-on relational data modelling or SQL migrations of my own yet, that work sits with a senior colleague. - No hands-on row-level security or multi-tenant isolation model work so far; every client site is separate. - Added a couple of automated tests around the editor, nothing broader than that. - Built the landing page editor that now produces about 20 pages a month without a developer. - Rewrote the form error messages that support quoted most, which cut those emails to almost none. - Paired weekly with an intern for three months; she shipped two pages on her own by the end. - Rebuilt a client's newsletter sign-up, which doubled monthly subscriptions.";
+
+export const CV_D =
+  "SUMMARY Principal full-stack engineer with 11 years of professional experience building production React and TypeScript applications for paying customers. I own features end to end, from Postgres schema design and migrations through to the shipped UI a finance team signs off on. I write the SQL and the relational data modelling myself, and I keep multi-tenant products honest with row-level security that is tested policy by policy. I maintain the automated tests that protect that work - unit and end-to-end - and I have shipped language-model features to production as a working part of the product. CORE SKILLS TypeScript · React · Remix · Node.js · Postgres · row-level security · database migrations · Vitest · Playwright · multi-tenant SaaS · LLM product features EXPERIENCE Principal Engineer - Vantage Ledger, Lisbon Feb 2021 - Present - Lead the product engineering group on a React and TypeScript application used daily by 4,100 finance staff, owning each feature from the data model through to the screen a controller approves. - Wrote the SQL and the relational data modelling for the billing and ledger schema in Postgres, shipping 63 migrations that every one of them held in production.";

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { brand } from "@/config/brand";
 import { CLIENT_NAV } from "@/config/client-nav";
@@ -9,6 +9,8 @@ import {
   mountClock,
   msToNextStep,
   phaseStep,
+  appFramePageShape,
+  type AppFramePageShape,
   type AppFramePhase,
   type FrameClock,
 } from "./app-frame-steps";
@@ -100,7 +102,20 @@ export function AppFrameLoader(props: {
   const step = useFrameStep(props.phase ?? "session");
   // Outside a router (tests) there is no path: the quiet bars.
   const router = useRouter({ warn: false }) as { state?: { location?: { pathname?: string } } } | undefined;
-  const navRows = appFrameNavRows(router?.state?.location?.pathname ?? "");
+  const pathname = router?.state?.location?.pathname ?? "";
+  const navRows = appFrameNavRows(pathname);
+  // Client pages: the page's own outline instead of the full-screen radar.
+  const pageShape = appFramePageShape(pathname);
+  const line = (
+    <p className="taas-frame__line" role="status" aria-live="polite">
+      <span className="sr-only">{APP_FRAME_STEPS[step]}</span>
+      {APP_FRAME_STEPS.map((s, i) => (
+        <span key={s} aria-hidden="true" className="taas-frame__step" data-active={i === step ? "true" : "false"}>
+          {s}
+        </span>
+      ))}
+    </p>
+  );
   return (
     <div className="taas-frame" data-testid="app-frame-loader" aria-busy="true">
       <div className="taas-frame__side" aria-hidden="true">
@@ -136,26 +151,68 @@ export function AppFrameLoader(props: {
           <span className="taas-shimmer taas-frame__bar" style={{ width: 140 }} />
           <span className="taas-shimmer taas-frame__dot" />
         </div>
-        <div className="taas-frame__body">
-          <img
-            src={brand.logos.primary}
-            alt=""
-            aria-hidden="true"
-            width={116}
-            height={28}
-            className="taas-frame__mark"
-          />
-          <AppFrameRadar />
-          <p className="taas-frame__line" role="status" aria-live="polite">
-            <span className="sr-only">{APP_FRAME_STEPS[step]}</span>
-            {APP_FRAME_STEPS.map((s, i) => (
-              <span key={s} aria-hidden="true" className="taas-frame__step" data-active={i === step ? "true" : "false"}>
-                {s}
-              </span>
-            ))}
-          </p>
-        </div>
+        {pageShape ? (
+          <AppFramePage shape={pageShape} line={line} />
+        ) : (
+          <div className="taas-frame__body">
+            <img
+              src={brand.logos.primary}
+              alt=""
+              aria-hidden="true"
+              width={116}
+              height={28}
+              className="taas-frame__mark"
+            />
+            <AppFrameRadar />
+            {line}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A client page's outline while the workspace loads: the page header (eyebrow,
+ * title bar and the honest status line in place of the subtitle) and the
+ * blocks of the page that was opened, all shimmering. Neutral classes only,
+ * so it suits both looks and is what the server paints.
+ */
+export function AppFramePage(props: { shape: AppFramePageShape; line: ReactNode }) {
+  const bars = (n: number, widths: number[]) =>
+    Array.from({ length: n }).map((_, i) => (
+      <span key={i} className="taas-shimmer taas-frame__bar" style={{ width: `${widths[i % widths.length]}%` }} />
+    ));
+  return (
+    <div className="taas-frame__page" data-shape={props.shape} data-testid="app-frame-page">
+      <div className="taas-frame__head">
+        <span aria-hidden="true" className="taas-shimmer taas-frame__bar taas-frame__eyebrow" />
+        <span aria-hidden="true" className="taas-shimmer taas-frame__title" />
+        {props.line}
+      </div>
+      {props.shape === "overview" ? (
+        <div className="taas-frame__grid" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="taas-frame__card">
+              {bars(3, [46, 30, 62])}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {props.shape === "detail" ? (
+        <div className="taas-frame__split" aria-hidden="true">
+          <div className="taas-frame__card">{bars(4, [52, 92, 80, 64])}</div>
+          <div className="taas-frame__card">{bars(3, [40, 70, 56])}</div>
+        </div>
+      ) : (
+        <div className="taas-frame__card taas-frame__rows" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="taas-frame__row">
+              {bars(2, i % 2 ? [38, 24] : [48, 30])}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

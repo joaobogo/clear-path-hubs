@@ -46,7 +46,7 @@ import { EmptyState, PermissionDenied } from "@/components/client/states";
 import { QueryErrorCard } from "@/components/client/query-error";
 import {
   ClientExperienceContext,
-  useClientExperienceBoot,
+  seedClientExperienceFromContext,
   useClientExperienceV2QueryState,
 } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
@@ -140,11 +140,6 @@ function ClientLayout() {
       sub.subscription.unsubscribe();
     };
   }, [queryClient]);
-  // Cold load (nothing remembered on this device): the workspace's look is
-  // read beside the context instead of after it, so the shell paints one
-  // round trip sooner (wave 5 speed pass). Decided once, at mount.
-  const [bootLook] = useState(() => !warmContext);
-  useClientExperienceBoot(search.org ?? null, bootLook);
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const getCtx = useServerFn(getClientContext);
   const {
@@ -158,6 +153,10 @@ function ClientLayout() {
     queryKey: ["client-context", search.org ?? null],
     queryFn: async () => {
       const res = await getCtx({ data: search.org ? { orgId: search.org } : {} });
+      // The workspace's look comes with its context (one request, one
+      // round trip: context-boot.ts), so a cold load never waits for a
+      // second read before painting. An answer already in is kept.
+      seedClientExperienceFromContext(queryClient, res);
       // Remembered for the next full load (warm-start.ts); fresh reads win.
       if (res?.active) writeWarm(warmKeys.context(search.org ?? null), warmUser.current, res);
       return res;
@@ -459,6 +458,7 @@ function ClientLayout() {
         {/* The sidebar is the single primary identity: no workspace card here. */}
         {permissionDenied ? (
           <PermissionDenied
+            headingLevel={1}
             description={`${MANAGE_ONLY_LABELS[deniedTab!] ?? "This area"} is limited to workspace admins, so we're not showing it to you.`}
             whoToAsk={`Ask an admin in ${active.name} to upgrade your access, or ask them to make the change for you.`}
             action={{ label: "Back to overview", to: "/client" }}

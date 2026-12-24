@@ -14,6 +14,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { getClientContext } from "@/lib/client-context.functions";
 import { readWarm, warmKeys } from "@/lib/client/warm-start";
+import { seedClientExperienceFromContext } from "@/hooks/use-client-experience-v2";
 
 type Ctx = { active?: { organization_id?: string } | null } | null | undefined;
 
@@ -38,7 +39,13 @@ export async function loaderClientOrgId(
   }
   const ctx = await qc.ensureQueryData({
     queryKey: key,
-    queryFn: () => getClientContext({ data: org ? { orgId: org } : {} }),
+    queryFn: async () => {
+      const res = await getClientContext({ data: org ? { orgId: org } : {} });
+      // The look rides with the context (wave 5 cold load); seed it here too,
+      // since this read can be the one the layout's query joins.
+      seedClientExperienceFromContext(qc, res);
+      return res;
+    },
   });
   return orgOf(ctx as Ctx);
 }

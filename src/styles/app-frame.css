@@ -211,3 +211,43 @@
   [data-shell-drawer] nav a { min-height: 44px; }
   [data-shell-drawer] > div:last-child :is(button, a) { min-height: 44px; }
 }
+
+/* wave 5 · cold load: on a client page the frame draws the page's outline
+   (header + the opened page's blocks) instead of the full-screen radar, at
+   the page's own width and padding (max-w-7xl, px-4/6, py-6/8), so the real
+   header lands where its outline was. The status line stands in for the
+   subtitle. */
+.taas-frame__page {
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  text-align: left;
+}
+@media (min-width: 640px) {
+  .taas-frame__page { padding: 32px 24px; }
+}
+.taas-frame__head { display: flex; flex-direction: column; gap: 10px; }
+.taas-frame__head .taas-frame__line { justify-items: start; }
+.taas-frame__eyebrow { width: 180px; height: 11px; }
+.taas-frame__title { display: block; width: min(360px, 80%); height: 32px; border-radius: 8px; }
+.taas-frame__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e3eaf7;
+  border-radius: 12px;
+  background: #ffffff;
+}
+.taas-frame__grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.taas-frame__split { display: grid; gap: 24px; }
+@media (min-width: 1024px) {
+  .taas-frame__split { grid-template-columns: 2fr 1fr; }
+}
+.taas-frame__rows { gap: 0; padding: 0; }
+.taas-frame__row { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.taas-frame__row + .taas-frame__row { border-top: 1px solid #e3eaf7; }

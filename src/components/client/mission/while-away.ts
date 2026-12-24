@@ -22,7 +22,10 @@
  *     no sender name on record gets no line).
  *   - Moved stage: stage changes recorded after the last visit by Deep Search
  *     Radar or a teammate (never your own), for candidates you can see,
- *     one line per candidate, read with today's stage.
+ *     one line per candidate, read with today's stage and dated by the first
+ *     recorded move into that stage (the date the Radar replay shows). A move
+ *     into today's stage from before the last visit is not listed; a line
+ *     with no recorded move shows no date rather than a wrong one.
  *   - Roles: a role approved or gone live after the last visit.
  *   At most five lines show; "Show all N" lists the rest in place. No line is a
  *   count we cannot show a record for.
@@ -77,7 +80,8 @@ export type AwayLink =
 export type AwayLine = {
   id: string;
   kind: "candidate" | "message" | "stage" | "role";
-  at: string;
+  /** When it happened; null for a stage line whose move into the stage has no recorded date. */
+  at: string | null;
   text: string;
   /** Small trailing context, usually the role. */
   context: string | null;
@@ -149,6 +153,11 @@ export function whileAwayModel(input: {
   roleTitles: ReadonlyMap<string, string>;
   /** Today's stage wording for a candidate line. */
   stageLabel: (stage: string) => string;
+  /**
+   * Match id → the first recorded move into the stage the candidate holds
+   * today (the Radar replay's moment, src/lib/client/stage-entry.ts).
+   */
+  stageEntered?: Readonly<Record<string, string>> | null;
 }): AwayModel {
   const { since } = input;
   if (since == null || !Number.isFinite(since)) return { state: "hidden", lines: [], since: null };
@@ -211,6 +220,15 @@ export function whileAwayModel(input: {
     }];
   });
 
+  // A stage line is dated by the move INTO today's stage (wave 5 live QA:
+  // "Helena was hired — 31 Jul" carried her shared date, "Tomás moved to
+  // Offer — 4 Sep" a later, unrelated event). That move must be after the
+  // last visit; with no recorded move the line carries no date at all.
+  const enteredAt = (id: string): { known: boolean; at: string | null } => {
+    const at = input.stageEntered?.[id];
+    return at && Number.isFinite(ms(at)) ? { known: true, at } : { known: false, at: null };
+  };
+
   // 3 and 4. Recorded changes, newest first, one line per candidate or role.
   const stageLines: AwayLine[] = [];
   const roleLines: AwayLine[] = [];
@@ -223,11 +241,14 @@ export function whileAwayModel(input: {
       // Only candidates this user can open; new ones are already listed above.
       const c = byMatch.get(id);
       if (!c || listed.has(id) || !c.stage) continue;
+      const entered = enteredAt(id);
+      // Moved into today's stage before the last visit: nothing new to say.
+      if (entered.known && !after(entered.at, cutoff)) continue;
       seen.add(id);
       stageLines.push({
         id: `s:${id}`,
         kind: "stage",
-        at: e.created_at,
+        at: entered.at,
         text: awayStageText(c.candidate.display_name, c.stage, input.stageLabel(c.stage)),
         context: c.position?.title ?? null,
         score: null,
@@ -252,14 +273,16 @@ export function whileAwayModel(input: {
   }
 
   // Shared since the last visit and already moved on, with no recorded move
-  // listed above: one line with today's stage, dated when it was shared.
+  // listed above: one line with today's stage, dated by the move into it.
   for (const c of movedOn) {
     if (seen.has(c.match_id) || !c.stage) continue;
+    const entered = enteredAt(c.match_id);
+    if (entered.known && !after(entered.at, cutoff)) continue;
     seen.add(c.match_id);
     stageLines.push({
       id: `s:${c.match_id}`,
       kind: "stage",
-      at: c.delivered_at!,
+      at: entered.at,
       text: awayStageText(c.candidate.display_name, c.stage, input.stageLabel(c.stage)),
       context: c.position?.title ?? null,
       score: null,

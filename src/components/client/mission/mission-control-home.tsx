@@ -13,7 +13,7 @@ import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { InfoRequestsPanel } from "@/components/client/info-requests";
 import { WeeklyUpdateCard } from "@/components/client/weekly-update-card";
@@ -55,6 +55,7 @@ import {
   combineParts,
   expectedRoleCards,
   skeletonShape,
+  latchSkeletonCount,
   overviewShapeKey,
   parseOverviewShape,
   queryPart,
@@ -239,6 +240,7 @@ export function MissionControlHome() {
         messages: (((data as Any)?.recent_messages as AwayMessage[] | undefined) ?? []),
         roleTitles: lookup.roles,
         stageLabel: clientStageLabel,
+        stageEntered: (data as Any)?.stage_entered as Record<string, string> | undefined,
       }),
     [away.since, away.dismissedAt, o.candidatesQuery.data, data, lookup],
   );
@@ -320,6 +322,12 @@ export function MissionControlHome() {
   const expectStrip = overviewIn ? showStrip : shape.strip;
   const expectRoles = overviewIn ? Math.min(cards.length, 6) : shape.roles;
   const expectActivity = Math.max(1, overviewIn ? feed.length : shape.activity);
+  // The skeleton's columns never change once drawn (wave 5 verify: the second
+  // card widened 341→520px when the Roles list arrived and three
+  // placeholders became two). The count may drop; the card width stays.
+  const skeletonColsRef = useRef<number | null>(null);
+  skeletonColsRef.current = latchSkeletonCount(skeletonColsRef.current, expectRoles, !rolesShown);
+  const skeletonCols = skeletonColsRef.current ?? expectRoles;
   useEffect(() => {
     if (!allShown || !overviewIn || !orgId) return;
     markBuilt();
@@ -494,7 +502,7 @@ export function MissionControlHome() {
             </span>
           </div>
           {!rolesShown ? (
-            <div className={roleGridClass(expectRoles)} aria-busy="true" aria-label="Loading your roles">
+            <div className={roleGridClass(skeletonCols)} aria-busy="true" aria-label="Loading your roles">
               {Array.from({ length: expectRoles }, (_, i) => (
                 <MissionRoleCardSkeleton key={i} />
               ))}

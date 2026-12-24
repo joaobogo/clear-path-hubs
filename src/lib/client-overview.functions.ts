@@ -719,7 +719,7 @@ export const loadClientOverview = createServerFn({ method: "GET" })
     const next_milestones_failed = Boolean(positionsError);
 
     const latest_candidates = hydratedLatest
-      .map(toClientCandidateDTO)
+      .map((r: AnyRow) => toClientCandidateDTO(r))
       .sort((a: AnyRow, b: AnyRow) => {
         const scoreOf = (c: AnyRow) => (typeof c.score === "number" ? c.score : -Infinity);
         return scoreOf(b) - scoreOf(a);
@@ -828,6 +828,14 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       // The latest 20 client-relevant changes of any age, newest first, for
       // "While you were away" (filtered by the last visit in the browser).
       recent_changes: latestChanges,
+      // Match id → first recorded move into the stage the client sees today
+      // (the Radar replay's moment), so "While you were away" dates a stage
+      // line by the move itself, never by delivery or a later unrelated event.
+      stage_entered: Object.fromEntries(
+        (rows as KpiRow[])
+          .filter((r) => Boolean(r.stage_reached_at))
+          .map((r) => [String(r.id), r.stage_reached_at as string]),
+      ) as Record<string, string>,
       week_activity: {
         window_start: weekActivity.windowStart,
         window_end: weekActivity.windowEnd,

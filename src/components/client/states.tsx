@@ -89,18 +89,28 @@ export function PermissionDenied({
   description,
   whoToAsk = "Ask a workspace owner or admin on your team to grant you access — they can change your role in Team settings.",
   action,
+  headingLevel = 3,
 }: {
   title?: string;
   description?: string;
   whoToAsk?: string;
   action?: Action;
+  /** 1 when this card is the whole page (the page then has its one h1). */
+  headingLevel?: 1 | 2 | 3;
 }) {
+  const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
   return (
     <div className="mx-auto flex max-w-md flex-col items-center rounded-xl border bg-card px-6 py-12 text-center">
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
         <Lock className="h-5 w-5 text-muted-foreground" />
       </span>
-      <h3 className="mt-4 text-base font-medium text-foreground">{title}</h3>
+      {/* As the page's h1 it takes .text-lg, the error-state opt-out from the
+          display page-title size (workspace-system.css), so the card reads the same. */}
+      <Heading
+        className={`mt-4 font-medium text-foreground ${headingLevel === 1 ? "text-lg" : "text-base"}`}
+      >
+        {title}
+      </Heading>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       <p className="mt-2 text-sm text-muted-foreground">{whoToAsk}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">

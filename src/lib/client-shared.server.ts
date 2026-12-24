@@ -50,6 +50,7 @@ import {
   evaluateAdvanceGate,
 } from "@/lib/client/advance-gate";
 import { assessFreshness, type Freshness } from "@/lib/scoring/score-freshness";
+import { orgSelectColumns } from "@/lib/client/context-boot";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyRow = any;
@@ -64,15 +65,32 @@ export type ClientRole =
 
 // ─── Context resolution ─────────────────────────────────────────────────────
 
-export async function resolveContext(supabase: AnyRow, userId: string, orgId?: string) {
-  const { data: memberships, error } = await supabase
-    .from("memberships")
-    .select(
-      "organization_id, role, status, permissions, organizations(id, name, industry, parent_organization_id, logo_url, brand_display_name, brand_primary_color, brand_accent_color)",
-    )
-
-    .eq("user_id", userId)
-    .eq("status", "active");
+export async function resolveContext(
+  supabase: AnyRow,
+  userId: string,
+  orgId?: string,
+  opts?: { withBoot?: boolean },
+) {
+  // `withBoot` (getClientContext only): the workspace's demo flag, look
+  // switch, parent name and a one-row role probe ride on this same read as
+  // embeds under the caller's token, instead of a second round trip
+  // (context-boot.ts). Any error with the embeds falls back to the plain read,
+  // so a schema surprise can never cost a client their workspace.
+  const readMemberships = (withBoot: boolean) => {
+    let q = supabase
+      .from("memberships")
+      .select(`organization_id, role, status, permissions, organizations(${orgSelectColumns(withBoot)})`)
+      .eq("user_id", userId)
+      .eq("status", "active");
+    if (withBoot) q = q.limit(1, { referencedTable: "organizations.positions" });
+    return q;
+  };
+  let withBoot = opts?.withBoot === true;
+  let { data: memberships, error } = await readMemberships(withBoot);
+  if (error && withBoot) {
+    withBoot = false;
+    ({ data: memberships, error } = await readMemberships(false));
+  }
   if (error) throw new Error(error.message);
   const allClientMemberships = (memberships as AnyRow[]).filter((m) =>
     ["client_admin", "client_editor", "client_viewer"].includes(m.role),
@@ -92,13 +110,13 @@ export async function resolveContext(supabase: AnyRow, userId: string, orgId?: s
   if (!active && !orgId) active = clientMemberships[0];
   // Staff can view any org they name.
   if (!active && isStaff && orgId) {
-    const { data: org } = await supabase
-      .from("organizations")
-      .select(
-        "id, name, industry, parent_organization_id, logo_url, brand_display_name, brand_primary_color, brand_accent_color",
-      )
-      .eq("id", orgId)
-      .maybeSingle();
+    const readOrg = (boot: boolean) => {
+      let q = supabase.from("organizations").select(orgSelectColumns(boot)).eq("id", orgId);
+      if (boot) q = q.limit(1, { referencedTable: "positions" });
+      return q.maybeSingle();
+    };
+    let { data: org, error: orgError } = await readOrg(withBoot);
+    if (orgError && withBoot) ({ data: org } = await readOrg(false));
     if (org) {
       active = {
         organization_id: org.id,

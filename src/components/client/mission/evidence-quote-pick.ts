@@ -238,12 +238,57 @@ function overlap(label: string, text: string): number {
 }
 
 /**
- * Passages tied to the requirement first. Within a tier, the sentence that
- * says most about the requirement leads, then whole sentences before cut ones.
+ * A sentence that names the requirement's concept first, then passages tied
+ * to the requirement. Within a tier whole sentences come before cut ones,
+ * then the sentence that says most about the requirement leads.
  */
-function rankOf(c: Candidate, label: string, pool: readonly string[]): number {
+function rankOf(c: Candidate, label: string, pool: readonly string[], strict: boolean): number {
   const whole = c.startClean && c.endClean && !cutInOtherPassage(c.text, pool);
-  return c.tier * 1000 - overlap(label, c.text) * 10 + (whole ? 0 : 1);
+  // A sentence that names the requirement's own concept in its own words
+  // leads every tier: a CV sentence completed from the CV can carry a passing
+  // word ("tenant billing", "modelling") for a requirement it is not about.
+  const named = strict && !namesConcept(label, c.text) ? 10_000 : 0;
+  // Within a tier a whole sentence beats a cut one; a cut one is the last resort.
+  return named + c.tier * 1000 + (whole ? 0 : 500) - overlap(label, c.text) * 10;
+}
+
+/** Framing words: how well, never what. */
+const FRAME = new Set([
+  "experience", "experienced", "practical", "strong", "solid", "proven", "comfortable", "confident",
+  "writing", "maintaining", "understanding", "knowledge", "familiarity", "exposure", "another", "similar",
+  "including", "years", "year", "ability", "fluent", "spoken", "written",
+]);
+const SHORT_TERMS = new Set(["ui", "ux", "ai", "ml", "qa", "bi", "go", "c#", "c++", "llm", "sql", "aws", "css"]);
+
+function conceptTokens(text: string): string[] {
+  return phrases(text)
+    .toLowerCase()
+    .split(/[^a-z0-9+#-]+/)
+    .map((t) => t.replace(/^-+|-+$/g, ""))
+    .filter(Boolean);
+}
+const conceptNorm = (t: string) => t.replace(/-/g, "").replace(/(ing|ers|er|ies|ed|es|s)$/, "");
+
+/**
+ * Strict: the sentence uses the requirement's own concept words as words
+ * (no substrings: "tenant" is not "multi-tenant"). One specific term, or two
+ * shorter ones. Used to rank, never to reject, so synonyms the looser check
+ * accepts (a Portuguese CV) can still be quoted when nothing better exists.
+ */
+function namesConcept(label: string, text: string): boolean {
+  const terms = [
+    ...new Set(
+      conceptTokens(label)
+        .filter((t) => !WEAK.has(t) && !FRAME.has(t) && (t.length >= 3 || SHORT_TERMS.has(t)))
+        .map(conceptNorm),
+    ),
+  ].filter(Boolean);
+  if (terms.length === 0) return true;
+  const have = conceptTokens(text).map(conceptNorm);
+  const hits = terms.filter((t) =>
+    have.some((w) => w === t || (t.length >= 4 && w.startsWith(t) && w.length - t.length <= 4)),
+  );
+  return hits.some((t) => t.length >= 6 || SHORT_TERMS.has(t)) || hits.length >= 2;
 }
 
 /**
@@ -301,6 +346,33 @@ function expand(c: Candidate, others: readonly Window[]): Candidate {
   return out;
 }
 
+/**
+ * Everyday words a requirement uses around its subject. Sharing them is not
+ * support: "own", "end" and "shipped" fit a sentence about mentoring an
+ * intern as well as one about owning features end to end.
+ */
+const WEAK = new Set([
+  "own", "owns", "owned", "owning", "owner", "ownership",
+  "end", "ends", "ship", "ships", "shipped", "shipping",
+  "work", "works", "worked", "working", "deliver", "delivers", "delivered", "delivering",
+  "build", "builds", "built", "building", "make", "makes", "made", "making",
+  "take", "takes", "took", "run", "runs", "ran", "running", "help", "helps", "helped", "use", "used", "using",
+  "from", "to", "the", "and", "or", "of", "a", "an", "in", "on", "with", "for",
+]);
+
+/** "end to end" is one concept; read both spellings the same way. */
+function phrases(text: string): string {
+  return text.replace(/\bend[\s-]+to[\s-]+end\b/gi, "end-to-end");
+}
+
+/** The requirement with its everyday words removed: what a quote must speak to. */
+function conceptLabel(label: string): string {
+  return phrases(label)
+    .split(/\s+/)
+    .filter((w) => !WEAK.has(w.toLowerCase().replace(/[^a-z-]/g, "")))
+    .join(" ");
+}
+
 export type PickMode = "support" | "contradict";
 
 /**
@@ -338,14 +410,20 @@ export function pickQuote(input: {
     }
   };
   const relevant = (s: Sentence) => passageSupportsRequirement(s.text, label);
+  // Support needs the requirement's own concept, not a shared everyday word:
+  // "Paired weekly with an intern…; she shipped two pages on her own by the
+  // end." shares "shipped", "own" and "end" with "owning features end to
+  // end, from schema design to shipped UI" and says nothing about it.
+  const concept = conceptLabel(label);
+  const supports = (s: Sentence) => relevant(s) && passageSupportsRequirement(phrases(s.text), concept);
   const negative = (s: Sentence) => NEGATION.test(s.text);
 
   if (mode === "support") {
-    add(input.own, 0, (s, e) => e.fit !== "rescued" && relevant(s) && !negative(s));
+    add(input.own, 0, (s, e) => e.fit !== "rescued" && supports(s) && !negative(s));
     // Passages the record tags to other requirements: one pool, so the
     // sentence that names this requirement's subject best wins.
-    add(input.own, 1, (s, e) => e.fit === "rescued" && relevant(s) && !negative(s));
-    add(input.others, 1, (s) => relevant(s) && !negative(s));
+    add(input.own, 1, (s, e) => e.fit === "rescued" && supports(s) && !negative(s));
+    add(input.others, 1, (s) => supports(s) && !negative(s));
     // The run's own quote for a requirement no keyword links it to (F19:
     // "Diagnosed and resolved… OAuth" for troubleshooting). Kept only when it
     // was not a keyword window: a window whose visible text lost the keyword
@@ -364,7 +442,7 @@ export function pickQuote(input: {
   );
   const sorted = cands
     .map((c) => expand(c, windows))
-    .map((c) => ({ c, r: rankOf(c, label, pool) }))
+    .map((c) => ({ c, r: rankOf(c, label, pool, mode === "support") }))
     .sort((a, b) => a.r - b.r || b.c.text.length - a.c.text.length || a.c.order - b.c.order);
   for (const { c } of sorted) {
     const quote = present(c, pool);

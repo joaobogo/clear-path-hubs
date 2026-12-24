@@ -230,6 +230,23 @@ export const getClientCandidates = createServerFn({ method: "GET" })
     return dtos;
   });
 
+/** The candidate's current parsed CV text, or null (any failure is just "no completion"). */
+async function loadCvTextForQuotes(candidateProfileId: unknown): Promise<string | null> {
+  if (typeof candidateProfileId !== "string" || !candidateProfileId) return null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as AnyRow)
+      .from("candidate_profiles")
+      .select("files:current_cv_file_id(extracted_text)")
+      .eq("id", candidateProfileId)
+      .maybeSingle();
+    const text = (data as AnyRow)?.files?.extracted_text;
+    return typeof text === "string" && text.length > 0 ? text : null;
+  } catch {
+    return null;
+  }
+}
+
 export const getClientCandidate = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string; matchId: string; preview?: boolean }) =>
@@ -292,6 +309,7 @@ export const getClientCandidate = createServerFn({ method: "GET" })
       { data: snapshot },
       hireRecords,
       screeningFacts,
+      cvText,
     ] = await Promise.all([
       hydrateClientCandidateProfiles([match as AnyRow]),
       context.supabase
@@ -349,6 +367,11 @@ export const getClientCandidate = createServerFn({ method: "GET" })
         [(match as AnyRow).position_id],
         [applicationId],
       ),
+      // The parsed CV the run scored, read privileged (client RLS hides files
+      // until contact release) and only after the caller's access to this
+      // match is proven above. Used on the server to complete cut evidence
+      // windows to the CV's own sentences; the text itself is never returned.
+      loadCvTextForQuotes(candidateProfileId),
     ]);
 
     const answers = ((answersRes as AnyRow).data as AnyRow[]) ?? [];
@@ -393,7 +416,7 @@ export const getClientCandidate = createServerFn({ method: "GET" })
     };
 
     return {
-      candidate: toClientCandidateDTO(matchWithFacts),
+      candidate: toClientCandidateDTO(matchWithFacts, { cvText }),
       // One entry per real decision: a decision recorded more than once never
       // shows up as a repeating history.
       decisions: dedupeDecisions(((decisions as AnyRow[]) ?? []) as AnyRow[]),

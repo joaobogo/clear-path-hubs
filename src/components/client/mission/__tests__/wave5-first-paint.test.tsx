@@ -17,7 +17,7 @@ import {
 import { backgroundVerifyOutcome, canStartBeforeVerify } from "@/lib/auth/verified-user-cache";
 import { DemoWorkspaceLabel } from "@/components/client/mission/demo-workspace-label";
 import { InfoRequestsPanel } from "@/components/client/info-requests";
-import { clientExperienceQueryKey, seedClientExperience } from "@/hooks/use-client-experience-v2";
+import { clientExperienceQueryKey, seedClientExperience, seedClientExperienceFromContext } from "@/hooks/use-client-experience-v2";
 
 const ROOT = join(__dirname, "../../../../..");
 const src = (f: string) => readFileSync(join(ROOT, f), "utf8");
@@ -107,6 +107,13 @@ describe("wave 5 · cold load starts without serial waits", () => {
     expect(seedClientExperience(qc, { orgId: ORG, v2: false })).toBe(false);
     expect(qc.getQueryData(clientExperienceQueryKey(ORG))).toEqual({ v2: true });
     expect(seedClientExperience(qc, { orgId: null, v2: true })).toBe(false);
-    expect(src("src/routes/_authenticated/client.tsx")).toMatch(/useClientExperienceBoot\(search\.org \?\? null, bootLook\)/);
+    // The look now rides with the workspace context (one request): whoever
+    // fetches the context seeds the switch's cache.
+    expect(src("src/routes/_authenticated/client.tsx")).toMatch(/seedClientExperienceFromContext\(queryClient, res\)/);
+    expect(src("src/lib/client/route-prefetch.ts")).toMatch(/seedClientExperienceFromContext\(qc, res\)/);
+    expect(seedClientExperienceFromContext(new QueryClient(), { active: { organization_id: ORG, experience_v2: null } })).toBe(false);
+    const qc2 = new QueryClient();
+    expect(seedClientExperienceFromContext(qc2, { active: { organization_id: ORG, experience_v2: false } })).toBe(true);
+    expect(qc2.getQueryData(clientExperienceQueryKey(ORG))).toEqual({ v2: false });
   });
 });

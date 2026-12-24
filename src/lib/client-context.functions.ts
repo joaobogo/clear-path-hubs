@@ -43,6 +43,7 @@ import {
 import { assessFreshness, type Freshness } from "@/lib/scoring/score-freshness";
 import { publicOrgNameOr } from "@/lib/org/public-org-name";
 import { isDemoWorkspace } from "@/lib/client/demo-launch";
+import { bootExtrasFrom, type ContextBootExtras } from "@/lib/client/context-boot";
 
 import {
   type AnyRow,
@@ -90,6 +91,35 @@ async function readWorkspaceIsDemo(orgId: string): Promise<boolean | null> {
   }
 }
 
+/** The pre-embed path: parent name, role probe and demo flag as separate reads. */
+async function readBootExtrasSeparately(
+  supabase: AnyRow,
+  orgId: string,
+  parentId: string | null,
+): Promise<ContextBootExtras> {
+  // Whether the workspace has any role yet. The welcome tour waits until it
+  // does, so it never covers the first "New role" form after sign-up
+  // (onboarding-tour-gate.ts). A failed read reads as unknown (null), and
+  // unknown keeps the tour closed. An existence probe, not a business figure.
+  // Wave 5 (CLS): whether this is the demo workspace rides along, so the
+  // "Demo workspace" bar paints with the workspace.
+  const [parentRes, { data: anyRole, error: anyRoleError }, isDemo] = await Promise.all([
+    parentId
+      ? supabase.from("organizations").select("name").eq("id", parentId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from("positions").select("id").eq("organization_id", orgId).limit(1),
+    readWorkspaceIsDemo(orgId),
+  ]);
+  return {
+    parentName: ((parentRes as { data?: { name?: string | null } | null }).data?.name ?? null) as
+      | string
+      | null,
+    hasRoles: anyRoleError ? null : (anyRole ?? []).length > 0,
+    isDemo,
+    experienceV2: null,
+  };
+}
+
 export const getClientContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input?: { orgId?: string }) => input ?? {})
@@ -98,7 +128,7 @@ export const getClientContext = createServerFn({ method: "GET" })
     // they go out together (round 3 speed pass: every client screen waits on
     // this call before its own reads can start).
     const [{ active, memberships, isStaff }, { data: prof }] = await Promise.all([
-      resolveContext(context.supabase, context.userId, data.orgId),
+      resolveContext(context.supabase, context.userId, data.orgId, { withBoot: true }),
       context.supabase
         .from("profiles")
         .select("full_name, timezone, client_onboarding_dismissed_at")
@@ -126,6 +156,7 @@ export const getClientContext = createServerFn({ method: "GET" })
           brand_accent_color: string | null;
           parent_name: string | null;
           is_demo: boolean | null;
+          experience_v2: boolean | null;
           permissions: ClientPermission[];
         },
 
@@ -139,33 +170,12 @@ export const getClientContext = createServerFn({ method: "GET" })
       };
     }
     const parentId = (active.organizations?.parent_organization_id ?? null) as string | null;
-    // Whether the workspace has any role yet. The welcome tour waits until it
-    // does, so it never covers the first "New role" form after sign-up
-    // (onboarding-tour-gate.ts). A failed read reads as unknown (null), and
-    // unknown keeps the tour closed.
-    // An existence probe, not a business figure: one id at most. It and the
-    // parent workspace name are independent, so they run together.
-    // Wave 5 (CLS): whether this is the demo workspace rides along, so the
-    // "Demo workspace" bar paints with the workspace instead of a moment
-    // later (it pushed every page down 30px). Same read as
-    // getWorkspaceDemoStatus, after the same access check (resolveContext
-    // above); any failure is "unknown" (null) and the bar reads it itself.
-    const [parentRes, { data: anyRole, error: anyRoleError }, isDemo] = await Promise.all([
-      parentId
-        ? context.supabase.from("organizations").select("name").eq("id", parentId).maybeSingle()
-        : Promise.resolve({ data: null }),
-      context.supabase
-        .from("positions")
-        .select("id")
-        .eq("organization_id", active.organization_id)
-        .limit(1),
-      readWorkspaceIsDemo(active.organization_id as string),
-    ]);
-    const parentName: string | null =
-      ((parentRes as { data?: { name?: string | null } | null }).data?.name ?? null) as
-        | string
-        | null;
-    const hasRoles: boolean | null = anyRoleError ? null : (anyRole ?? []).length > 0;
+    // Cold-load speed: these normally arrive embedded in the workspace read
+    // above (context-boot.ts), so the whole call is one round trip. Only when
+    // they did not (fallback read) are they fetched separately, as before.
+    const embedded = bootExtrasFrom(active.organizations);
+    const { parentName, hasRoles, isDemo, experienceV2 } =
+      embedded ?? (await readBootExtrasSeparately(context.supabase, active.organization_id, parentId));
     return {
       active: {
         organization_id: active.organization_id,
@@ -184,6 +194,10 @@ export const getClientContext = createServerFn({ method: "GET" })
         brand_accent_color: (active.organizations?.brand_accent_color ?? null) as string | null,
         parent_name: parentName,
         is_demo: isDemo,
+        // The look switch (the organization column) for this
+        // workspace, read with the same access as getClientExperienceFlag;
+        // null when unknown, and the layout then asks for it separately.
+        experience_v2: experienceV2,
         // Server-verified seat permissions. UI uses these to hide controls;
         // RLS + server assertions independently enforce the same rules.
         permissions: (active.permissions ?? []) as ClientPermission[],

@@ -72,8 +72,33 @@ export function RadarReplayControl(props: {
  * per event and the list ticks along. Under reduced motion it opens at the
  * end with the whole list, and nothing plays.
  */
+/**
+ * Wave 5 verify: Escape closes the replay (and the header puts focus back on
+ * Replay). Not while a dialog, menu or popover above the page has it, and not
+ * when something else already handled the key.
+ */
+export function replayClosesOnKey(
+  e: { key: string; defaultPrevented?: boolean },
+  layerOpen: boolean,
+): boolean {
+  return (e.key === "Escape" || e.key === "Esc") && !e.defaultPrevented && !layerOpen;
+}
+
+const OPEN_LAYER =
+  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]';
+
 export function RadarReplayPanel(props: { events: ReplayEvent[]; onClose: () => void; reducedMotion?: boolean }) {
   const events = props.events;
+  const onCloseRef = useRef(props.onClose);
+  onCloseRef.current = props.onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!replayClosesOnKey(e, !!document.querySelector(OPEN_LAYER))) return;
+      onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const atMs = useMemo(() => events.map((e) => e.atMs), [events]);
   const duration = useMemo(() => playbackDuration(events.length), [events.length]);
   const offsets = useMemo(() => playbackOffsets(atMs, duration), [atMs, duration]);

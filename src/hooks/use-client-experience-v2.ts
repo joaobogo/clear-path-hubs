@@ -89,6 +89,22 @@ export function seedClientExperience(
 }
 
 /**
+ * Wave 5 cold load: the workspace context carries the switch for its active
+ * workspace (`active.experience_v2`, read with the same access as the switch
+ * read itself), so whoever fetches the context seeds the switch's cache and
+ * the layout paints without a second request. Unknown (null) seeds nothing.
+ */
+export function seedClientExperienceFromContext(
+  qc: QueryClient,
+  ctx: { active?: { organization_id?: string; experience_v2?: boolean | null } | null } | null | undefined,
+): boolean {
+  const orgId = ctx?.active?.organization_id;
+  const v2 = ctx?.active?.experience_v2;
+  if (!orgId || typeof v2 !== "boolean") return false;
+  return seedClientExperience(qc, { orgId, v2 });
+}
+
+/**
  * Cold load (nothing remembered on this device): ask for the switch beside
  * the workspace context instead of after it (getClientExperienceBoot), so the
  * workspace paints one round trip sooner. `enabled` is decided once by the
