@@ -13,14 +13,18 @@
  *
  * What changed (every line is a stored record the page already loaded)
  *   - New on your shortlist: candidates shared with you after the last visit
- *     (delivered_at), best score first, 🦄 for 95+.
+ *     (delivered_at) that are still waiting at the shortlist / review stage,
+ *     best score first, 🦄 for 95+. One shared since then that has already
+ *     moved on (interview, offer, hired…) is said by its real stage instead,
+ *     never as "new on your shortlist" (wave 5 live QA).
  *   - New messages: messages after the last visit that someone else sent,
- *     one line per conversation.
+ *     one line per conversation, always naming who sent them (a thread with
+ *     no sender name on record gets no line).
  *   - Moved stage: stage changes recorded after the last visit by Deep Search
  *     Radar or a teammate (never your own), for candidates you can see,
  *     one line per candidate, read with today's stage.
  *   - Roles: a role approved or gone live after the last visit.
- *   At most five lines show; "See all activity" lists the rest. No line is a
+ *   At most five lines show; "Show all N" lists the rest in place. No line is a
  *   count we cannot show a record for.
  *
  * Nothing changed
@@ -96,6 +100,31 @@ const STAGE_ACTIONS = new Set([
   "client.hire",
   "client.not_moving_forward",
 ]);
+/** Stages at which a newly shared candidate is still "new on your shortlist". */
+const SHORTLIST_STAGES = new Set(["delivered", "shortlisted", "in_review"]);
+const onShortlist = (stage: string | null | undefined) => !stage || SHORTLIST_STAGES.has(stage);
+
+/** A candidate's stage as one plain sentence: "Ana moved to Offer". */
+export function awayStageText(name: string, stage: string, label: string): string {
+  if (stage === "not_moving_forward") return `${name} is not moving forward`;
+  if (stage === "hired") return `${name} was hired`;
+  if (stage === "withdrawn") return `${name} withdrew`;
+  return `${name} moved to ${label}`;
+}
+
+/** "Maria", "Maria and João", "Maria, João and 2 others". */
+export function sendersText(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  const rest = names.length - 2;
+  return `${names[0]}, ${names[1]} and ${rest === 1 ? "1 other" : `${rest} others`}`;
+}
+
+/** The expand control under the first five lines. */
+export function awayMoreLabel(total: number, expanded: boolean): string {
+  return expanded ? "Show fewer" : `Show all ${total}`;
+}
+
 const ROLE_ACTIONS: Record<string, (title: string) => string> = {
   "position.approved": (t) => `${t} was approved`,
   "position.activated": (t) => `${t} is live: the search has started`,
@@ -130,8 +159,12 @@ export function whileAwayModel(input: {
   const byMatch = new Map(visible.map((c) => [c.match_id, c]));
 
   // 1. New on your shortlist: 🦄 first, then best score, then newest.
-  const fresh = visible
-    .filter((c) => after(c.delivered_at, cutoff))
+  const sharedSince = visible.filter((c) => after(c.delivered_at, cutoff));
+  // Shared since the last visit but already past the shortlist: said by
+  // their real stage below, never as "new on your shortlist".
+  const movedOn = sharedSince.filter((c) => !onShortlist(c.stage));
+  const fresh = sharedSince
+    .filter((c) => onShortlist(c.stage))
     .sort(
       (a, b) =>
         Number(b.unicorn === true) - Number(a.unicorn === true) ||
@@ -160,21 +193,22 @@ export function whileAwayModel(input: {
     const key = m.conversation_id ?? "general";
     byThread.set(key, [...(byThread.get(key) ?? []), m]);
   }
-  const messageLines: AwayLine[] = [...byThread.entries()].map(([key, list]) => {
+  const messageLines: AwayLine[] = [...byThread.entries()].flatMap(([key, list]): AwayLine[] => {
     const senders = [...new Set(list.map((m) => m.sender_name?.trim()).filter((s): s is string => !!s))];
-    const from = senders.length === 1 ? ` from ${senders[0]}` : "";
-    return {
+    // Always say who wrote; a thread with no sender on record is left out.
+    if (senders.length === 0) return [];
+    return [{
       id: `m:${key}`,
       kind: "message",
       at: list[0].created_at,
-      text: `${list.length === 1 ? "New message" : "New messages"}${from}`,
+      text: `${list.length === 1 ? "New message" : "New messages"} from ${sendersText(senders)}`,
       context: null,
       score: null,
       unicorn: false,
       link: list[0].conversation_id
         ? { to: "/client/conversations/$conversationId", params: { conversationId: list[0].conversation_id } }
         : { to: "/client/conversations" },
-    };
+    }];
   });
 
   // 3 and 4. Recorded changes, newest first, one line per candidate or role.
@@ -194,10 +228,7 @@ export function whileAwayModel(input: {
         id: `s:${id}`,
         kind: "stage",
         at: e.created_at,
-        text:
-          c.stage === "not_moving_forward"
-            ? `${c.candidate.display_name} is not moving forward`
-            : `${c.candidate.display_name} moved to ${input.stageLabel(c.stage)}`,
+        text: awayStageText(c.candidate.display_name, c.stage, input.stageLabel(c.stage)),
         context: c.position?.title ?? null,
         score: null,
         unicorn: false,
@@ -218,6 +249,23 @@ export function whileAwayModel(input: {
         link: { to: "/client/positions/$id", params: { id } },
       });
     }
+  }
+
+  // Shared since the last visit and already moved on, with no recorded move
+  // listed above: one line with today's stage, dated when it was shared.
+  for (const c of movedOn) {
+    if (seen.has(c.match_id) || !c.stage) continue;
+    seen.add(c.match_id);
+    stageLines.push({
+      id: `s:${c.match_id}`,
+      kind: "stage",
+      at: c.delivered_at!,
+      text: awayStageText(c.candidate.display_name, c.stage, input.stageLabel(c.stage)),
+      context: c.position?.title ?? null,
+      score: null,
+      unicorn: false,
+      link: { to: "/client/candidates/$id", params: { id: c.match_id } },
+    });
   }
 
   const lines = [...candidateLines, ...messageLines, ...stageLines, ...roleLines];

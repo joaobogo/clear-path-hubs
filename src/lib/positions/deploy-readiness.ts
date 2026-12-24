@@ -165,8 +165,25 @@ export function saveBlockers(items: readonly DeployItem[]): DeployItem[] {
 }
 
 /** The footer bar's left line. */
-export function deployBarLine(count: number, opts: { live?: boolean } = {}): string {
-  if (count === 0) return opts.live ? "Nothing is missing" : "Ready to deploy";
+export function deployBarLine(count: number, opts: { live?: boolean; dirty?: boolean } = {}): string {
+  if (count === 0) return opts.live ? (opts.dirty ? "Unsaved changes" : "Nothing is missing") : "Ready to deploy";
   const things = count === 1 ? "1 thing" : `${count} things`;
   return opts.live ? `${things} to add to keep sourcing` : `${things} before you deploy`;
+}
+
+/**
+ * Whether the footer bar shows at all (wave 5 live QA). A role past Deploy
+ * with nothing missing and nothing to save had a bar that only said
+ * "Nothing is missing" (the checklist says it already) over a disabled Save.
+ * The bar shows when there is something to fix, something to save, a save
+ * in flight, a note about a refused save, or a Deploy to press.
+ */
+export function deployBarShown(input: {
+  count: number;
+  canDeploy: boolean;
+  dirty: boolean;
+  busy?: boolean;
+  note?: string | null;
+}): boolean {
+  return input.count > 0 || input.canDeploy || input.dirty || !!input.busy || !!input.note;
 }

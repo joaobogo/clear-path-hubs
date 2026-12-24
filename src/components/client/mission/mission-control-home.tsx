@@ -47,12 +47,14 @@ import { RadarBriefingCard } from "./radar-briefing-card";
 import { MissionRoleCard, MissionRoleCardSkeleton } from "./role-card";
 import { StatTile } from "./stat-tile";
 import { WaitingStrip, WaitingStripSkeleton } from "./waiting-strip";
+import { waitingFromKpis } from "@/lib/kpis/waiting-on-you";
 import { RadarPageHeaderView } from "./radar-page-header";
 import { buildInProps, useFirstBuild, useStagedReveal } from "./build-in";
 import {
   BUILD_EXTRA_WAIT_MS,
-  DEFAULT_OVERVIEW_SHAPE,
   combineParts,
+  expectedRoleCards,
+  skeletonShape,
   overviewShapeKey,
   parseOverviewShape,
   queryPart,
@@ -171,15 +173,24 @@ export function MissionControlHome() {
 
   // Round 3 (report 18 Dec, item 6): the top candidates waiting on you, as
   // chips under the hero, with the Overview's one waiting figure.
-  const waitingCount = kpis ? Number((kpis as Any).waiting_on_you ?? kpis.awaiting_decision) : null;
+  // Counted once (src/lib/kpis/waiting-on-you.ts): "Review N" is the
+  // to-review part, the heading the total. Filtered to one role, the role's
+  // own counts, not the workspace's.
+  const waitingCounts = useMemo(
+    () =>
+      selectedRole
+        ? waitingFromKpis((visibleRoles as Any[]).find((r) => r.position_id === selectedRole) ?? null)
+        : waitingFromKpis(kpis as Any),
+    [kpis, visibleRoles, selectedRole],
+  );
   const strip = useMemo(
     () =>
       waitingStripModel(
         (o.candidatesQuery.data ?? null) as ClientCandidateDTO[] | null,
-        waitingCount,
+        waitingCounts,
         { positionId: selectedRole || null },
       ),
-    [o.candidatesQuery.data, waitingCount, selectedRole],
+    [o.candidatesQuery.data, waitingCounts, selectedRole],
   );
   // Names for the activity lines, from what this page already loaded.
   const lookup: ActivityLookup = useMemo(
@@ -244,14 +255,23 @@ export function MissionControlHome() {
   const animate = mode === "animate";
   // How the Overview looked last time on this device, so the skeleton
   // reserves the right rows.
-  const shape = useMemo(() => {
-    if (!orgId) return DEFAULT_OVERVIEW_SHAPE;
+  const storedShape = useMemo(() => {
+    if (!orgId) return null;
     try {
-      return parseOverviewShape(window.localStorage.getItem(overviewShapeKey(orgId)));
+      const raw = window.localStorage.getItem(overviewShapeKey(orgId));
+      return raw ? parseOverviewShape(raw) : null;
     } catch {
-      return DEFAULT_OVERVIEW_SHAPE;
+      return null;
     }
   }, [orgId]);
+  // First visit on this device: size the role skeleton from the Roles list
+  // the sidebar already reads (same key, no extra request), when it is in.
+  const rolesList = useQuery({ queryKey: ["client-positions", orgId, "all"], enabled: false });
+  const rolesFromList = useMemo(
+    () => expectedRoleCards(rolesList.data as Array<{ status?: unknown }> | undefined),
+    [rolesList.data],
+  );
+  const shape = useMemo(() => skeletonShape(storedShape, rolesFromList), [storedShape, rolesFromList]);
   // The checklist in the hero: each mark is the real state of the queries
   // that part of the page needs (role cards: overview, role details, reply
   // numbers; activity lines: overview plus candidate names).
@@ -392,7 +412,9 @@ export function MissionControlHome() {
         </div>
       )}
 
-      <InfoRequestsPanel orgId={orgId} onAnswered={() => refetch()} />
+      {/* Nothing while it loads: its placeholder vanished a moment later on
+          most workspaces and the page jumped up (wave 5, CLS). */}
+      <InfoRequestsPanel orgId={orgId} onAnswered={() => refetch()} quietWhileLoading />
 
       {o.blockedSummary && (
         <div

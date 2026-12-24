@@ -133,6 +133,10 @@ export function EvidenceLine({ item }: { item: MustHaveEvidence }) {
         </blockquote>
       ) : item.recruiterVerified ? (
         <p className="mc-why__source">Confirmed by our recruiter</p>
+      ) : item.note ? (
+        <p className="mc-why__source" data-evidence-note="true">
+          {item.note}
+        </p>
       ) : null}
     </li>
   );

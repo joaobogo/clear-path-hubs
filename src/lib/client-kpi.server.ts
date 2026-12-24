@@ -109,6 +109,10 @@ function assessmentEvidenceItems(coverage: AnyRow | null | undefined): AnyRow[] 
         source: e?.source ?? e?.source_kind ?? null,
         source_location: e?.location ?? e?.source_location ?? null,
         result: req?.status ?? null,
+        // Keyword-window passages list the terms that put them here; the
+        // "Why this score" card drops a window whose visible text no longer
+        // holds any of the requirement's subject (wave 5 live QA).
+        ...(Array.isArray(e?.matched_terms) ? { matched_terms: e.matched_terms } : {}),
       } as AnyRow);
     }
   }

@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getClientExperienceFlag } from "@/lib/client/experience-flag.functions";
+import { getClientExperienceBoot, getClientExperienceFlag } from "@/lib/client/experience-flag.functions";
 import { getWarmUser, readWarm, warmKeys, writeWarm } from "@/lib/client/warm-start";
 
 /** React Query key for the workspace's client experience switch. */
@@ -70,6 +70,46 @@ export function useClientExperienceV2QueryState(orgId: string | null): ClientExp
     ...CLIENT_EXPERIENCE_QUERY_OPTIONS,
   });
   return experienceStateFrom({ enabled: !!orgId, data: q.data, isPending: q.isPending });
+}
+
+/**
+ * Puts a boot answer ({orgId, v2}) into the switch's cache for that workspace,
+ * unless a read for it already answered. Remembered like any other answer.
+ */
+export function seedClientExperience(
+  qc: QueryClient,
+  answer: { orgId: string | null; v2: boolean } | null | undefined,
+): boolean {
+  if (!answer?.orgId) return false;
+  const key = clientExperienceQueryKey(answer.orgId);
+  if (qc.getQueryData(key) !== undefined) return false;
+  qc.setQueryData(key, { v2: answer.v2 === true });
+  writeWarm(warmKeys.experience(answer.orgId), getWarmUser(), { v2: answer.v2 === true });
+  return true;
+}
+
+/**
+ * Cold load (nothing remembered on this device): ask for the switch beside
+ * the workspace context instead of after it (getClientExperienceBoot), so the
+ * workspace paints one round trip sooner. `enabled` is decided once by the
+ * layout: only when it has no remembered workspace.
+ */
+export function useClientExperienceBoot(orgSearch: string | null, enabled: boolean): void {
+  const qc = useQueryClient();
+  const read = useServerFn(getClientExperienceBoot);
+  useQuery({
+    queryKey: ["client", "experience-boot", orgSearch] as const,
+    queryFn: async () => {
+      const res = await read({ data: orgSearch ? { orgId: orgSearch } : {} });
+      seedClientExperience(qc, res);
+      return res;
+    },
+    enabled,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 }
 
 export const ClientExperienceContext = createContext<boolean>(false);

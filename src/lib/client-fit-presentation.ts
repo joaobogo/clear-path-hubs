@@ -10,6 +10,7 @@
 
 import {
   cleanQuote,
+  stripContactLines,
   isTemplatedEvidence,
   isGenericSkillsList,
   isRelevantEvidence,
@@ -206,7 +207,33 @@ export type RequirementRow = {
   label: string;
   importance: "must_have" | "preferred";
   status: RequirementStatus;
-  evidence: Array<{ label: string; snippet: string; source: string | null; location?: EvidenceLocation }>;
+  evidence: Array<{
+    label: string;
+    snippet: string;
+    source: string | null;
+    location?: EvidenceLocation;
+    /**
+     * How the passage came to sit on this row: "direct" — tagged to this
+     * requirement and it speaks to it; "rescued" — tagged elsewhere in the same
+     * record but it speaks to this requirement; "unrelated" — tagged here by
+     * the run but it shares no subject with the requirement (kept so the run's
+     * verdict is never overturned, F19). Absent on rows built before this
+     * existed.
+     */
+    fit?: "direct" | "rescued" | "unrelated";
+    /** The engine took it as a fixed-width keyword window (it lists matched_terms). */
+    windowed?: boolean;
+    /** The stored passage began mid-sentence ("…since 2023", "2023 - our…"). */
+    opens_mid?: boolean;
+    /**
+     * The stored passage with contact details removed but otherwise as the
+     * engine kept it, when `snippet` trimmed it further. `snippet`'s opening
+     * trim drops real first words ("I write the SQL…" → "…the SQL…", "No
+     * hands-on automated tests" → "…automated tests"), so a surface that picks
+     * whole sentences reads this instead.
+     */
+    passage?: string;
+  }>;
   explanation: string | null;
   interpretation: string | null;
   contradictions: Array<{ label: string; snippet: string; source: string | null; location?: EvidenceLocation }>;
@@ -285,6 +312,18 @@ function evidenceSnippet(e: any): string {
   return String(e?.snippet ?? e?.factual_quote ?? e?.quote ?? e?.text ?? "");
 }
 
+/** Facts about how a passage was stored, for surfaces that pick one quote. */
+function passageFacts(e: any, fit: "direct" | "rescued" | "unrelated") {
+  const raw = evidenceSnippet(e).trim();
+  const passage = stripContactLines(raw).replace(/\s+/g, " ").trim();
+  return {
+    fit,
+    ...(passage && passage !== cleanQuote(raw) ? { passage } : {}),
+    ...(Array.isArray(e?.matched_terms) ? { windowed: true } : {}),
+    ...(/^(?:…|\.\.\.|[a-z0-9])/.test(raw) ? { opens_mid: true } : {}),
+  };
+}
+
 export function evidenceSupport(
   r: { id: string; label: string; explanation?: string | null },
   coverage: any,
@@ -325,6 +364,7 @@ export function evidenceSupport(
       snippet: cleanQuote(evidenceSnippet(e)),
       source: e.source || e.source_kind || null,
       location: (e.source_location ?? e.location ?? null) as EvidenceLocation,
+      ...passageFacts(e, "direct"),
     }))
     .filter((e) => e.snippet.length > 0)
     // The engine stores overlapping offset slices of the SAME CV span as
@@ -370,6 +410,7 @@ export function evidenceSupport(
             snippet: cleanQuote(evidenceSnippet(e)),
             source: e.source || e.source_kind || null,
             location: (e.source_location ?? e.location ?? null) as EvidenceLocation,
+            ...passageFacts(e, "rescued"),
           }))
           .filter((e) => e.snippet.length > 0)
           .filter((e, i, all) => all.findIndex((o) => o.snippet === e.snippet) === i)
@@ -405,14 +446,21 @@ export function evidenceSupport(
             snippet: cleanQuote(evidenceSnippet(e)),
             source: e.source || e.source_kind || null,
             location: (e.source_location ?? e.location ?? null) as EvidenceLocation,
+            ...passageFacts(e, "unrelated"),
           }))
           .filter((e) => e.snippet.length > 0)
           .filter((e, i, all) => all.findIndex((o) => o.snippet === e.snippet) === i)
           .slice(0, 2)
       : [];
 
+  // A passage from the same record that does speak to the requirement beats
+  // the run's own passage that does not: Northwind's row-level-security
+  // must-have was quoting "shipping 40 migrations without a rollback" while
+  // "Practical experience of the row-level security model…" sat on the
+  // multi-tenant nice-to-have (wave 5 live QA). The run's verdict stands
+  // either way; only which passage is cited changes.
   const supporting =
-    evidence.length > 0 ? evidence : attachedButFiltered.length > 0 ? attachedButFiltered : rescued;
+    evidence.length > 0 ? evidence : rescued.length > 0 ? rescued : attachedButFiltered;
 
   const contradictions = mine
     .filter((e: any) => e.contradiction)

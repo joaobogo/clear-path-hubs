@@ -9,6 +9,7 @@
  * without a timestamp is left out rather than given one.
  */
 import { UNICORN_SCORE } from "@/lib/scoring/bands";
+import { formatDate, formatDateTime, formatShortDayMonth, getWorkspaceTimezone } from "@/lib/format/datetime";
 
 export type ReplayKind =
   | "submitted"
@@ -45,8 +46,12 @@ export type ReplayInput = {
   channels?: Array<{ key: string; label: string; at: string | null; state?: string | null }>;
   /** created_at of each real application for the role. */
   applications?: Array<string | null | undefined>;
-  /** Candidates the client can see, with their published score. */
-  candidates?: Array<{ matchId: string; name: string | null; score: number | null }>;
+  /**
+   * Candidates the client can see, with their published score and the stage
+   * (pipeline lane) they hold TODAY. A stage move past today's stage was
+   * reversed later, so it is not replayed (see `stageCap`).
+   */
+  candidates?: Array<{ matchId: string; name: string | null; score: number | null; stage?: string | null }>;
   /** When each visible candidate's approved assessment finished. */
   scored?: Array<{ matchId: string; at: string | null | undefined }>;
   /** Stage moves of visible candidates. */
@@ -142,6 +147,36 @@ const STAGE_KIND: Record<string, ReplayKind> = {
   hired: "hired",
 };
 
+/** How far along the pipeline each stage is (only the forward stages). */
+const STAGE_RANK: Record<string, number> = {
+  new: 0,
+  sourced: 0,
+  screening: 0,
+  in_review: 0,
+  delivered: 0,
+  shortlisted: 1,
+  interview_process: 2,
+  offer: 3,
+  hired: 4,
+};
+
+/**
+ * The furthest stage milestone the replay may play for a candidate, from the
+ * stage they hold today. The replay never claims what is not true now: a hire
+ * later taken back to Offer plays up to Offer only, and someone moved back to
+ * the delivered list plays no shortlist.
+ *
+ * A candidate who left the pipeline (not moving forward, withdrawn, on hold)
+ * really did reach the stages they reached, so those still play, but never
+ * "Hired": a hire is only claimed for someone who is hired today. With no
+ * current stage known nothing is capped.
+ */
+export function stageCap(currentStage: string | null | undefined): number {
+  if (currentStage == null || currentStage === "") return STAGE_RANK.hired;
+  const rank = STAGE_RANK[currentStage];
+  return rank != null ? rank : STAGE_RANK.offer;
+}
+
 /** The role's real history, oldest first. */
 export function buildReplayTimeline(input: ReplayInput): ReplayEvent[] {
   const events: ReplayEvent[] = [];
@@ -183,11 +218,14 @@ export function buildReplayTimeline(input: ReplayInput): ReplayEvent[] {
   events.push(...groupByDay(scoredTimes, "scored", (n) => `${plural(n, "candidate", "candidates")} scored`));
 
   // One line per candidate per stage: the first time they reached it.
+  // Only up to the stage each candidate holds today: a later move that was
+  // reversed (a hire taken back to Offer) is not replayed as if it stood.
   const firstMove = new Map<string, { matchId: string; kind: ReplayKind; t: number; at: string }>();
   for (const s of input.stages ?? []) {
     const kind = STAGE_KIND[s.toStage];
     const t = ms(s.at);
     if (!kind || t == null || !visible.has(s.matchId)) continue;
+    if (STAGE_RANK[s.toStage] > stageCap(visible.get(s.matchId)!.stage)) continue;
     const k = `${kind}:${s.matchId}`;
     const prev = firstMove.get(k);
     if (!prev || t < prev.t) firstMove.set(k, { matchId: s.matchId, kind, t, at: s.at as string });
@@ -199,7 +237,7 @@ export function buildReplayTimeline(input: ReplayInput): ReplayEvent[] {
       m.kind === "shortlisted"
         ? `Shortlisted: ${who}`
         : m.kind === "interview"
-          ? `Interviews: ${who}`
+          ? `Interview: ${who}`
           : m.kind === "offer"
             ? `Offer: ${who}`
             : `Hired: ${who}`;
@@ -295,24 +333,49 @@ const RING: Record<ReplayKind, number> = {
   hired: 6,
 };
 
-/** A blip's fixed spot on the radar (% of the disc), from its order alone. */
+/**
+ * Where each rim label sits, in degrees clockwise from 3 o'clock (same order
+ * as REPLAY_LABELS; the panel's label spots are drawn at these angles).
+ */
+export const REPLAY_LABEL_ANGLES = [-90, -32, 32, 90, 148, 212];
+
+/** The rim label a kind of event belongs to (the role being sent sits with "Role live"). */
+export function replayLabelIndex(kind: ReplayKind): number {
+  const i = REPLAY_LABELS.findIndex((l) => l.kinds.includes(kind));
+  return i >= 0 ? i : 0;
+}
+
+/** Half the width of a label's sector, in degrees: blips stay well clear of the next label. */
+export const BLIP_SECTOR_HALF = 24;
+
+/**
+ * A blip's fixed spot on the radar (% of the disc), from its order alone, in
+ * the sector of its own rim label: a blip only ever lights beside the label
+ * whose event just played, never beside one that has not played yet.
+ */
 export function blipPosition(index: number, kind: ReplayKind): { top: string; left: string } {
-  const angle = -Math.PI / 2 + index * 2.39996; // golden angle: spots never stack
-  const r = RING[kind];
+  // Golden-ratio steps spread the blips of one sector without stacking them.
+  const f = (index * 0.6180339887) % 1;
+  const g = (index * 0.7548776662) % 1;
+  const deg = REPLAY_LABEL_ANGLES[replayLabelIndex(kind)] + (f * 2 - 1) * BLIP_SECTOR_HALF;
+  const angle = (deg * Math.PI) / 180;
+  const r = Math.max(4, RING[kind] + (g * 2 - 1) * (RING[kind] >= 25 ? 5 : 2));
   const left = 50 + r * Math.cos(angle);
   const top = 50 + r * Math.sin(angle);
   return { top: `${top.toFixed(1)}%`, left: `${left.toFixed(1)}%` };
 }
 
-/** "12 Mar, 14:05". */
-export function formatReplayStamp(atMs: number, timeZone?: string): string {
-  const d = new Date(atMs);
-  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone });
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
-  return `${date}, ${time}`;
+/** "4 Sep 2026": the app's standard date, in the workspace's time zone. */
+export function formatReplayStamp(atMs: number, timeZone: string = getWorkspaceTimezone()): string {
+  return formatDate(atMs, "", timeZone);
 }
 
-/** "12 Mar" for the radar's centre. */
-export function formatReplayDay(atMs: number, timeZone?: string): string {
-  return new Date(atMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone });
+/** "4 Sep 2026, 00:20 UTC": the full moment, for the line's tooltip and the scrubber. */
+export function formatReplayMoment(atMs: number, timeZone: string = getWorkspaceTimezone()): string {
+  return formatDateTime(atMs, "", timeZone);
+}
+
+/** "4 Sep" for the radar's centre. */
+export function formatReplayDay(atMs: number, timeZone: string = getWorkspaceTimezone()): string {
+  return formatShortDayMonth(atMs, "", timeZone);
 }

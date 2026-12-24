@@ -52,6 +52,14 @@ export function reviewNextLine(blueprintReady: boolean): string {
 export type LiveRadarInput = {
   /** The page's own "Waiting on you" number. */
   waitingOnYou: number | null | undefined;
+  /**
+   * Its parts (src/lib/kpis/waiting-on-you.ts), when known: candidates to
+   * review and interview feedback due. Anything left over (the blueprint to
+   * confirm) stays "1 decision waiting on you". Live finding 24 Dec: 3 to
+   * review + 3 feedback read "6 decisions waiting on you".
+   */
+  toReview?: number | null;
+  feedbackDue?: number | null;
   offers?: number | null;
   interviewing?: number | null;
   shortlisted?: number | null;
@@ -86,7 +94,16 @@ export function liveRoleRadarHeader(input: LiveRadarInput): LiveRadarHeader {
   const offerDays = num(input.offerDays);
 
   const parts: string[] = [];
-  if (waiting > 0) parts.push(`${waiting} ${plural(waiting, "decision", "decisions")} waiting on you`);
+  if (input.toReview != null || input.feedbackDue != null) {
+    const toReview = Math.min(num(input.toReview), waiting);
+    const feedback = Math.min(num(input.feedbackDue), waiting - toReview);
+    const other = waiting - toReview - feedback;
+    if (toReview > 0) parts.push(`${toReview} ${plural(toReview, "candidate", "candidates")} to review`);
+    if (feedback > 0) parts.push(`${feedback} ${plural(feedback, "needs", "need")} your feedback`);
+    if (other > 0) parts.push(`${other} ${plural(other, "decision", "decisions")} waiting on you`);
+  } else if (waiting > 0) {
+    parts.push(`${waiting} ${plural(waiting, "decision", "decisions")} waiting on you`);
+  }
   if (offers > 0) {
     const out = `${offers} ${plural(offers, "offer", "offers")} out`;
     parts.push(offerDays > 0 ? `${out} for ${offerDays} ${plural(offerDays, "day", "days")}` : out);

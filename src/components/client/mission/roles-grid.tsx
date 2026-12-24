@@ -17,6 +17,8 @@ export function rowToCardRole(r: Row) {
     position_id: r.id,
     title: r.title,
     waiting_on_you: r.kpis.waiting_on_you ?? 0,
+    waiting_to_review: (r.kpis as { waiting_to_review?: number | null }).waiting_to_review ?? null,
+    waiting_feedback: (r.kpis as { waiting_feedback?: number | null }).waiting_feedback ?? null,
     at_risk: false,
     client_status: r.client_status ? { key: r.client_status.key, label: r.client_status.label } : null,
     stage_index: r.progress ? r.progress.currentIndex : null,

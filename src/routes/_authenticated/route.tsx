@@ -4,7 +4,49 @@ import type { User } from "@supabase/supabase-js";
 import { makeRouteErrorComponent, makeRouteNotFoundComponent } from "@/components/workspace/route-states";
 import { ensureFreshSession, useSessionKeepAlive } from "@/lib/auth/session-keepalive";
 import { AppFramePending } from "@/components/workspace/app-frame-loader";
-import { cachedVerifiedUser, rememberVerifiedUser } from "@/lib/auth/verified-user-cache";
+import {
+  backgroundVerifyOutcome,
+  cachedVerifiedUser,
+  canStartBeforeVerify,
+  rememberVerifiedUser,
+} from "@/lib/auth/verified-user-cache";
+
+/** One background check per token at a time. */
+let verifying: string | null = null;
+
+/**
+ * Cold load: the page started on the browser's own session; confirm it with
+ * the auth server now, and send the visitor to sign in only on a clear "no"
+ * (after one refresh attempt, as the gate itself does).
+ */
+function verifyInBackground(token: string, href: string) {
+  if (verifying === token) return;
+  verifying = token;
+  void (async () => {
+    try {
+      let res = await supabase.auth.getUser();
+      if (res.error || !res.data.user) {
+        const state = await ensureFreshSession();
+        if (state === "refreshed" || state === "fresh") res = await supabase.auth.getUser();
+      }
+      const outcome = backgroundVerifyOutcome(
+        { user: res.data.user, error: res.error as { name?: string; status?: number } | null },
+        typeof navigator === "undefined" ? true : navigator.onLine !== false,
+      );
+      if (outcome === "ok") {
+        const { data: after } = await supabase.auth.getSession();
+        rememberVerifiedUser(after.session?.access_token, res.data.user);
+      } else if (outcome === "signed-out" && typeof window !== "undefined") {
+        const q = new URLSearchParams({ redirect: href, reason: "expired" });
+        window.location.assign(`/login?${q.toString()}`);
+      }
+    } catch {
+      /* unknown: the server still checks every read; the next navigation asks again */
+    } finally {
+      if (verifying === token) verifying = null;
+    }
+  })();
+}
 
 /**
  * Protected-route gate.
@@ -41,6 +83,13 @@ export const Route = createFileRoute("/_authenticated")({
       !!localSession?.expires_at && localSession.expires_at * 1000 > Date.now() + 30_000;
     const kept = tokenLive ? cachedVerifiedUser<User>(localSession?.access_token) : null;
     if (kept) return { user: kept };
+    // Wave 5 speed pass: a full page load used to wait here for the auth
+    // server before the workspace could start any of its own reads. With a
+    // live token in the browser, start now and check in the background.
+    if (localSession && canStartBeforeVerify(localSession)) {
+      verifyInBackground(localSession.access_token, location.href);
+      return { user: localSession.user as User };
+    }
     // getUser() verifies the token against the auth server rather than
     // trusting whatever is in local storage.
     let { data, error } = await supabase.auth.getUser();

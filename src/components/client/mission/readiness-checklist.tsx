@@ -27,6 +27,21 @@ export function readinessHeading(count: number, opts: { quiet?: boolean; live?: 
   return count === 1 ? "1 thing to add before you deploy" : `${count} things to add before you deploy`;
 }
 
+/**
+ * The note under a "nothing missing" heading, without repeating it: the
+ * assessment's summary starts with the same sentence ("Nothing is missing.
+ * You've answered…"), which read twice under the heading (wave 5 live QA).
+ */
+export function readinessNote(heading: string, summary: string): string {
+  const text = String(summary ?? "").trim();
+  const m = /^([^.!?]+[.!?])\s+(.+)$/s.exec(text);
+  if (!m) return text.replace(/[.!?]$/, "") === heading.replace(/[.!?]$/, "") ? "" : text;
+  const first = m[1].replace(/[.!?]$/, "").toLowerCase();
+  const head = heading.replace(/[.!?]$/, "").toLowerCase();
+  const sameIdea = first === head || (first.startsWith("ready to") && head.startsWith("ready to"));
+  return sameIdea ? m[2].trim() : text;
+}
+
 export function ReadinessChecklist({
   blocking,
   summary,
@@ -44,13 +59,15 @@ export function ReadinessChecklist({
   onFix?: (gap: QualityGap) => void;
 }) {
   const lines = readinessLines(blocking);
+  const heading = readinessHeading(lines.length, { quiet, live });
+  const note = lines.length === 0 ? readinessNote(heading, summary) : "";
   return (
     <section className="mc-readiness" aria-labelledby="mc-readiness-heading" data-testid="readiness-checklist">
       <h2 id="mc-readiness-heading" className="mc-readiness__heading">
-        {readinessHeading(lines.length, { quiet, live })}
+        {heading}
       </h2>
       {lines.length === 0 ? (
-        <p className="mc-readiness__note">{summary}</p>
+        note ? <p className="mc-readiness__note">{note}</p> : null
       ) : (
         <ul className="mc-readiness__list">
           {lines.map((l, i) => (

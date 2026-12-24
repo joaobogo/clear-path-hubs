@@ -3,12 +3,18 @@ import { UnicornMarker } from "@/components/unicorn-marker";
 import { ButtonLink } from "./buttons";
 import { buildInProps, useCountUp } from "./build-in";
 import type { WaitingStripModel } from "./overview-model";
+import { waitingParts } from "@/lib/kpis/waiting-on-you";
 
 /**
  * Round 3 · Overview "Waiting on you" strip (report 18 Dec, item 6): the top
  * three candidates waiting for the client's answer as chips (initials, name,
  * score, role), the count and ONE "Review N" button. Sits right under the
  * briefing so a phone shows names and scores on its first screen.
+ *
+ * The heading is everything waiting (to review + interview feedback) with its
+ * two parts beside it; "Review N" is only the candidates to review, the length
+ * of the list it opens (src/lib/kpis/waiting-on-you.ts). Interview feedback
+ * gets its own "Give feedback" button, without a number.
  */
 export function WaitingStrip({
   model,
@@ -21,10 +27,15 @@ export function WaitingStrip({
   /** First build of the session: the count counts up and the chips arrive one by one. */
   animate?: boolean;
 }) {
-  const shown = useCountUp(model.count, animate);
-  if (model.count <= 0) return null;
+  const feedback = model.feedback ?? 0;
+  const total = model.total ?? model.count + feedback;
+  const shown = useCountUp(total, animate);
+  if (total <= 0) return null;
   const search: Record<string, unknown> = { review: "awaiting" };
   if (positionId) search.position = positionId;
+  const feedbackSearch: Record<string, unknown> = { view: "board", stage: "interview_process" };
+  if (positionId) feedbackSearch.position = positionId;
+  const parts = waitingParts({ to_review: model.count, feedback, total });
   return (
     <section className="mc-card mc-waiting-strip p-4 sm:px-5" aria-labelledby="mc-waiting-heading" data-waiting-strip="true">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -38,11 +49,20 @@ export function WaitingStrip({
           <span
             className="mc-num text-2xl leading-none"
             // Holds the final width while it counts up, so the words beside it stay put.
-            style={{ color: "var(--mc-text)", minWidth: `${String(model.count).length}ch`, fontVariantNumeric: "tabular-nums" }}
+            style={{ color: "var(--mc-text)", minWidth: `${String(total).length}ch`, fontVariantNumeric: "tabular-nums" }}
           >
             {shown}
           </span>
-          <span style={{ color: "var(--mc-text-2)" }}>waiting on you</span>
+          <span className="flex flex-col">
+            <span style={{ color: "var(--mc-text-2)" }}>waiting on you</span>
+            {/* Only when there are two kinds: "6 waiting on you" next to
+                "Review 3" needs the other 3 named. */}
+            {feedback > 0 ? (
+              <span className="text-xs font-normal" style={{ color: "var(--mc-muted)" }} data-waiting-parts="true">
+                {parts.join(" · ")}
+              </span>
+            ) : null}
+          </span>
         </h2>
         {model.people.length > 0 ? (
           <ul className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Top candidates waiting on you">
@@ -85,12 +105,26 @@ export function WaitingStrip({
           <span className="flex-1" />
         )}
         <div
-          className={["shrink-0", buildInProps(animate, model.people.length + 1).className].filter(Boolean).join(" ")}
+          className={["flex shrink-0 flex-col gap-2 sm:flex-row", buildInProps(animate, model.people.length + 1).className]
+            .filter(Boolean)
+            .join(" ")}
           style={buildInProps(animate, model.people.length + 1).style}
         >
-          <ButtonLink variant="primary" to="/client/candidates" search={search} block>
-            Review {model.count}
-          </ButtonLink>
+          {model.count > 0 ? (
+            <ButtonLink variant="primary" to="/client/candidates" search={search} block>
+              Review {model.count}
+            </ButtonLink>
+          ) : null}
+          {feedback > 0 ? (
+            <ButtonLink
+              variant={model.count > 0 ? "secondary" : "primary"}
+              to="/client/candidates"
+              search={feedbackSearch}
+              block
+            >
+              Give feedback
+            </ButtonLink>
+          ) : null}
         </div>
       </div>
     </section>

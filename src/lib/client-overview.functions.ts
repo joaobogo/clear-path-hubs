@@ -8,7 +8,8 @@ import { POSITION_STATUSES_HIRING } from "@/lib/vocabulary";
 import { excludeTestRecords } from "@/lib/client/test-record-filter";
 import { ROLE_SETUP_STATUSES, toSetupRoles } from "@/lib/client/roles-in-setup";
 import { hiresYearToDate } from "@/lib/hires/confirmed";
-import { waitingCountsByRole, waitingOnYou } from "@/lib/client/waiting-on-you";
+import { waitingForRole, waitingOnYou } from "@/lib/client/waiting-on-you";
+import { countWaiting, waitingKpiFields } from "@/lib/kpis/waiting-on-you";
 import { CLIENT_RELEVANT_ACTIONS } from "@/lib/client-activity-actions";
 import { briefField } from "@/lib/position-info-requests";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -350,7 +351,6 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       })),
       Date.now(),
     );
-    const waitingByRole = waitingCountsByRole(waitingItems);
 
     const kpis = {
       ...computeKpis(rows, activePositions),
@@ -362,7 +362,10 @@ export const loadClientOverview = createServerFn({ method: "GET" })
       // queue list on this page.
       offers: openOffers,
       missing_feedback: waitingItems.filter((i) => i.kind === "feedback").length,
-      waiting_on_you: waitingItems.length,
+      // waiting_on_you (total) + its two parts, from the one counter in
+      // src/lib/kpis/waiting-on-you.ts. "Review N" buttons read the to-review
+      // part, never the total (live finding, Northwind Talent, 24 Dec).
+      ...waitingKpiFields(countWaiting(waitingItems)),
       in_review_by_taasflow: ((inReviewRes as AnyRow)?.count as number | null) ?? 0,
       blocked_by_taasflow: ((blockedRes as AnyRow)?.count as number | null) ?? 0,
       // Same reader and rule as Insights' "Hires · YTD" (dashboard v2, D6).
@@ -528,7 +531,8 @@ export const loadClientOverview = createServerFn({ method: "GET" })
         status: p.status as string,
         next,
         delivered_pending: awaiting.length,
-        waiting_on_you: waitingByRole.get(p.id as string) ?? 0,
+        // waiting_on_you and its two parts (to review, feedback).
+        ...waitingKpiFields(countWaiting(waitingForRole(waitingItems, p.id as string))),
         // Plain-language stage, when it started, and how long it has been there.
         stage_label: progress.currentLabel,
         // The slim bar on the role card reuses the role page's tracker state.

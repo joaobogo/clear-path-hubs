@@ -2,6 +2,7 @@
 // Position list, detail and blueprint confirmation.
 // Thin server-function wrapper: helpers live in client-shared.server.ts.
 import { waitingOnYou } from "@/lib/client/waiting-on-you";
+import { countWaiting, waitingKpiFields } from "@/lib/kpis/waiting-on-you";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { isQaFixtureTitle } from "@/lib/client/test-record-filter";
@@ -190,7 +191,7 @@ export const getClientPositions = createServerFn({ method: "GET" })
       return {
         ...p,
 
-        kpis: { ...kpi, waiting_on_you: roleWaiting.length },
+        kpis: { ...kpi, ...waitingKpiFields(countWaiting(roleWaiting)) },
         // Best published score among candidates still in play, the same figure
         // the Overview role card shows ("best fit 100").
         best_score: bestPublishedScore(posRows),
@@ -601,7 +602,7 @@ export const getClientPositionDetail = createServerFn({ method: "GET" })
           }
         : null,
       commitment_contact_name: commitmentContactName,
-      kpis: { ...roleKpis, waiting_on_you: roleWaiting.length },
+      kpis: { ...roleKpis, ...waitingKpiFields(countWaiting(roleWaiting)) },
       summary: {
         openings,
         hires,

@@ -70,6 +70,17 @@ describe("Radar replay panel", () => {
     expect(html).toContain('data-phase="ready"');
   });
 
+  it("lays out by the card's own width, not the viewport", () => {
+    const html = renderToStaticMarkup(createElement(RadarReplayPanel, { events: EVENTS, onClose: noop }));
+    expect(html).toContain("mc-replay__grid");
+    expect(html).toMatch(/<time class="mc-replay__stamp[^"]*" dateTime="2026-03-09T10:00:00Z"[^>]*>9 Mar 2026<\/time>/);
+    const css = readFileSync("src/styles/mission-control.css", "utf8");
+    const block = css.slice(css.indexOf("/* round 3 · radar replay"), css.indexOf("/* wave 5 · phone 390"));
+    expect(block).toMatch(/\.mc-replay \{[^}]*container: mc-replay \/ inline-size/);
+    expect(block).toMatch(/@container mc-replay \(min-width: 640px\) \{\s*\.tf-mc \.mc-replay__grid \{ grid-template-columns: minmax\(0, 300px\)/);
+    expect(block).not.toMatch(/@media \(min-width: 768px\)/);
+  });
+
   it("keyframes and transitions in its CSS move only transform and opacity", () => {
     const css = readFileSync("src/styles/mission-control.css", "utf8");
     const block = css.slice(css.indexOf("/* round 3 · radar replay"));

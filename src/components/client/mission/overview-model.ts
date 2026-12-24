@@ -16,6 +16,7 @@
  */
 import { formatAction } from "@/components/client/overview/utils";
 import { isWaitingForDecision } from "@/lib/client/waiting-on-you";
+import type { WaitingCounts } from "@/lib/kpis/waiting-on-you";
 
 export type StripCandidate = {
   match_id: string;
@@ -28,7 +29,15 @@ export type StripCandidate = {
 
 export type WaitingStripModel = {
   people: StripCandidate[];
+  /**
+   * Candidates to review: the length of the "Awaiting your review" list the
+   * strip's "Review N" button opens.
+   */
   count: number;
+  /** Candidates whose interview feedback is missing (no number on its button). */
+  feedback?: number;
+  /** Everything waiting on the client: count + feedback, the strip's heading. */
+  total?: number;
 };
 
 type StripRow = {
@@ -56,11 +65,14 @@ export function initialsOf(name: string | null | undefined): string {
 
 export function waitingStripModel(
   rows: readonly StripRow[] | null | undefined,
-  /** The Overview's waiting-on-you figure (kpis.waiting_on_you). */
-  waitingCount: number | null | undefined,
+  /**
+   * What is waiting (src/lib/kpis/waiting-on-you.ts): org-wide, or the
+   * selected role's while the Overview is filtered to one role.
+   */
+  waiting: WaitingCounts | null | undefined,
   opts: { positionId?: string | null; limit?: number } = {},
 ): WaitingStripModel {
-  const waiting = (rows ?? []).filter(
+  const waitingRows = (rows ?? []).filter(
     (r) =>
       r.published !== false &&
       (!opts.positionId || r.position?.id === opts.positionId) &&
@@ -72,7 +84,7 @@ export function waitingStripModel(
         client_decided: r.client_decided,
       }),
   );
-  const people = [...waiting]
+  const people = [...waitingRows]
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
     .slice(0, opts.limit ?? 3)
     .map((r) => ({
@@ -83,9 +95,12 @@ export function waitingStripModel(
       unicorn: r.unicorn === true,
       role: r.position?.title ?? null,
     }));
-  // The count is the one waiting figure; never fewer than the people shown.
-  const known = typeof waitingCount === "number" && Number.isFinite(waitingCount) ? waitingCount : 0;
-  return { people, count: Math.max(known, waiting.length) };
+  // "Review N" counts candidates to review only, never interview feedback
+  // (live finding, 24 Dec: "Review 6" opened a list of 3). Never fewer than
+  // the people listed.
+  const count = Math.max(waiting?.to_review ?? 0, waitingRows.length);
+  const feedback = waiting?.feedback ?? 0;
+  return { people, count, feedback, total: count + feedback };
 }
 
 export type ActivityEvent = {

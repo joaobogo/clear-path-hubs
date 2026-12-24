@@ -7,6 +7,7 @@
  */
 import type { Row } from "@/components/client/position-list/position-cards";
 import { isRoleArchived } from "@/lib/positions/role-archive";
+import { NO_WAITING, waitingFromKpis } from "@/lib/kpis/waiting-on-you";
 import { roleStatusTone, type RoleStatusTone } from "@/lib/client-role-status-tone";
 import { ROLE_PROGRESS_LABELS, ROLE_PROGRESS_STAGES } from "@/lib/client-role-progress";
 
@@ -68,12 +69,15 @@ export type RowNextAction =
 /** The ONE next action a role row shows. */
 export function rowNextAction(r: Row): RowNextAction {
   if (isRoleArchived(r.status)) return { kind: "restore" };
-  const waiting = Number(r.kpis.waiting_on_you ?? 0);
+  // "Review N" is the to-review part only, the length of the list it opens;
+  // interview feedback is not in that list (src/lib/kpis/waiting-on-you.ts).
+  const counts = waitingFromKpis(r.kpis as never) ?? NO_WAITING;
+  const toReview = counts.to_review;
   const target = r.action_target ?? null;
-  if (target?.kind === "review_candidates" || waiting > 0) {
+  if (target?.kind === "review_candidates" || toReview > 0) {
     return {
       kind: "link",
-      label: waiting > 0 ? `Review ${waiting}` : "Review candidates",
+      label: toReview > 0 ? `Review ${toReview}` : "Review candidates",
       to: "/client/candidates",
       search: target?.kind === "review_candidates" ? { ...target.search } : { position: r.id, review: "awaiting" },
       hint: r.action_required ?? null,
@@ -86,6 +90,16 @@ export function rowNextAction(r: Row): RowNextAction {
       label: "Track the offer",
       to: "/client/candidates",
       search: { ...target.search },
+      hint: r.action_required ?? null,
+      needsYou: true,
+    };
+  }
+  if (counts.feedback > 0) {
+    return {
+      kind: "link",
+      label: "Give feedback",
+      to: "/client/candidates",
+      search: { position: r.id, stage: "interview_process", view: "board" },
       hint: r.action_required ?? null,
       needsYou: true,
     };

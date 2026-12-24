@@ -4,6 +4,7 @@ import {
   REPLAY_LABELS,
   blipPosition,
   formatReplayDay,
+  formatReplayMoment,
   formatReplayStamp,
   playbackDuration,
   playbackOffsets,
@@ -14,7 +15,10 @@ import {
 } from "@/lib/client/radar-replay";
 import { RadarDisc } from "./radar-scan";
 
-/** Rim spots for the six replay labels, clockwise from the top. */
+/**
+ * Rim spots for the six replay labels, clockwise from the top (at
+ * REPLAY_LABEL_ANGLES, where each label's blips light).
+ */
 const LABEL_SPOTS: Array<{ top: string; left: string }> = [
   { top: "4%", left: "50%" },
   { top: "24%", left: "92%" },
@@ -145,6 +149,9 @@ export function RadarReplayPanel(props: { events: ReplayEvent[]; onClose: () => 
 
   return (
     <section id="radar-replay" className="mc-replay" aria-label="Search replay" data-testid="radar-replay">
+      {/* The card is the container: radar and list sit side by side only when
+          the card itself has room (not when the viewport does). */}
+      <div className="mc-replay__grid">
       <div className="mc-replay__stage">
         <RadarDisc
           className="mc-replay__radar"
@@ -186,7 +193,7 @@ export function RadarReplayPanel(props: { events: ReplayEvent[]; onClose: () => 
                 setT(Number(e.target.value));
               }}
               aria-label="Replay progress"
-              aria-valuetext={now != null ? formatReplayStamp(now) : undefined}
+              aria-valuetext={now != null ? formatReplayMoment(now) : undefined}
             />
             <button
               type="button"
@@ -212,7 +219,9 @@ export function RadarReplayPanel(props: { events: ReplayEvent[]; onClose: () => 
               data-current={i === current && !done ? "true" : undefined}
               data-kind={e.kind}
             >
-              <span className="mc-replay__stamp mc-num">{formatReplayStamp(e.atMs)}</span>
+              <time className="mc-replay__stamp mc-num" dateTime={e.at} title={formatReplayMoment(e.atMs)}>
+                {formatReplayStamp(e.atMs)}
+              </time>
               <span className="mc-replay__text">{e.text}</span>
             </li>
           ))}
@@ -224,6 +233,7 @@ export function RadarReplayPanel(props: { events: ReplayEvent[]; onClose: () => 
             <span>Close replay</span>
           </button>
         </div>
+      </div>
       </div>
     </section>
   );

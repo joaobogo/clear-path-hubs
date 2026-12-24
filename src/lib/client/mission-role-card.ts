@@ -20,6 +20,9 @@ export type CardRole = {
   position_id: string;
   title: string;
   waiting_on_you?: number | null;
+  /** Parts of waiting_on_you (src/lib/kpis/waiting-on-you.ts). */
+  waiting_to_review?: number | null;
+  waiting_feedback?: number | null;
   at_risk?: boolean | null;
   risk_reason?: string | null;
   client_status?: { key?: string; label: string } | null;
@@ -63,6 +66,11 @@ export function roleCardModel(
   best?: { score: number } | null,
 ): RoleCardModel {
   const waiting = n(role.waiting_on_you);
+  // "ready for your review" and "Review candidates" are the to-review part
+  // only; the pill's "waiting on you" is the total. Without the breakdown
+  // (older payload) the total is all there is to go on.
+  const hasParts = role.waiting_to_review != null || role.waiting_feedback != null;
+  const toReview = hasParts ? n(role.waiting_to_review) : waiting;
   const atRisk = !!role.at_risk;
 
   const pill: RoleCardModel["pill"] =
@@ -87,8 +95,10 @@ export function roleCardModel(
       : null;
 
   let big: RoleCardModel["big"] = null;
-  if (waiting > 0) {
-    big = { value: waiting, label: waiting === 1 ? "candidate ready for your review" : "candidates ready for your review" };
+  if (toReview > 0) {
+    big = { value: toReview, label: toReview === 1 ? "candidate ready for your review" : "candidates ready for your review" };
+  } else if (waiting > 0) {
+    big = { value: waiting, label: waiting === 1 ? "candidate needs your feedback" : "candidates need your feedback" };
   } else if (outreach && outreach.position_id === role.position_id) {
     if (outreach.people_replied > 0) {
       big = {
@@ -119,8 +129,11 @@ export function roleCardModel(
   const sentence = parts.length ? parts.join(" ") : null;
 
   const button: RoleCardModel["button"] =
-    waiting > 0
-      ? { label: "Review candidates", to: "/client/candidates", search: { position: role.position_id } }
+    toReview > 0
+      ? hasParts
+        ? // Opens exactly the list the big number counts.
+          { label: "Review candidates", to: "/client/candidates", search: { position: role.position_id, review: "awaiting" } }
+        : { label: "Review candidates", to: "/client/candidates", search: { position: role.position_id } }
       : { label: "Open role", to: "/client/positions/$id", params: { id: role.position_id } };
 
   return {

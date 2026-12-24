@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "./card";
 import { RadarOrb } from "./radar-orb";
 import { ButtonLink } from "./buttons";
@@ -48,6 +49,18 @@ export function RadarBriefingCard({
   const live = statusWord === "LIVE";
   const building = loading || (checklist?.some((c) => c.state === "loading") ?? false);
   const showChecklist = building && !!checklist;
+  // Wave 5 (CLS): the loading card holds room for a headline, a line and a
+  // button. When the briefing turned out shorter (no button because the
+  // strip carries it, no second line) the card shrank ~18px as it filled in
+  // and everything below jumped up. The words now keep the height the
+  // loading card had on this visit, centred in it.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [heldHeight, setHeldHeight] = useState<number | null>(null);
+  useIsoLayoutEffect(() => {
+    if (!loading || !bodyRef.current) return;
+    const h = bodyRef.current.getBoundingClientRect().height;
+    if (h > 0) setHeldHeight((prev) => (prev === h ? prev : h));
+  }, [loading]);
   return (
     <Card
       emphasis="hero"
@@ -62,7 +75,12 @@ export function RadarBriefingCard({
         <div className="mc-briefing__orb shrink-0">
           <RadarOrb size="L" state={loading ? "working" : briefing.orb} />
         </div>
-        <div className="min-w-0 w-full flex-1" aria-live="polite">
+        <div
+          ref={bodyRef}
+          className="mc-briefing__body flex min-w-0 w-full flex-1 flex-col justify-center"
+          style={!loading && heldHeight ? { minHeight: heldHeight } : undefined}
+          aria-live="polite"
+        >
           <p className="mc-eyebrow mc-build-swap justify-items-center sm:justify-items-start">
             <span aria-hidden={showChecklist || undefined} data-swap="radar">
               {live && !loading ? <span aria-hidden="true" className="mc-live-dot" /> : null} DEEP SEARCH RADAR ·{" "}
@@ -145,3 +163,7 @@ export function RadarBriefingCard({
     </Card>
   );
 }
+
+/** useLayoutEffect in the browser, a no-op on the server (no warning in SSR). */
+const useIsoLayoutEffect: typeof useLayoutEffect =
+  typeof window === "undefined" ? () => undefined : useLayoutEffect;

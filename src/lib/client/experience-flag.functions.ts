@@ -29,6 +29,44 @@ export const getClientExperienceFlag = createServerFn({ method: "GET" })
   });
 
 /**
+ * Speed (wave 5, cold load): the same answer as getClientExperienceFlag, for
+ * the caller's active workspace, without knowing its id first. On a device
+ * with nothing remembered the client layout used to wait for the workspace
+ * context, then ask for the switch, then paint: two round trips in a row
+ * behind the loading frame. This one runs beside the context read. The
+ * workspace is chosen exactly as getClientContext chooses it (resolveContext),
+ * and the answer names the workspace it is for, so the layout only uses it
+ * for that workspace.
+ */
+export const getClientExperienceBoot = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input?: { orgId?: string }) =>
+    z.object({ orgId: z.string().uuid().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ context, data }): Promise<{ orgId: string | null; v2: boolean }> => {
+    try {
+      setResponseHeader("Cache-Control", "no-store");
+    } catch {
+      /* no response to annotate (e.g. called in a test) */
+    }
+    try {
+      const { active } = await resolveContext(context.supabase, context.userId, data.orgId);
+      const orgId = (active as { organization_id?: string } | undefined)?.organization_id ?? null;
+      if (!orgId) return { orgId: null, v2: false };
+      const res = await readClientExperienceFlag({
+        supabase: context.supabase,
+        userId: context.userId,
+        orgId,
+        // Already resolved above with the caller's own access.
+        resolve: async () => ({ active: { organization_id: orgId } }),
+      });
+      return { orgId, v2: res.v2 };
+    } catch {
+      return { orgId: null, v2: false };
+    }
+  });
+
+/**
  * Staff-only. organizations has column-level UPDATE grants for signed-in users
  * (F46, self_write_column_privileges) and this column is deliberately not one
  * of them, so a client admin cannot turn the switch on for themselves and a

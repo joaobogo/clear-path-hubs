@@ -177,7 +177,7 @@ function ClientPersonalShell({ email, children }: { email: string | null; childr
       // The same demo workspace bar as every other client page (the client
       // layout shows it with the new look on), so My profile and Privacy in
       // the demo workspace never read as a real client's (review 3, wave 2).
-      topBanner={v2 ? <DemoWorkspaceLabel orgId={active?.organization_id ?? null} /> : undefined}
+      topBanner={v2 ? <DemoWorkspaceLabel orgId={active?.organization_id ?? null} known={active?.is_demo ?? null} /> : undefined}
     >
       {children}
     </WorkspaceShell>

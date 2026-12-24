@@ -214,11 +214,19 @@ export function InfoRequestsPanel({
   positionId,
   heading,
   onAnswered,
+  quietWhileLoading = false,
 }: {
   orgId: string | null | undefined;
   positionId?: string;
   heading?: string;
   onAnswered?: () => void;
+  /**
+   * Render nothing while the first read is in flight instead of a 140px
+   * placeholder. Most workspaces have no open request, so on a page that
+   * builds itself (the new Overview) the placeholder vanished a moment later
+   * and everything below it jumped up (wave 5, CLS).
+   */
+  quietWhileLoading?: boolean;
 }) {
   const listFn = useServerFn(listInfoRequests);
   const query = useQuery({
@@ -230,6 +238,7 @@ export function InfoRequestsPanel({
   });
 
   if (!orgId) return null;
+  if (quietWhileLoading && query.isLoading) return null;
 
   return (
     <InfoRequestList

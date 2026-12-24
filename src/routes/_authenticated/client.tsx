@@ -46,13 +46,14 @@ import { EmptyState, PermissionDenied } from "@/components/client/states";
 import { QueryErrorCard } from "@/components/client/query-error";
 import {
   ClientExperienceContext,
+  useClientExperienceBoot,
   useClientExperienceV2QueryState,
 } from "@/hooks/use-client-experience-v2";
 import { MissionControlScope } from "@/components/client/mission/mission-control-scope";
 import { MISSION_BELL_PANEL } from "@/components/client/mission/bell-panel";
 import { AppFrameLoader } from "@/components/workspace/app-frame-loader";
 import { WorkspacePill } from "@/components/client/mission/workspace-pill";
-import { useClientNavBadges } from "@/components/client/mission/use-nav-badges";
+import { useClientNavBadges, useClientWaitingCounts } from "@/components/client/mission/use-nav-badges";
 
 /**
  * A bad workspace id in the URL is a bad LINK, not a page failure.
@@ -139,6 +140,11 @@ function ClientLayout() {
       sub.subscription.unsubscribe();
     };
   }, [queryClient]);
+  // Cold load (nothing remembered on this device): the workspace's look is
+  // read beside the context instead of after it, so the shell paints one
+  // round trip sooner (wave 5 speed pass). Decided once, at mount.
+  const [bootLook] = useState(() => !warmContext);
+  useClientExperienceBoot(search.org ?? null, bootLook);
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const getCtx = useServerFn(getClientContext);
   const {
@@ -243,6 +249,8 @@ function ClientLayout() {
   // Sidebar counts (spec 5), switch on only: read from queries the Roles and
   // Messages pages already run.
   const navBadges = useClientNavBadges(experienceV2 ? (active?.organization_id ?? null) : null);
+  // The bell's empty line names what is waiting (same read, shared cache).
+  const waitingCounts = useClientWaitingCounts(experienceV2 ? (active?.organization_id ?? null) : null);
 
   const effectiveRole = staffMembershipsElsewhere
     ? permissionPreview
@@ -355,7 +363,14 @@ function ClientLayout() {
   const topBanner = (
     <>
       {/* Switch on only: the demo label sits in the page flow, above everything. */}
-      {experienceV2 ? <DemoWorkspaceLabel orgId={active?.organization_id ?? null} /> : null}
+      {experienceV2 ? (
+        <DemoWorkspaceLabel
+          orgId={active?.organization_id ?? null}
+          // Known with the workspace itself, so the bar is there at first
+          // paint instead of pushing the page down a moment later.
+          known={active?.is_demo ?? null}
+        />
+      ) : null}
       <SupportViewBanner />
       {supportView.active && (
         <div className="border-b bg-muted/40 px-4 py-1.5 text-xs">
@@ -400,7 +415,7 @@ function ClientLayout() {
         linkSearch={linkSearch}
         topBanner={topBanner}
         // Switch on only: the portalled notifications panel wears the scope.
-        notificationPanel={experienceV2 ? MISSION_BELL_PANEL : undefined}
+        notificationPanel={experienceV2 ? { ...MISSION_BELL_PANEL, waiting: waitingCounts ?? null } : undefined}
         primaryAction={
           // "New role" lives on Overview and Roles only; on other screens the
           // phone bar covered content (fix brief B1, C7).

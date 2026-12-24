@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, HelpCircle, Menu, Search, X } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
+import type { WaitingCounts } from "@/lib/kpis/waiting-on-you";
 import { activeTab, type SectionTab } from "@/components/workspace/section-tabs";
 import { ADMIN_SECTION_GROUPS, CLIENT_SECTION_GROUPS } from "@/config/workspace-sections";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -88,7 +89,13 @@ export type WorkspaceShellProps = {
    * Look of the notifications panel. The layout that knows the workspace's
    * look passes it; omitted, the panel renders as it always has.
    */
-  notificationPanel?: { className?: string; collapseRuleDetails?: boolean; rows?: "classic" | "radar" };
+  notificationPanel?: {
+    className?: string;
+    collapseRuleDetails?: boolean;
+    rows?: "classic" | "radar";
+    /** What is waiting on the client, for the panel's empty line. */
+    waiting?: WaitingCounts | null;
+  };
   /**
    * Sidebar rework (round 3 spec 5), passed by a layout that wants it:
    * logo alone at the top, nav rows as tinted pills with optional count
@@ -605,9 +612,17 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
       if (e.key === "Escape") setMobileOpen(false);
     };
     window.addEventListener("keydown", onKey);
+    // Widened past the drawer breakpoint (a tablet turned to landscape): the
+    // sidebar takes over, so the drawer closes.
+    const wide = window.matchMedia?.("(min-width: 1024px)");
+    const onWide = () => {
+      if (wide?.matches) setMobileOpen(false);
+    };
+    wide?.addEventListener?.("change", onWide);
     return () => {
       root.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKey);
+      wide?.removeEventListener?.("change", onWide);
     };
   }, [mobileOpen, setMobileOpen]);
 
@@ -624,10 +639,12 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
         } as CSSProperties
       }
     >
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar, from 1024px. Below that (phones and tablets) the
+          menu button opens the drawer: at 768px the 256px sidebar left the
+          page narrower than a phone's (wave 5 live QA). */}
       <aside
         className={cn(
-          "sticky top-0 z-40 hidden h-dvh shrink-0 md:block transition-[width] duration-200 ease-out",
+          "sticky top-0 z-40 hidden h-dvh shrink-0 lg:block transition-[width] duration-200 ease-out",
           collapsed ? "w-14" : "w-64",
         )}
         aria-label="Workspace navigation"
@@ -703,10 +720,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
         </div>
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Phone and tablet drawer (below 1024px) */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden"
+          className="fixed inset-0 z-50 lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Navigation"
@@ -811,15 +828,15 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
-            className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden"
             aria-label="Open navigation"
           >
             <Menu className="h-4 w-4" />
           </button>
           <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-            {/* On phones the sidebar is hidden, so this is the one place the
+            {/* Below 1024px the sidebar is hidden, so this is the one place the
                 workspace is named. On desktop the sidebar owns it. */}
-            <div className="truncate text-[13px] leading-4 text-muted-foreground md:hidden">
+            <div className="truncate text-[13px] leading-4 text-muted-foreground lg:hidden">
               {contextLabel}
             </div>
             {/* Phone, client: a detail page reads "← Roles", not a truncated
@@ -831,7 +848,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                 // Read by client-mobile.css: a page's own back link is hidden
                 // on phones while this one shows (QA 18 Dec round 3).
                 data-shell-back=""
-                className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground md:hidden"
+                className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground lg:hidden"
               >
                 <span aria-hidden>←</span>
                 {crumbs[0].label}
@@ -840,7 +857,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             <ol
               className={cn(
                 "flex min-w-0 items-center gap-1.5 text-sm",
-                isClient && crumbs.length > 1 && crumbs[0]?.to && "hidden md:flex",
+                isClient && crumbs.length > 1 && crumbs[0]?.to && "hidden lg:flex",
               )}
             >
               {crumbs.length === 0 ? (
@@ -929,6 +946,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
             panelClassName={notificationPanel?.className}
             collapseRuleDetails={notificationPanel?.collapseRuleDetails}
             rowStyle={notificationPanel?.rows}
+            waiting={notificationPanel?.waiting ?? null}
           />
 
           <DropdownMenu>

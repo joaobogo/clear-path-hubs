@@ -42,6 +42,7 @@ import {
 } from "@/lib/client/advance-gate";
 import { assessFreshness, type Freshness } from "@/lib/scoring/score-freshness";
 import { publicOrgNameOr } from "@/lib/org/public-org-name";
+import { isDemoWorkspace } from "@/lib/client/demo-launch";
 
 import {
   type AnyRow,
@@ -72,6 +73,22 @@ import {
   timezoneZ,
   confirmBlueprintSchema,
 } from "@/lib/client-shared.server";
+
+/** organizations.is_demo for a workspace the caller was already allowed into; null when unknown. */
+async function readWorkspaceIsDemo(orgId: string): Promise<boolean | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as AnyRow)
+      .from("organizations")
+      .select("id, is_demo")
+      .eq("id", orgId)
+      .maybeSingle();
+    if (error) return null;
+    return isDemoWorkspace(data);
+  } catch {
+    return null;
+  }
+}
 
 export const getClientContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -108,6 +125,7 @@ export const getClientContext = createServerFn({ method: "GET" })
           brand_primary_color: string | null;
           brand_accent_color: string | null;
           parent_name: string | null;
+          is_demo: boolean | null;
           permissions: ClientPermission[];
         },
 
@@ -127,7 +145,12 @@ export const getClientContext = createServerFn({ method: "GET" })
     // unknown keeps the tour closed.
     // An existence probe, not a business figure: one id at most. It and the
     // parent workspace name are independent, so they run together.
-    const [parentRes, { data: anyRole, error: anyRoleError }] = await Promise.all([
+    // Wave 5 (CLS): whether this is the demo workspace rides along, so the
+    // "Demo workspace" bar paints with the workspace instead of a moment
+    // later (it pushed every page down 30px). Same read as
+    // getWorkspaceDemoStatus, after the same access check (resolveContext
+    // above); any failure is "unknown" (null) and the bar reads it itself.
+    const [parentRes, { data: anyRole, error: anyRoleError }, isDemo] = await Promise.all([
       parentId
         ? context.supabase.from("organizations").select("name").eq("id", parentId).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -136,6 +159,7 @@ export const getClientContext = createServerFn({ method: "GET" })
         .select("id")
         .eq("organization_id", active.organization_id)
         .limit(1),
+      readWorkspaceIsDemo(active.organization_id as string),
     ]);
     const parentName: string | null =
       ((parentRes as { data?: { name?: string | null } | null }).data?.name ?? null) as
@@ -159,6 +183,7 @@ export const getClientContext = createServerFn({ method: "GET" })
         brand_primary_color: (active.organizations?.brand_primary_color ?? null) as string | null,
         brand_accent_color: (active.organizations?.brand_accent_color ?? null) as string | null,
         parent_name: parentName,
+        is_demo: isDemo,
         // Server-verified seat permissions. UI uses these to hide controls;
         // RLS + server assertions independently enforce the same rules.
         permissions: (active.permissions ?? []) as ClientPermission[],

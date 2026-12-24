@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   REPLAY_MIN_EVENTS,
+  BLIP_SECTOR_HALF,
+  REPLAY_LABEL_ANGLES,
   blipPosition,
   buildReplayTimeline,
+  formatReplayDay,
+  formatReplayMoment,
+  replayLabelIndex,
+  stageCap,
   candidateLabel,
   formatReplayStamp,
   playbackDuration,
@@ -61,7 +67,7 @@ describe("buildReplayTimeline", () => {
       "2 candidates scored",
       "Shortlisted: Ana Silva · 96 🦄",
       "Shortlisted: Ben Ode · 82",
-      "Interviews: Ana Silva · 96 🦄",
+      "Interview: Ana Silva · 96 🦄",
     ]);
     for (let i = 1; i < events.length; i += 1) expect(events[i].atMs).toBeGreaterThanOrEqual(events[i - 1].atMs);
     // Grouped lines carry the first real time of their group.
@@ -172,7 +178,77 @@ describe("display helpers", () => {
       }
     }
   });
-  it("stamps date and time", () => {
-    expect(formatReplayStamp(Date.parse("2026-03-05T09:07:00Z"), "UTC")).toBe("5 Mar, 09:07");
+  it("stamps in the app's standard date format, never 'Sept'", () => {
+    const t = Date.parse("2026-09-04T00:20:00Z");
+    expect(formatReplayStamp(t, "UTC")).toBe("4 Sep 2026");
+    expect(formatReplayDay(t, "UTC")).toBe("4 Sep");
+    expect(formatReplayMoment(t, "UTC")).toContain("4 Sep 2026, 00:20");
+  });
+  it("lights each blip in its own label's sector, never beside another label", () => {
+    const kinds = ["submitted", "approved", "live", "channel", "applicants", "scored", "shortlisted", "interview", "offer", "hired"] as const;
+    for (let i = 0; i < 60; i += 1) {
+      const kind = kinds[i % kinds.length];
+      const p = blipPosition(i, kind);
+      const x = parseFloat(p.left) - 50;
+      const y = parseFloat(p.top) - 50;
+      const deg = (Math.atan2(y, x) * 180) / Math.PI;
+      const own = REPLAY_LABEL_ANGLES[replayLabelIndex(kind)];
+      const diff = Math.abs((((deg - own) % 360) + 540) % 360 - 180);
+      expect(diff).toBeLessThanOrEqual(BLIP_SECTOR_HALF + 0.5);
+    }
+    expect(replayLabelIndex("submitted")).toBe(0);
+    expect(replayLabelIndex("applicants")).toBe(2);
+    expect(replayLabelIndex("hired")).toBe(5);
+  });
+});
+
+describe("replay plays only what is true today", () => {
+  const base: ReplayInput = {
+    position: { created_at: "2026-07-24T10:57:00Z" },
+    candidates: [
+      { matchId: "tomas", name: "Tomás Ferreira", score: 93, stage: "offer" },
+      { matchId: "joao", name: "Joao Kasprzak", score: 99, stage: "interview_process" },
+      { matchId: "back", name: "Back Tolist", score: 70, stage: "delivered" },
+      { matchId: "out", name: "Left Pipeline", score: 80, stage: "not_moving_forward" },
+      { matchId: "hired", name: "Real Hire", score: 88, stage: "hired" },
+      { matchId: "legacy", name: "No Stage", score: 75 },
+    ],
+    stages: [
+      { matchId: "tomas", toStage: "shortlisted", at: "2026-09-01T10:00:00Z" },
+      { matchId: "tomas", toStage: "offer", at: "2026-09-03T10:00:00Z" },
+      { matchId: "tomas", toStage: "hired", at: "2026-09-04T01:02:00Z" },
+      { matchId: "tomas", toStage: "offer", at: "2026-09-05T10:00:00Z" },
+      { matchId: "joao", toStage: "shortlisted", at: "2026-09-04T00:59:00Z" },
+      { matchId: "joao", toStage: "interview_process", at: "2026-10-08T17:33:00Z" },
+      { matchId: "back", toStage: "shortlisted", at: "2026-09-06T10:00:00Z" },
+      { matchId: "out", toStage: "interview_process", at: "2026-09-07T10:00:00Z" },
+      { matchId: "out", toStage: "hired", at: "2026-09-08T10:00:00Z" },
+      { matchId: "hired", toStage: "hired", at: "2026-09-09T10:00:00Z" },
+      { matchId: "legacy", toStage: "offer", at: "2026-09-10T10:00:00Z" },
+    ],
+  };
+  const texts = buildReplayTimeline(base).map((e) => e.text);
+
+  it("never plays a hire that was taken back", () => {
+    expect(texts).toContain("Offer: Tomás Ferreira · 93");
+    expect(texts.some((t) => t.startsWith("Hired: Tomás"))).toBe(false);
+  });
+  it("plays moves up to and including today's stage", () => {
+    expect(texts).toContain("Shortlisted: Joao Kasprzak · 99 🦄");
+    expect(texts).toContain("Interview: Joao Kasprzak · 99 🦄");
+    expect(texts).toContain("Hired: Real Hire · 88");
+  });
+  it("drops a shortlist for someone moved back to the delivered list", () => {
+    expect(texts.some((t) => t.includes("Back Tolist"))).toBe(false);
+  });
+  it("keeps real past steps of someone who left the pipeline, but never a hire", () => {
+    expect(texts).toContain("Interview: Left Pipeline · 80");
+    expect(texts.some((t) => t.startsWith("Hired: Left"))).toBe(false);
+  });
+  it("caps nothing when today's stage is unknown", () => {
+    expect(texts).toContain("Offer: No Stage · 75");
+    expect(stageCap(undefined)).toBe(stageCap("hired"));
+    expect(stageCap("offer")).toBeLessThan(stageCap("hired"));
+    expect(stageCap("delivered")).toBeLessThan(stageCap("shortlisted"));
   });
 });

@@ -218,6 +218,9 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   });
   const replayEvents = useMemo(() => {
     if (!replayLive || !replayTimes.data || !data?.position) return null;
+    // Today's stage per candidate: the lane the server read (hire records
+    // decide a hire), else the stage on the page's own row.
+    const currentStage = new Map((replayTimes.data.current ?? []).map((c) => [c.matchId, c.stage]));
     return buildReplayTimeline({
       position: data.position as AnyRow,
       channels: ((data as AnyRow).launch?.channels ?? []) as AnyRow[],
@@ -225,6 +228,7 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
       candidates: (((data as AnyRow).matches ?? []) as AnyRow[]).map((m) => ({
         matchId: String(m.id),
         name: (m.candidate_profiles?.full_name as string | null) ?? null,
+        stage: currentStage.get(String(m.id)) ?? ((m.stage as string | null) ?? null),
         // The published number, resolved exactly as the role story does.
         score: scoreVoidedByUnreadableCv(m)
           ? null
@@ -306,6 +310,9 @@ function PositionDetailView({ orgId, ctx }: { orgId: string; ctx: AnyRow }) {
   const liveRadar = liveV2
     ? liveRoleRadarHeader({
         waitingOnYou,
+        // Its parts, so 3 to review + 3 feedback never read "6 decisions".
+        toReview: (data.kpis as { waiting_to_review?: number } | undefined)?.waiting_to_review ?? null,
+        feedbackDue: (data.kpis as { waiting_feedback?: number } | undefined)?.waiting_feedback ?? null,
         offers: summary.offers,
         interviewing: summary.interviewing,
         shortlisted: summary.shortlisted,

@@ -42,7 +42,9 @@
   border-right: 1px solid #e3eaf7;
   background: #ffffff;
 }
-@media (min-width: 768px) {
+/* The sidebar shows from 1024px, as the workspace shell's does (wave 5
+   live QA: at 768px it left the page narrower than a phone's). */
+@media (min-width: 1024px) {
   .taas-frame__side { display: flex; position: sticky; top: 0; height: 100dvh; }
 }
 .taas-frame__brand {
@@ -203,8 +205,9 @@
 
 /* wave 5 · phone 390: the workspace's phone drawer (workspace-shell.tsx,
    [data-shell-drawer]). Its rows and footer controls are thumb-sized (44px),
-   whichever look the workspace wears; desktop's 36px sidebar is untouched. */
-@media (max-width: 767.98px) {
+   whichever look the workspace wears; desktop's 36px sidebar is untouched.
+   The drawer serves tablets too (below 1024px). */
+@media (max-width: 1023.98px) {
   [data-shell-drawer] nav a { min-height: 44px; }
   [data-shell-drawer] > div:last-child :is(button, a) { min-height: 44px; }
 }

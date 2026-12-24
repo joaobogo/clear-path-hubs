@@ -131,6 +131,7 @@ import {
   BUNDLED_NOTICE_FIELD,
   PROTECTED_NOTICE_FIELD,
   deployBarLine,
+  deployBarShown,
   saveBlockers,
   screeningChoicesField,
   validateRole,
@@ -2227,11 +2228,20 @@ export function PositionEditWizard({
               else on the checklist only improves ranking.
             </p>
           )}
-          {quickEdit && (
-            // Spec 3: one bar, pinned to the bottom of this column, that says
-            // what still stands before Deploy and holds Save and Deploy.
+          {quickEdit &&
+            deployBarShown({
+              count: barItems.length,
+              canDeploy: canSubmit,
+              dirty,
+              busy: saveInFlight,
+              note: blockNote,
+            }) && (
+            // Spec 3: one bar, pinned to the bottom of this column (of the
+            // screen below 1024px), that says what still stands before Deploy
+            // and holds Save and Deploy. Nothing to fix, save or deploy: no
+            // bar; the checklist already says nothing is missing.
             <EditorDeployBar
-              line={blockNote ?? deployBarLine(barItems.length, { live: !canSubmit })}
+              line={blockNote ?? deployBarLine(barItems.length, { live: !canSubmit, dirty })}
               blocked={barItems.length > 0}
               onFixFirst={barItems[0] ? () => fixItem(barItems[0]!) : undefined}
               save={{

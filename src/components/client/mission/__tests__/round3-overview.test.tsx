@@ -58,18 +58,19 @@ describe("round 3 · Overview waiting strip", () => {
       cand({ match_id: "f", score: 99, client_decided: true }), // standing answer
       cand({ match_id: "g", score: 99, published: false }),
     ];
-    const m = waitingStripModel(rows, 6);
+    const w = (to_review: number, feedback = 0) => ({ to_review, feedback, total: to_review + feedback });
+    const m = waitingStripModel(rows, w(6));
     expect(m.people.map((p) => p.match_id)).toEqual(["b", "c", "d"]);
     expect(m.people[0]).toMatchObject({ initials: "TP", score: 97, unicorn: true, role: "Senior Full-Stack Engineer" });
     expect(m.count).toBe(6);
     // Never fewer than the people listed.
-    expect(waitingStripModel(rows, 1).count).toBe(4);
+    expect(waitingStripModel(rows, w(1)).count).toBe(4);
     // A role filter narrows the people.
-    expect(waitingStripModel(rows, 0, { positionId: "other" }).people).toEqual([]);
+    expect(waitingStripModel(rows, w(0), { positionId: "other" }).people).toEqual([]);
   });
 
   it("renders chips and ONE Review N button; nothing when nobody waits", () => {
-    const html = renderToStaticMarkup(<WaitingStrip model={waitingStripModel([cand()], 3)} />);
+    const html = renderToStaticMarkup(<WaitingStrip model={waitingStripModel([cand()], { to_review: 3, feedback: 0, total: 3 })} />);
     expect(html).toContain("Ana Sofia Pinto");
     expect(html).toContain(">AP<");
     expect(html).toContain("Review 3");

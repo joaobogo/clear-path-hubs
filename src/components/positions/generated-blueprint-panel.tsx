@@ -153,7 +153,7 @@ function SectionEdit({
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
       {editTo && (
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        <Link to={editTo.to as any} params={editTo.params as any} search={{ step } as any} className="text-xs font-medium text-primary hover:underline">
+        <Link to={editTo.to as any} params={editTo.params as any} search={{ step } as any} className="text-xs font-medium text-primary hover:underline" data-section-edit="">
           Edit
         </Link>
       )}

@@ -147,3 +147,41 @@ export function countUpValue(target: number, t: number): number {
   const eased = 1 - Math.pow(1 - k, 3);
   return Math.round(target * eased);
 }
+
+/** Database statuses whose role gets a card on the Overview: live roles, then drafts and roles under review. */
+export const OVERVIEW_CARD_STATUSES: readonly string[] = [
+  "approved",
+  "active",
+  "draft",
+  "submitted",
+  "under_review",
+  "needs_clarification",
+];
+
+/**
+ * Wave 5 (CLS): how many role cards the Overview will show, read from the
+ * Roles list when it is already in (the sidebar reads it on every client
+ * page). Used only to size the skeleton before the Overview's own answer
+ * lands, so a two-role workspace no longer sees three placeholder columns
+ * jump to two. null when the list is not in: fall back to the stored shape.
+ * This counts nothing new: it is the length of a list the page already has.
+ */
+export function expectedRoleCards(
+  positions: ReadonlyArray<{ status?: unknown }> | null | undefined,
+  max = 6,
+): number | null {
+  if (!Array.isArray(positions)) return null;
+  const n = positions.filter((p) => OVERVIEW_CARD_STATUSES.includes(String(p?.status ?? ""))).length;
+  return Math.min(max, n);
+}
+
+/**
+ * The skeleton's shape before the Overview's answer is in: the stored shape
+ * from the last visit on this device, with the role count taken from the
+ * Roles list when no shape was stored (a first visit) and the list is in.
+ */
+export function skeletonShape(stored: OverviewShape | null, rolesFromList: number | null): OverviewShape {
+  if (stored) return stored;
+  if (rolesFromList === null) return DEFAULT_OVERVIEW_SHAPE;
+  return { ...DEFAULT_OVERVIEW_SHAPE, roles: rolesFromList };
+}

@@ -2,8 +2,9 @@ import { PrimaryButton, SecondaryButton } from "@/components/client/mission/butt
 
 /**
  * The role editor's footer bar (QA round 3, spec 3): 64px, white, a top
- * border, pinned to the bottom of the content column (full width on a
- * phone). Left: what still stands before Deploy ("2 things before you
+ * border, pinned to the bottom of the content column; below 1024px it is
+ * fixed to the bottom of the screen, full width, clear of the home
+ * indicator (wave 5 live QA). Left: what still stands before Deploy ("2 things before you
  * deploy") or "Ready to deploy"; right: Save (secondary) and Deploy
  * (primary). The line comes from the editor's one validate(), the same list
  * as the checklist and Deploy's disabled state. A blocked action is said
@@ -47,9 +48,16 @@ export function EditorDeployBar({
         )}
       </div>
       <div className="mc-deploy-bar__actions">
-        <SecondaryButton onClick={save.onClick} disabled={save.disabled} data-testid="save-role">
-          {save.label}
-        </SecondaryButton>
+        {/* With no Deploy (a role past review), Save is the bar's one action. */}
+        {deploy ? (
+          <SecondaryButton onClick={save.onClick} disabled={save.disabled} data-testid="save-role">
+            {save.label}
+          </SecondaryButton>
+        ) : (
+          <PrimaryButton onClick={save.onClick} disabled={save.disabled} data-testid="save-role">
+            {save.label}
+          </PrimaryButton>
+        )}
         {deploy ? (
           <PrimaryButton
             onClick={deploy.onClick}

@@ -7,12 +7,27 @@ import { getWorkspaceDemoStatus } from "@/lib/client/demo-launch.functions";
  * prospect on a call, and staff, always know it is not a client's data.
  * Shown only when organizations.is_demo is true; anything else shows nothing.
  */
-export function DemoWorkspaceLabel({ orgId }: { orgId: string | null }) {
+export function DemoWorkspaceLabel({
+  orgId,
+  known = null,
+}: {
+  orgId: string | null;
+  /**
+   * Wave 5 (CLS): whether the workspace is the demo, as the workspace context
+   * already said (getClientContext's active.is_demo). The bar then renders
+   * with the workspace at first paint instead of arriving ~1 s later and
+   * pushing every page down 30px. null = not known: read it as before.
+   */
+  known?: boolean | null;
+}) {
   const fn = useServerFn(getWorkspaceDemoStatus);
   const q = useQuery({
     queryKey: ["client", "demo-status", orgId],
     queryFn: () => fn({ data: { orgId: orgId! } }),
     enabled: !!orgId,
+    // The context's answer stands in until the own read confirms it (only
+    // isDemo is used here; isStaff stays false until then).
+    placeholderData: typeof known === "boolean" ? { isDemo: known, isStaff: false } : undefined,
     // Report 18 Dec: My profile showed no demo bar while Privacy did. The
     // read ran once with no retry and its answer was kept for the whole
     // session, so one failed or unauthenticated first read (the same page

@@ -2370,15 +2370,20 @@
 .tf-mc .mc-replay-icon:focus-visible,
 .tf-mc .mc-replay__scrub:focus-visible { outline: 2px solid var(--mc-blue); outline-offset: 2px; }
 .tf-mc .mc-replay-note { color: var(--mc-muted); white-space: nowrap; }
+/* Side by side only when the card itself is 640px+ wide (a container query,
+   not the viewport: at a 768 viewport the sidebar leaves the card ~385px). */
 .tf-mc .mc-replay {
-  display: grid;
-  gap: 1.25rem;
-  grid-template-columns: minmax(0, 1fr);
+  container: mc-replay / inline-size;
   padding-top: 1rem;
   border-top: 1px solid var(--mc-border);
 }
-@media (min-width: 768px) {
-  .tf-mc .mc-replay { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
+.tf-mc .mc-replay__grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container mc-replay (min-width: 640px) {
+  .tf-mc .mc-replay__grid { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
 }
 .tf-mc .mc-replay__stage { min-width: 0; }
 .tf-mc .mc-replay .mc-replay__radar { width: calc(100% - 6rem); max-width: 260px; }
@@ -2433,7 +2438,7 @@
 }
 .tf-mc .mc-replay__item[data-played="true"] { opacity: 1; }
 .tf-mc .mc-replay__item[data-current="true"] { background: var(--mc-input); }
-.tf-mc .mc-replay__stamp { font-size: 12px; color: var(--mc-faint); white-space: nowrap; }
+.tf-mc .mc-replay__stamp { font-size: 13px; color: var(--mc-faint); white-space: nowrap; }
 .tf-mc .mc-replay__text { color: var(--mc-text-2); overflow-wrap: anywhere; }
 .tf-mc .mc-replay__item[data-kind="shortlisted"] .mc-replay__text,
 .tf-mc .mc-replay__item[data-kind="hired"] .mc-replay__text { color: var(--mc-text); font-weight: 600; }
@@ -2622,4 +2627,152 @@
   /* Bottom-sheet dialogs: the title reads left with the orb, and clears the
      44px close button instead of running under it. */
   .tf-mc.mc-portal--dialog:not(.overflow-hidden.p-0) > div:first-child:has(> .mc-portal__title) { text-align: left; padding-right: 36px; }
+}
+
+/* round 3 · wave 5 first paint (Overview build-in) ──────────────────────
+   The build checklist and the Radar line share one slot. They used to fade
+   at the same time, so for ~400ms "BUILDING YOUR DASHBOARD…" sat on top of
+   "DEEP SEARCH RADAR · …". Now the outgoing line leaves first (160ms) and
+   the incoming one starts only once it is gone: never two lines at once. */
+.tf-mc .mc-build-swap > [aria-hidden="true"] {
+  transition: opacity 160ms var(--mc-ease) 0ms;
+}
+.tf-mc .mc-build-swap > :not([aria-hidden="true"]) {
+  transition: opacity 240ms var(--mc-ease) 160ms;
+}
+
+/* wave 5 live · phone & tablet ──────────────────────────────────────────
+   Live findings on taasflow.com at 390 / 768 / 1024 (24 Dec 2026). */
+
+/* 1 · Candidate profile tabs: ONE row that scrolls sideways at every width
+   (the QA L5 phone rule wrapped them to two rows: 106px + the 64px top bar
+   pinned a quarter of the screen). The sticky strip is painted edge to
+   edge with the page colour, so nothing shows through beside or under it. */
+.tf-mc [data-candidate-sections] > [role="tablist"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-top: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  box-shadow: 0 0 0 100vmax var(--mc-bg);
+  clip-path: inset(0 -100vmax);
+}
+.tf-mc [data-candidate-sections] > [role="tablist"] > [role="tab"] { flex: none; }
+@media (max-width: 1023.98px) {
+  .tf-mc [data-candidate-sections] > [role="tablist"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-padding-inline: 16px;
+  }
+  .tf-mc [data-candidate-sections] > [role="tablist"] > [role="tab"] { min-height: 44px; }
+}
+
+/* 2 · Role editor deploy bar: below 1024px (one column, the checklist under
+   the form) it is fixed to the bottom of the screen, full width, clear of
+   the home indicator, instead of a sticky band that stopped mid-screen when
+   the column ended. The page keeps room for it under its last card. */
+@media (max-width: 1023.98px) {
+  .tf-mc .mc-deploy-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    margin-inline: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(20, 40, 90, 0.06);
+  }
+  .tf-mc [data-workspace-role]:has(.mc-deploy-bar) #workspace-main > div {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+  .tf-mc:has(.mc-deploy-bar) { scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px); }
+}
+@media (max-width: 639.98px) {
+  .tf-mc .mc-deploy-bar {
+    height: auto;
+    padding-top: 8px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .tf-mc [data-workspace-role]:has(.mc-deploy-bar) #workspace-main > div {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+}
+
+/* 3 · Tablet (768–1023px): the shell shows the drawer, not the sidebar, so
+   the compare tray centres on the whole screen again. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .tf-mc .mc-compare-tray { left: 50%; width: min(960px, calc(100vw - 3rem)); }
+}
+
+/* 4 · Tap targets below 1024px: real 44px boxes, the visible control keeps
+   its size (negative margins give the space back to the layout). */
+@media (max-width: 1023.98px) {
+  /* "Compare" boxes: the label around the 20px box is the 44px target. */
+  .tf-mc [data-client-workspace] label.mc-tap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px;
+  }
+  .tf-mc [data-client-workspace] label.mc-tap::after { content: none; }
+  /* Candidates: stage filter chips. */
+  .tf-mc .mc-stage-chip { min-height: 44px; }
+  /* Section "Edit" links on the role brief. */
+  .tf-mc [data-client-workspace] a[data-section-edit] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -12px;
+  }
+  /* Candidate email and phone. */
+  .tf-mc [data-client-workspace] :is(a[href^="mailto:"], a[href^="tel:"]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -12px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 5 · 13px floor for sentence-case text (11px uppercase micro labels stay). */
+/* Role shortlist and candidate lists: score badge, band word, headline,
+   stage and the "Compare" label (the badge set 12px, its chips 11px). */
+.tf-mc [data-client-workspace] :is([data-candidate-row], [data-candidate-card]) :is(.text-xs, .text-\[11px\], .text-\[12px\]):not(.uppercase) { font-size: 13px; }
+.tf-mc [data-client-workspace] table.taas-stack-table > thead { font-size: 11px; }
+.tf-mc .mc-chip-person__avatar { font-size: 13px; }
+.tf-mc [data-workspace-role] > div > header [aria-label="Account menu"] > span[aria-hidden] { font-size: 13px; }
+.tf-mc [data-testid="demo-workspace-label"] { font-size: 13px; }
+.tf-mc [data-testid="demo-workspace-label"] .mc-demo-label { font-size: 13px; }
+.tf-mc [data-while-away] .mc-pill,
+.tf-mc [data-while-away] .mc-away-line time,
+.tf-mc [data-while-away] .mc-away-line .text-\[13px\] { font-size: 13px; }
+@media (max-width: 1023.98px) {
+  /* Role brief "Edit" links read at 13px too. */
+  .tf-mc [data-client-workspace] a[data-section-edit] { font-size: 13px; }
+  /* Top bar on a tablet: search, help, bell and account are 44px targets
+     (the phone already had them; 768–1023px kept the desktop 36px). */
+  .tf-mc [data-workspace-role] > div > header > :is(button, a) { min-height: 44px; min-width: 44px; align-items: center; justify-content: center; }
+  /* The editor's "Fix" links: 44px tall targets, the rows keep their height. */
+  .tf-mc .mc-deploy-bar__line--fix { position: relative; }
+  .tf-mc .mc-deploy-bar__line--fix::after { content: ""; position: absolute; inset: -12px -4px; }
+  .tf-mc .mc-readiness__fix { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-block: -12px; justify-content: center; }
+}
+/* Tablet and small laptop role shortlist (a table from 640px; at 1024px the
+   sidebar is back): the Action and Stage columns give room back to the
+   candidate's name, which showed five letters. */
+@media (min-width: 640px) and (max-width: 1279.98px) {
+  .tf-mc [data-client-workspace] table.taas-stack-table > thead th:nth-child(4) { width: 10rem; }
+  .tf-mc [data-client-workspace] table.taas-stack-table > thead th:nth-child(5) { width: 8rem; }
+  .tf-mc [data-client-workspace] table.taas-stack-table td[data-label="Stage"] { white-space: normal; }
 }

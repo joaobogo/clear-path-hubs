@@ -7,6 +7,7 @@ import {
   awayBaselineKey,
   awayDismissedKey,
   awayHeadline,
+  awayMoreLabel,
   lastVisitKey,
   nothingNewLine,
   readStamp,
@@ -170,20 +171,20 @@ export function WhileAwayCard(props: {
                     {l.text}
                   </span>
                   {l.context ? (
-                    <span className="block truncate text-xs" style={{ color: "var(--mc-muted)" }}>
+                    <span className="block truncate text-[13px]" style={{ color: "var(--mc-muted)" }}>
                       {l.context}
                     </span>
                   ) : null}
                 </span>
                 {l.score != null ? (
-                  <span className="mc-pill shrink-0 px-2 py-0.5 text-xs font-semibold tabular-nums" aria-label={`Score ${l.score}`}>
+                  <span className="mc-pill shrink-0 px-2 py-0.5 text-[13px] font-semibold tabular-nums" aria-label={`Score ${l.score}`}>
                     {l.unicorn ? <span aria-hidden="true">🦄 </span> : null}
                     {l.score}
                   </span>
                 ) : null}
                 <time
                   dateTime={l.at}
-                  className="hidden shrink-0 text-xs sm:inline"
+                  className="hidden shrink-0 text-[13px] sm:inline"
                   style={{ color: "var(--mc-muted)" }}
                 >
                   {formatRelative(l.at)}
@@ -203,7 +204,7 @@ export function WhileAwayCard(props: {
               aria-expanded={showAll}
               onClick={() => setShowAll((v) => !v)}
             >
-              {showAll ? "Show less" : "See all activity"}
+              {awayMoreLabel(model.lines.length, showAll)}
             </button>
           ) : (
             <span />

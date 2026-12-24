@@ -216,11 +216,16 @@
    The sticky "+ New role" bar ([data-phone-action-bar]) covered whatever
    scrolled under it: the page ends its height (plus the safe area) above
    it, and focus and in-page jumps stop above it too. */
-@media (max-width: 767.98px) {
+/* The top bar's "← Roles" shows below 1024px (the shell's drawer
+   breakpoint), so the page's own back link steps aside there too. */
+@media (max-width: 1023.98px) {
   [data-workspace-role]:has([data-shell-back]) [data-client-workspace] a:has(> svg.lucide-arrow-left),
   [data-workspace-role]:has([data-shell-back]) [data-client-workspace] > div > div:first-child:has(> a.text-muted-foreground:only-child) {
     display: none;
   }
+}
+
+@media (max-width: 767.98px) {
 
   [data-workspace-role]:has([data-phone-action-bar]) {
     --ws-phone-bar-h: calc(69px + env(safe-area-inset-bottom, 0px));

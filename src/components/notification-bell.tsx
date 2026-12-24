@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { isAdminPath, resolveClientNotificationLink, toRouterLink } from "@/lib/notifications/client-link";
 import { getWarmUser, readWarm, writeWarm } from "@/lib/client/warm-start";
 import { RadarNotificationRow } from "@/components/client/mission/bell-row";
+import { bellEmptyLine, type WaitingCounts } from "@/lib/kpis/waiting-on-you";
 
 export const NOTIFICATIONS_QUERY_KEY = ["notifications", "mine"] as const;
 
@@ -68,6 +69,7 @@ export function NotificationBell({
   panelClassName,
   collapseRuleDetails = false,
   rowStyle = "classic",
+  waiting = null,
 }: {
   role?: "admin" | "client" | "candidate";
   /** Extra classes for the portalled panel (the layout decides its look). */
@@ -80,6 +82,14 @@ export function NotificationBell({
    * All / Unread filters are offered then.
    */
   rowStyle?: "classic" | "radar";
+  /**
+   * What is waiting on a client (src/lib/kpis/waiting-on-you.ts), when the
+   * layout knows it. With no notifications the panel then says what is
+   * waiting instead of "Nothing is waiting on you" (live finding, 24 Dec:
+   * the bell said nothing was waiting while the Overview said 6). Unknown,
+   * it says only that there are no new notifications.
+   */
+  waiting?: WaitingCounts | null;
 }) {
   const list = useServerFn(listMyNotifications);
   const mark = useServerFn(markNotificationsRead);
@@ -267,7 +277,7 @@ export function NotificationBell({
                     }.`
                   : totalRows > 0
                     ? `You're up to date. ${totalRows} ${totalRows === 1 ? "earlier update" : "earlier updates"} below.`
-                    : "Nothing is waiting on you."}
+                    : bellEmptyLine(waiting)}
               </p>
             </div>
 

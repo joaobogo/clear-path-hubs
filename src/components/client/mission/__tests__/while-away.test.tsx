@@ -6,7 +6,10 @@ import {
   AWAY_CALM_MIN_MS,
   AWAY_MAX_LINES,
   awayHeadline,
+  awayMoreLabel,
+  awayStageText,
   nothingNewLine,
+  sendersText,
   readStamp,
   resolveSince,
   whileAwayModel,
@@ -130,7 +133,7 @@ describe("whileAwayModel", () => {
     ]);
   });
 
-  it("keeps every line (the card shows five, then See all activity)", () => {
+  it("keeps every line (the card shows five, then Show all N)", () => {
     const candidates = Array.from({ length: 8 }, (_, i) => cand(`k${i}`, { delivered_at: iso(NOW - H) }));
     const m = whileAwayModel({ ...base, candidates });
     expect(m.state === "changes" && m.lines.length).toBe(8);
@@ -186,7 +189,7 @@ describe("last visit storage", () => {
 });
 
 describe("WhileAwayCard", () => {
-  it("renders the eyebrow, five linked lines, See all activity and Got it, with no orb", async () => {
+  it("renders the eyebrow, five linked lines, Show all 7 and Got it, with no orb", async () => {
     const { WhileAwayCard } = await import("../while-away-card");
     const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import(
       "@tanstack/react-router"
@@ -205,7 +208,8 @@ describe("WhileAwayCard", () => {
     expect(html).toContain("mc-eyebrow");
     expect(html).toContain("mc-card");
     expect((html.match(/data-away-kind=/g) ?? []).length).toBe(5);
-    expect(html).toContain("See all activity");
+    expect(html).toContain("Show all 7");
+    expect(html).not.toContain("See all activity");
     expect(html).toContain("Got it");
     expect(html).toContain("🦄");
     expect(html).toContain('href="/client/candidates/k0"');
@@ -228,5 +232,64 @@ describe("WhileAwayCard", () => {
     expect(home.indexOf("<WhileAwayCard")).toBeGreaterThan(home.indexOf("<WaitingStrip "));
     expect(home.indexOf("<WhileAwayCard")).toBeLessThan(home.indexOf('aria-labelledby="mission-roles-heading"'));
     expect(home).toMatch(/\[heroShown, stripShown, awayShown, rolesShown, activityShown\]/);
+  });
+});
+
+describe("wave 5 live QA · While you were away", () => {
+  it("only candidates still at the shortlist / review stage are new on your shortlist", () => {
+    const m = whileAwayModel({
+      ...base,
+      since: NOW - 30 * 24 * H,
+      candidates: [
+        cand("d", { delivered_at: iso(NOW - 2 * H), stage: "delivered" }),
+        cand("s", { delivered_at: iso(NOW - 3 * H), stage: "shortlisted" }),
+        cand("h", { delivered_at: iso(NOW - 20 * 24 * H), stage: "hired", score: 98 }),
+        cand("o", { delivered_at: iso(NOW - 10 * 24 * H), stage: "offer", score: 93 }),
+        cand("i", { delivered_at: iso(NOW - 10 * 24 * H), stage: "interview_process" }),
+      ],
+      events: [{ id: 1, action: "client.offer", entity_id: "o", created_at: iso(NOW - 5 * 24 * H) }],
+    });
+    expect(m.state).toBe("changes");
+    if (m.state !== "changes") return;
+    const fresh = m.lines.filter((l) => l.kind === "candidate");
+    expect(fresh.map((l) => l.id).sort()).toEqual(["c:d", "c:s"]);
+    expect(m.newCandidates).toBe(2);
+    expect(m.lines.some((l) => /New on your shortlist: Person (h|o|i)/.test(l.text))).toBe(false);
+    const stage = m.lines.filter((l) => l.kind === "stage").map((l) => l.text);
+    expect(stage).toEqual(["Person o moved to Offer", "Person h was hired", "Person i moved to Interviewing"]);
+    // Each candidate once.
+    expect(new Set(m.lines.map((l) => l.id)).size).toBe(m.lines.length);
+  });
+
+  it("stage sentences", () => {
+    expect(awayStageText("Ana", "hired", "Hired")).toBe("Ana was hired");
+    expect(awayStageText("Ana", "not_moving_forward", "Not moving forward")).toBe("Ana is not moving forward");
+    expect(awayStageText("Ana", "withdrawn", "Withdrew")).toBe("Ana withdrew");
+    expect(awayStageText("Ana", "offer", "Offer")).toBe("Ana moved to Offer");
+  });
+
+  it("every message line names its sender; a thread with no sender on record has no line", () => {
+    const m = whileAwayModel({
+      ...base,
+      messages: [
+        { id: 1, created_at: iso(NOW - H), sender_name: "Maria", conversation_id: "c1" },
+        { id: 2, created_at: iso(NOW - H), sender_name: "João", conversation_id: "c1" },
+        { id: 3, created_at: iso(NOW - H), sender_name: null, conversation_id: "c2" },
+        { id: 4, created_at: iso(NOW - H), sender_name: "  ", conversation_id: "c2" },
+        { id: 5, created_at: iso(NOW - H), sender_name: "A", conversation_id: "c3" },
+        { id: 6, created_at: iso(NOW - H), sender_name: "B", conversation_id: "c3" },
+        { id: 7, created_at: iso(NOW - H), sender_name: "C", conversation_id: "c3" },
+      ],
+    });
+    expect(m.state === "changes" && m.lines.map((l) => l.text).sort()).toEqual([
+      "New messages from A, B and 1 other",
+      "New messages from Maria and João",
+    ]);
+    expect(sendersText(["A", "B", "C", "D"])).toBe("A, B and 2 others");
+  });
+
+  it("the expand control says what it does, not a page it does not open", () => {
+    expect(awayMoreLabel(9, false)).toBe("Show all 9");
+    expect(awayMoreLabel(9, true)).toBe("Show fewer");
   });
 });

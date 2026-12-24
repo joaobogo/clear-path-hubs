@@ -11,8 +11,9 @@
  */
 import type { ClientCandidateDTO } from "@/lib/client-kpi.server";
 import type { RequirementRow } from "@/lib/client-fit-presentation";
-import { isEvidenceEcho, resolveRequirementStatus } from "@/lib/client/requirement-status";
+import { resolveRequirementStatus } from "@/lib/client/requirement-status";
 import { humanizeSource, renderQuote } from "@/lib/evidence/quote-hygiene";
+import { pickQuote } from "./evidence-quote-pick";
 
 export type MustHaveState = "met" | "partial" | "differs" | "not_shown";
 
@@ -26,7 +27,15 @@ export type MustHaveEvidence = {
   source: string | null;
   /** A recruiter confirmed it without a quotable passage. */
   recruiterVerified: boolean;
+  /**
+   * Plain line shown when there is no quote and no recruiter confirmation, so
+   * a verdict never sits there unexplained. Never a paraphrase of the CV.
+   */
+  note: string | null;
 };
+
+/** Shown under a verdict the record holds no quotable sentence for. */
+export const NO_PASSAGE_NOTE = "No single passage in the CV to quote for this.";
 
 export const MUST_HAVE_STATE_LABEL: Record<MustHaveState, string> = {
   met: "Met",
@@ -62,18 +71,6 @@ export function plainSource(raw: string | null | undefined): string | null {
   return head || null;
 }
 
-function firstQuote(
-  label: string,
-  items: RequirementRow["evidence"] | undefined,
-): { quote: string; source: string | null } | null {
-  for (const e of items ?? []) {
-    if (isEvidenceEcho(label, e.snippet ?? "")) continue;
-    const quote = renderQuote(e.snippet);
-    if (quote) return { quote, source: plainSource(e.source) };
-  }
-  return null;
-}
-
 /** Sort weight: strongest evidence first. */
 function rank(m: MustHaveEvidence): number {
   const base = { met: 0, partial: 2, differs: 4, not_shown: 6 }[m.state];
@@ -100,22 +97,39 @@ export function mustHaveEvidence(c: CardInput): MustHaveEvidence[] {
     if (quote && key && !verified.has(key)) verified.set(key, { quote, source: (b.where ?? "").split(" · ")[0].trim() || null });
   }
 
+  // Every passage in the record, per requirement, so a requirement can cite a
+  // sentence another requirement carries only when it names its own subject.
+  const allRows = c.requirement_rows ?? [];
+  const othersFor = (id: string) => allRows.filter((o) => o.id !== id).flatMap((o) => o.evidence ?? []);
+
   const out = pick.map((r, i): MustHaveEvidence & { _i: number } => {
     const status = resolveRequirementStatus(r);
-    const base = { id: r.id, requirement: r.label, recruiterVerified: false, _i: i };
+    const base = { id: r.id, requirement: r.label, recruiterVerified: false, note: null, _i: i };
     if (status === "met" || status === "partial") {
-      const q = verified.get(norm(r.label)) ?? firstQuote(r.label, r.evidence);
+      // Matched by requirement label, never by position (wave 5 live QA).
+      const q =
+        verified.get(norm(r.label)) ??
+        pickQuote({ label: r.label, own: r.evidence ?? [], others: othersFor(r.id), mode: "support", sourceOf: plainSource });
+      const recruiterVerified = r.recruiter_verified === true;
       return {
         ...base,
         state: status,
         quote: q?.quote ?? null,
         source: q?.source ?? null,
-        recruiterVerified: r.recruiter_verified === true,
+        recruiterVerified,
+        note: q || recruiterVerified ? null : NO_PASSAGE_NOTE,
       };
     }
     if (status === "contradicted") {
-      const q = firstQuote(r.label, r.contradictions);
-      return { ...base, state: "differs", quote: q?.quote ?? null, source: q?.source ?? null };
+      const q = pickQuote({
+        label: r.label,
+        own: r.evidence ?? [],
+        contradictions: r.contradictions ?? [],
+        others: othersFor(r.id),
+        mode: "contradict",
+        sourceOf: plainSource,
+      });
+      return { ...base, state: "differs", quote: q?.quote ?? null, source: q?.source ?? null, note: q ? null : NO_PASSAGE_NOTE };
     }
     return { ...base, state: "not_shown", quote: null, source: null };
   });
