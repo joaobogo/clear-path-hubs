@@ -90,6 +90,20 @@ export const applySchema = z.object({
   // Seconds the candidate actually spent on the form. Feeds the median we
   // quote on the job page, so it is clamped server-side before storage.
   elapsed_seconds: z.number().finite().nonnegative().optional(),
+  // Which link brought the candidate (utm tags on outreach links). Campaign and
+  // page context only, never personal data. Stored on the application so
+  // applications can be counted per outreach campaign without cookies.
+  attribution: z
+    .object({
+      utm_source: z.string().trim().max(200).nullable().optional(),
+      utm_medium: z.string().trim().max(200).nullable().optional(),
+      utm_campaign: z.string().trim().max(200).nullable().optional(),
+      utm_content: z.string().trim().max(200).nullable().optional(),
+      utm_term: z.string().trim().max(200).nullable().optional(),
+      first_touch_campaign: z.string().trim().max(200).nullable().optional(),
+      landing_page: z.string().trim().max(500).nullable().optional(),
+    })
+    .optional(),
 
 });
 

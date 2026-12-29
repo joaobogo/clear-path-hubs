@@ -63,6 +63,25 @@ import { VIDEO_INTRO_BONUS_PTS } from "@/lib/scoring/published-score";
 import { DIRECT_CONTACT_EMAIL } from "@/config/direct-contact";
 import { EmailText, DirectContactLine } from "@/components/marketing/direct-contact";
 import { StructuredScreeningFields } from "@/components/apply/structured-screening-fields";
+import { getAttribution } from "@/lib/crm/attribution";
+
+/** Campaign context for the application record; never blocks a submit. */
+function applyAttribution() {
+  try {
+    const a = getAttribution();
+    return {
+      utm_source: a.utm_source,
+      utm_medium: a.utm_medium,
+      utm_campaign: a.utm_campaign,
+      utm_content: a.utm_content,
+      utm_term: a.utm_term,
+      first_touch_campaign: a.first_touch_campaign,
+      landing_page: a.landing_page,
+    };
+  } catch {
+    return undefined;
+  }
+}
 import {
   structuredAnswersPayload,
   structuredIssues,
@@ -821,6 +840,7 @@ export function CandidateApplyPage({ pos, rawId, privateToken, stepParam, qParam
         network_opt_in: network === true,
         idempotency_key: getOrCreateIdempotencyKey(),
         elapsed_seconds: Math.round((Date.now() - startedAtRef.current) / 1000),
+        attribution: applyAttribution(),
 
         ...(signedIn === false && password ? { password } : {}),
       };
@@ -866,6 +886,7 @@ export function CandidateApplyPage({ pos, rawId, privateToken, stepParam, qParam
       if (!privateToken) trackEvent("application_submitted", {
         position_id: id,
         page_path: window.location.pathname,
+        utm_campaign: payload.attribution?.utm_campaign ?? undefined,
       });
       try {
         localStorage.removeItem(draftKey);
