@@ -11,7 +11,7 @@
  */
 
 import { clientStatusLabel } from "@/lib/vocabulary";
-import { BULK_STAGES, type BulkStage } from "./admin-bulk-constants";
+import { ASSIGN_STAGE, BULK_STAGES, type BulkStage } from "./admin-bulk-constants";
 
 export type { FieldChange, PlanRow, BulkKind, BulkPreview, ExecResult } from "./bulk-actions.types";
 import type { PlanRow, BulkPreview, ExecResult, ExecItemResult } from "./bulk-actions.types";
@@ -179,7 +179,7 @@ async function planCandidateAssign(
         ? []
         : [
             { field: "application", from: "none", to: "submitted" },
-            { field: "stage", from: "none", to: clientStatusLabel("screening") },
+            { field: "stage", from: "none", to: clientStatusLabel(ASSIGN_STAGE) },
             { field: "client_visibility", from: "none", to: "hidden" },
           ],
     };
@@ -321,6 +321,14 @@ async function execAssign(admin: Admin, row: PlanRow, positionId: string) {
     .single();
   if (posErr) throw new Error(posErr.message);
 
+  // The application carries the candidate's current CV, as a form application does.
+  const { data: profile, error: profileErr } = await admin
+    .from("candidate_profiles")
+    .select("current_cv_file_id")
+    .eq("id", row.id)
+    .single();
+  if (profileErr) throw new Error(profileErr.message);
+
   const { data: app, error: appErr } = await admin
     .from("applications")
     .insert({
@@ -328,6 +336,7 @@ async function execAssign(admin: Admin, row: PlanRow, positionId: string) {
       position_id: positionId,
       status: "submitted",
       source: "admin_assignment",
+      cv_file_id: profile.current_cv_file_id ?? null,
     } as never)
     .select("id")
     .single();
@@ -338,11 +347,19 @@ async function execAssign(admin: Admin, row: PlanRow, positionId: string) {
     candidate_profile_id: row.id,
     position_id: positionId,
     organization_id: position.organization_id,
-    stage: "screening",
+    stage: ASSIGN_STAGE,
     admin_status: "pending",
     client_visibility: "hidden",
   } as never);
-  if (matchErr) throw new Error(matchErr.message);
+  if (matchErr) {
+    // Without its match the application is invisible to staff, so take it back.
+    const { error: undoErr } = await admin.from("applications").delete().eq("id", app.id);
+    throw new Error(
+      undoErr
+        ? `${matchErr.message} (application ${app.id} was left without a match: ${undoErr.message})`
+        : matchErr.message,
+    );
+  }
 }
 
 async function execMessage(admin: Admin, row: PlanRow, message: string, actorUserId: string) {
