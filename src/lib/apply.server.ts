@@ -572,6 +572,8 @@ export async function submitApplicationImpl(
           source: privateAccess ? "private_link" : `${data.source}:${data.idempotency_key}`,
 
           source_channel: data.source,
+          // Outreach campaign id from the link's utm_campaign (e.g. "E135").
+          source_campaign: data.attribution?.utm_campaign || null,
           status: "submitted",
           // Honest input for the "how long does this take" line on the job
           // page. Out-of-range values are dropped, not clamped into the median.
@@ -587,6 +589,7 @@ export async function submitApplicationImpl(
             source: data.source,
             question_version: questionVersion,
             accepted_at: new Date().toISOString(),
+            ...(data.attribution ? { attribution: data.attribution } : {}),
           },
         })
         .select("id")

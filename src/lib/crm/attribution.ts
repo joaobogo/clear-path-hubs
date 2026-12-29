@@ -20,6 +20,36 @@ const JOURNEY_KEY = "fgv.journey";
 const FIRST_TOUCH_KEY = "fgv.attribution.first";
 /** Legacy brand-local key, still read so existing visitors keep their history. */
 const LEGACY_FIRST_TOUCH_KEY = "taasflow.attribution.first";
+/**
+ * Latest campaign seen in this browser tab session. The apply form usually sits
+ * on a different URL from the tagged link the candidate clicked, so without
+ * this the last-touch campaign was lost on the first in-app navigation.
+ */
+const SESSION_TOUCH_KEY = "fgv.attribution.session";
+
+type SessionTouch = ReturnType<typeof readUtm>;
+
+function readSessionTouch(): SessionTouch | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.sessionStorage.getItem(SESSION_TOUCH_KEY);
+    return raw ? (JSON.parse(raw) as SessionTouch) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the campaign of the current URL for this tab session (if it has one). */
+export function captureSessionTouch(): void {
+  try {
+    if (typeof window === "undefined") return;
+    const utm = readUtm(new URL(window.location.href).searchParams);
+    if (!utm.utm_source && !utm.utm_campaign) return;
+    window.sessionStorage.setItem(SESSION_TOUCH_KEY, JSON.stringify(utm));
+  } catch {
+    // best-effort only
+  }
+}
 
 export const CLICK_ID_PARAMS = [
   "gclid",
@@ -154,6 +184,7 @@ function readFirstTouch(): FirstTouch | null {
  */
 export function captureFirstTouch(): void {
   if (typeof window === "undefined" || window.location.pathname.toLowerCase().startsWith("/private-role/")) return;
+  captureSessionTouch();
   getJourneyId();
   const store = safeStorage();
   if (!store) return;
@@ -207,7 +238,9 @@ export function getAttribution(): EcosystemAttribution {
 
   const first = readFirstTouch();
   const url = new URL(window.location.href);
-  const latest = readUtm(url.searchParams);
+  const fromUrl = readUtm(url.searchParams);
+  const session = readSessionTouch();
+  const latest = fromUrl.utm_source || fromUrl.utm_campaign ? fromUrl : (session ?? fromUrl);
   const clicks = readClickIds(url.searchParams);
   const referrer = cleanUrl(document.referrer);
 
