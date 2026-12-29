@@ -31,7 +31,7 @@ export function BulkOpsBar({
   onDone: () => void;
 }) {
   const [stage, setStage] = useState<(typeof BULK_STAGES)[number]>("shortlisted");
-  const [positionId, setPositionId] = useState<string>(positions[0]?.id ?? "");
+  const [positionId, setPositionId] = useState<string>("");
   const [message, setMessage] = useState("");
   const [messageOpen, setMessageOpen] = useState(false);
   const [request, setRequest] = useState<PreviewInput | null>(null);

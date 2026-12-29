@@ -2104,7 +2104,7 @@ export const listPositionOptions = createServerFn({ method: "POST" })
 
     let q = s
       .from("positions")
-      .select("id,title,organization_id,organizations(name)")
+      .select("id,title,status,organization_id,organizations(name)")
       .order("updated_at", { ascending: false })
       .limit(500);
     if (data.organization_id) q = q.eq("organization_id", data.organization_id);

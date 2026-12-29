@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { CV_ONLY_EXPLANATION, CV_ONLY_LABEL } from "@/lib/scoring/cv-only";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BulkOpsBar } from "@/components/admin/BulkOpsBar";
+import { assignableRoles } from "@/lib/assignable-roles";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -426,6 +427,12 @@ function CandidatesPage() {
     queryKey: ["admin-positions-filter", search.organization_id],
     queryFn: () => positionsFn({ data: { organization_id: search.organization_id || undefined } }),
   });
+  // Every open role, whatever the list is filtered to: someone is usually
+  // assigned to a role that has no candidates yet, often another client's.
+  const { data: allPositions = [] } = useQuery({
+    queryKey: ["admin-positions-filter", ""],
+    queryFn: () => positionsFn({ data: {} }),
+  });
   const { data: countries = [] } = useQuery({
     queryKey: ["admin-candidate-countries"],
     queryFn: () => countriesFn(),
@@ -806,16 +813,7 @@ function CandidatesPage() {
                     .filter(Boolean),
                 ),
               ]}
-              positions={[
-                ...new Map(
-                  rows
-                    .filter((r) => r.position_id && r.position_title)
-                    .map((r) => [
-                      r.position_id as string,
-                      { id: r.position_id as string, title: r.position_title as string },
-                    ]),
-                ).values(),
-              ]}
+              positions={assignableRoles(allPositions as AnyRow[])}
               onDone={() => setSelected([])}
             />
           </div>
